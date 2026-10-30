@@ -86,7 +86,6 @@ export function DeclaracaoPage() {
     <motion.div variants={stagger(0.04)} initial="hidden" animate="show" className="space-y-6">
       <motion.div variants={rise} className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <p className="text-aux text-ink3">Principal › Declaração anual</p>
           <h1 className="text-page font-semibold text-ink mt-0.5">Declaração anual (DASN-SIMEI)</h1>
           <p className="text-body text-ink2 mt-0.5">
             Chegue a maio com todos os valores do ano consolidados e prontos para declarar.

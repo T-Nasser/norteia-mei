@@ -63,7 +63,6 @@ export function SimuladorPage() {
     <motion.div variants={stagger(0.04)} initial="hidden" animate="show" className="space-y-6">
       <motion.div variants={rise} className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <p className="text-aux text-ink3">Orientação › Simulador de limite</p>
           <h1 className="text-page font-semibold text-ink mt-0.5">Simulador do limite anual</h1>
           <p className="text-body text-ink2 mt-0.5">
             Planeje quanto pretende faturar nos próximos meses e veja como ficará seu acumulado até dezembro de {ano}.

@@ -132,7 +132,6 @@ export function ClientesPage() {
       {/* Cabeçalho */}
       <motion.div variants={rise} className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <p className="text-aux text-ink3">Principal › Clientes</p>
           <h1 className="text-page font-semibold text-ink mt-0.5">Clientes e serviços</h1>
           <p className="text-body text-ink2 mt-0.5">
             Cadastro simples para organizar orçamentos, entregas e notas fiscais.

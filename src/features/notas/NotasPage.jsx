@@ -560,7 +560,6 @@ export function NotasPage({ forceFlow = false }) {
     <motion.div variants={stagger(0.04)} initial="hidden" animate="show" className="space-y-6">
       <motion.div variants={rise} className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <p className="text-aux text-ink3">Principal › Notas fiscais</p>
           <h1 className="text-page font-semibold text-ink mt-0.5">Notas fiscais (NFS-e)</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">

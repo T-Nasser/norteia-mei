@@ -57,7 +57,6 @@ export function ContadoresPage() {
     <motion.div variants={stagger(0.04)} initial="hidden" animate="show" className="space-y-6">
       <motion.div variants={rise} className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <p className="text-aux text-ink3">Orientação › Contadores</p>
           <h1 className="text-page font-semibold text-ink mt-0.5">Contadores para o seu MEI</h1>
           <p className="text-body text-ink2 mt-0.5">
             Orientamos e organizamos, mas não substituímos contabilidade. Quando precisar, converse com um profissional.

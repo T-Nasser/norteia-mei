@@ -100,7 +100,6 @@ export function DasPage() {
       {/* Cabeçalho e seletor de competência */}
       <motion.div variants={rise} className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <p className="text-aux text-ink3">Principal › DAS</p>
           <h1 className="text-page font-semibold text-ink mt-0.5">DAS do MEI</h1>
           <p className="text-body text-ink2 mt-0.5">
             O imposto mensal do MEI é devido todo mês, mesmo quando não há faturamento.

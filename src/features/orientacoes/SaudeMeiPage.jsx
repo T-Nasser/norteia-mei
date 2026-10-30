@@ -41,7 +41,6 @@ export function SaudeMeiPage() {
     <motion.div variants={stagger(0.04)} initial="hidden" animate="show" className="space-y-6">
       <motion.div variants={rise} className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <p className="text-aux text-ink3">Orientação › Saúde do MEI</p>
           <h1 className="text-page font-semibold text-ink mt-0.5">Saúde do MEI</h1>
           <p className="text-body text-ink2 mt-0.5">
             Boas práticas para manter o negócio organizado, sempre como sugestão e sem bloquear nada.

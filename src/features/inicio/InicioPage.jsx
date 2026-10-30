@@ -76,10 +76,6 @@ export function InicioPage() {
          ===================================================================== */}
       <motion.div variants={rise} className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <p className="text-aux text-ink3">
-            <span>{nomeFantasia}</span> <span className="mx-1">›</span>{' '}
-            <span className="text-accent font-medium">Visão do empreendedor</span>
-          </p>
           <h1 className="text-page font-semibold text-ink mt-0.5">Visão do empreendedor</h1>
         </div>
 

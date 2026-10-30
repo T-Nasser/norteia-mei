@@ -100,7 +100,6 @@ export function FinanceiroPage() {
       {/* Cabeçalho e ações principais ("Importar extrato" ao lado de "Registrar") */}
       <motion.div variants={rise} className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <p className="text-aux text-ink3">Principal › Receitas e despesas</p>
           <h1 className="text-page font-semibold text-ink mt-0.5">Receitas e despesas</h1>
           <p className="text-body text-ink2 mt-0.5">
             O que entrou, o que saiu e o que sobrou no mês, sem termos contábeis.

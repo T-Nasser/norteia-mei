@@ -143,7 +143,6 @@ export function ConfiguracoesPage() {
   return (
     <motion.div variants={stagger(0.04)} initial="hidden" animate="show" className="space-y-6">
       <motion.div variants={rise}>
-        <p className="text-aux text-ink3">Configurações e privacidade</p>
         <h1 className="text-page font-semibold text-ink mt-0.5">Configurações e privacidade</h1>
         <p className="text-body text-ink2 mt-0.5">
           Controle os dados da sua empresa, aparência, avisos e cópias de segurança.
