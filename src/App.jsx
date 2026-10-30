@@ -1,0 +1,111 @@
+import { useEffect } from 'react';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
+import { ThemeProvider } from './components/ThemeProvider';
+import { ToastProvider } from './components/Toast';
+import { StoreProvider, useStore } from './data/store';
+import { UIProvider } from './components/UIContext';
+import { Layout } from './components/Layout';
+import { ScreenStatus } from './components/ui';
+import { SearchDialog } from './components/SearchDialog';
+import { QuickRegisterDrawer } from './components/QuickRegisterDrawer';
+import { AssistantDrawer } from './components/AssistantDrawer';
+import { ImportStatementModal } from './components/ImportStatementModal';
+import { AccountantConsentModal } from './components/AccountantConsentModal';
+import { ServiceModal } from './components/ServiceModal';
+import { AuthPage } from './features/auth/AuthPage';
+import { InicioPage } from './features/inicio/InicioPage';
+import { DasPage } from './features/das/DasPage';
+import { NotasPage } from './features/notas/NotasPage';
+import { FinanceiroPage } from './features/financeiro/FinanceiroPage';
+import { ClientesPage } from './features/clientes/ClientesPage';
+import { DeclaracaoPage } from './features/declaracao/DeclaracaoPage';
+import { SaudeMeiPage } from './features/orientacoes/SaudeMeiPage';
+import { SimuladorPage } from './features/orientacoes/SimuladorPage';
+import { ContadoresPage } from './features/contadores/ContadoresPage';
+import { ConfiguracoesPage } from './features/configuracoes/ConfiguracoesPage';
+import { pageVariants } from './lib/motion';
+
+function PageFrame({ children }) {
+  const location = useLocation();
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [location.pathname]);
+
+  return (
+    <AnimatePresence mode="wait" initial={false}>
+      <motion.div
+        key={location.pathname}
+        variants={pageVariants}
+        initial="initial"
+        animate="enter"
+        exit="exit"
+      >
+        {children}
+      </motion.div>
+    </AnimatePresence>
+  );
+}
+
+function AppRoutes() {
+  const { sessao, status, erro, recarregar } = useStore();
+  const autenticado = sessao?.logado && sessao?.onboardingConcluido;
+
+  if (!autenticado) {
+    return (
+      <Routes>
+        <Route path="/entrar" element={<AuthPage />} />
+        <Route path="*" element={<Navigate to="/entrar" replace />} />
+      </Routes>
+    );
+  }
+
+  return (
+    <UIProvider>
+      <Layout>
+        <ScreenStatus loading={status === 'loading' || status === 'idle'} error={status === 'error' ? erro : null} onRetry={recarregar}>
+          <PageFrame>
+            <Routes>
+              <Route path="/" element={<InicioPage />} />
+              <Route path="/das" element={<DasPage />} />
+              <Route path="/notas" element={<NotasPage />} />
+              <Route path="/notas/nova" element={<NotasPage forceFlow />} />
+              <Route path="/financeiro" element={<FinanceiroPage />} />
+              <Route path="/clientes" element={<ClientesPage />} />
+              <Route path="/declaracao" element={<DeclaracaoPage />} />
+              <Route path="/saude" element={<SaudeMeiPage />} />
+              <Route path="/simulador" element={<SimuladorPage />} />
+              <Route path="/contadores" element={<ContadoresPage />} />
+              <Route path="/configuracoes" element={<ConfiguracoesPage />} />
+              <Route path="/entrar" element={<Navigate to="/" replace />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </PageFrame>
+        </ScreenStatus>
+      </Layout>
+
+      {/* Painéis e janelas globais */}
+      <SearchDialog />
+      <QuickRegisterDrawer />
+      <AssistantDrawer />
+      <ImportStatementModal />
+      <AccountantConsentModal />
+      <ServiceModal />
+    </UIProvider>
+  );
+}
+
+export default function App() {
+  return (
+    <MotionConfig reducedMotion="user">
+      <ThemeProvider>
+        <ToastProvider>
+          <StoreProvider>
+            <AppRoutes />
+          </StoreProvider>
+        </ToastProvider>
+      </ThemeProvider>
+    </MotionConfig>
+  );
+}
+

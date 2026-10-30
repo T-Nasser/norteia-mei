@@ -1,0 +1,189 @@
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* =========================================================================
+   Variáveis de design — modo claro (padrão) e modo escuro (.dark)
+   Valores em RGB para permitir opacidade nas classes do Tailwind.
+   ========================================================================= */
+:root {
+  --page: 243 245 248;          /* #F3F5F8 */
+  --surface: 255 255 255;       /* #FFFFFF */
+  --sunken: 232 236 241;        /* #E8ECF1 fundo suave de apoio */
+  --line: 226 231 238;          /* #E2E7EE */
+  --ink: 31 45 61;              /* #1F2D3D */
+  --ink-2: 68 86 107;           /* #44566B */
+  --ink-3: 102 120 140;         /* #66788C */
+  --accent: 29 78 137;          /* #1D4E89 */
+  --accent-hover: 22 61 108;    /* #163D6C */
+  --accent-soft: 232 240 250;   /* #E8F0FA */
+  --pos: 27 127 92;             /* #1B7F5C */
+  --pos-soft: 230 244 238;      /* #E6F4EE */
+  --warn: 178 106 0;            /* #B26A00 */
+  --warn-soft: 255 243 220;     /* #FFF3DC */
+  --risk: 179 38 30;            /* #B3261E */
+  --risk-soft: 252 233 231;     /* #FCE9E7 */
+  --primary: 75 85 99;          /* #4B5563 cinza-grafite */
+  --primary-hover: 55 65 81;    /* #374151 */
+  --primary-pressed: 43 52 65;  /* #2B3441 */
+  --primary-ink: 255 255 255;
+  --graphite: 75 85 99;
+
+  /* Efeitos (seção 7.8) */
+  --card-border: rgba(31, 45, 61, 0.10);
+  --card-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  --card-shadow: 0 1px 2px rgba(31, 45, 61, 0.04);
+  --card-glow: 0 0 0 1px rgba(29, 78, 137, 0.10), 0 4px 14px rgba(29, 78, 137, 0.08);
+  --glass-bg: rgba(247, 249, 252, 0.84);
+  --glass-solid: rgb(247, 249, 252);
+  --glass-border: rgba(31, 45, 61, 0.10);
+  --focus-ring: rgba(29, 78, 137, 0.55);
+  --backdrop: rgba(14, 23, 38, 0.32);
+}
+
+.dark {
+  --page: 14 23 38;             /* #0E1726 azul-marinho */
+  --surface: 20 32 51;          /* #142033 */
+  --sunken: 26 40 64;           /* #1A2840 */
+  --line: 39 55 80;
+  --ink: 232 238 246;           /* #E8EEF6 */
+  --ink-2: 169 183 202;         /* #A9B7CA */
+  --ink-3: 135 149 170;         /* #8795AA */
+  --accent: 111 168 232;        /* #6FA8E8 */
+  --accent-hover: 141 187 240;  /* #8DBBF0 */
+  --accent-soft: 27 44 71;      /* #1B2C47 */
+  --pos: 61 190 139;            /* #3DBE8B */
+  --pos-soft: 18 48 42;         /* #12302A */
+  --warn: 227 166 60;           /* #E3A63C */
+  --warn-soft: 53 41 15;        /* #35290F */
+  --risk: 242 122 114;          /* #F27A72 */
+  --risk-soft: 58 27 29;        /* #3A1B1D */
+  --primary: 232 238 246;       /* botão primário claro com texto escuro */
+  --primary-hover: 210 221 235;
+  --primary-pressed: 190 204 222;
+  --primary-ink: 14 23 38;
+  --graphite: 169 183 202;
+
+  --card-border: rgba(169, 190, 220, 0.16);
+  --card-highlight: inset 0 1px 0 rgba(232, 238, 246, 0.07);
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+  --card-glow: 0 0 0 1px rgba(111, 168, 232, 0.22), 0 0 12px rgba(111, 168, 232, 0.13);
+  --glass-bg: rgba(16, 27, 45, 0.82);
+  --glass-solid: rgb(16, 27, 45);
+  --glass-border: rgba(169, 190, 220, 0.16);
+  --focus-ring: rgba(111, 168, 232, 0.75);
+  --backdrop: rgba(5, 10, 20, 0.55);
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    @apply bg-page text-ink font-sans text-body antialiased;
+    font-feature-settings: 'tnum' 0;
+  }
+  ::selection { background: rgb(var(--accent) / 0.22); }
+  /* Foco por teclado: anel luminoso de 2 px na cor de destaque */
+  :focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+    border-radius: 10px;
+  }
+  button { -webkit-tap-highlight-color: transparent; }
+  /* Oculta o ícone nativo duplicado de mostrar senha do Edge / Windows */
+  input::-ms-reveal,
+  input::-ms-clear {
+    display: none;
+  }
+}
+
+/* Transição suave de cor ao alternar modo (até 200 ms, aplicada só durante a troca) */
+html.theme-transition,
+html.theme-transition *,
+html.theme-transition *::before,
+html.theme-transition *::after {
+  transition: background-color 200ms cubic-bezier(0.2, 0, 0, 1), border-color 200ms cubic-bezier(0.2, 0, 0, 1),
+    color 200ms cubic-bezier(0.2, 0, 0, 1), fill 200ms, stroke 200ms !important;
+}
+
+@layer components {
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* Cartão com brilho de borda controlado */
+  .card {
+    @apply bg-surface rounded-card min-w-0 overflow-hidden;
+    border: 1px solid var(--card-border);
+    box-shadow: var(--card-highlight), var(--card-shadow);
+    transition: box-shadow 150ms cubic-bezier(0.2, 0, 0, 1), border-color 150ms cubic-bezier(0.2, 0, 0, 1);
+  }
+  .card-hover:hover, .card-hover:focus-within {
+    box-shadow: var(--card-highlight), var(--card-glow);
+  }
+
+  /* Vidro fosco: somente header, menu lateral e painéis flutuantes */
+  .glass {
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: blur(20px) saturate(1.25);
+    backdrop-filter: blur(20px) saturate(1.25);
+  }
+
+  .label-caps { @apply text-aux font-medium text-ink3; letter-spacing: 0.04em; }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-ctl text-body font-medium select-none whitespace-nowrap;
+    min-height: 40px;
+    padding: 0 16px;
+    transition: background-color 150ms, border-color 150ms, box-shadow 150ms, color 150ms, transform 150ms;
+  }
+  .btn:disabled { @apply opacity-50 cursor-not-allowed; }
+  .btn-primary { @apply bg-primary text-primary-ink hover:bg-primary-hover active:bg-primary-pressed; }
+  .btn-primary:not(:disabled):hover { box-shadow: 0 0 0 1px rgb(var(--accent) / 0.12), 0 4px 14px rgb(var(--accent) / 0.16); }
+  .btn-secondary {
+    @apply bg-surface text-ink;
+    border: 1px solid var(--card-border);
+    box-shadow: var(--card-highlight);
+  }
+  .btn-secondary:not(:disabled):hover { box-shadow: var(--card-highlight), var(--card-glow); }
+  .btn-ghost { @apply text-ink2 hover:text-ink hover:bg-sunken/60; padding: 0 12px; }
+  .btn-link { @apply text-accent hover:text-accent-hover hover:underline underline-offset-4 font-medium; min-height: 0; padding: 0; }
+  .btn-danger { @apply bg-risk text-white hover:opacity-90; }
+  .btn-sm { min-height: 32px; padding: 0 12px; font-size: 13px; }
+  .btn-dashed {
+    @apply w-full text-ink2 hover:text-ink rounded-ctl;
+    border: 1px dashed rgb(var(--ink-3) / 0.5);
+  }
+  .btn-dashed:hover { border-color: rgb(var(--accent) / 0.6); background: rgb(var(--accent) / 0.04); }
+
+  .input {
+    @apply w-full rounded-ctl bg-surface text-ink placeholder:text-ink3 text-body;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--card-border);
+    box-shadow: var(--card-highlight);
+    transition: box-shadow 150ms, border-color 150ms;
+  }
+  .input:hover { border-color: rgb(var(--accent) / 0.35); }
+  .input:focus { outline: none; border-color: rgb(var(--accent) / 0.8); box-shadow: 0 0 0 3px rgb(var(--accent) / 0.16); }
+  .input[aria-invalid='true'] { border-color: rgb(var(--risk)); }
+  textarea.input { padding: 10px 12px; min-height: 88px; }
+
+  .icon-tile {
+    @apply inline-flex items-center justify-center rounded-ctl bg-accent-soft text-accent shrink-0;
+    width: 32px; height: 32px;
+  }
+}
+
+/* Alternativa sem transparência */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass { background: var(--glass-solid); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; }
+}
+
+/* Barra de rolagem discreta */
+.scroll-thin { scrollbar-width: thin; scrollbar-color: rgb(var(--ink-3) / 0.35) transparent; }
+

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Norteia MEI — Seu MEI com rumo, sem complicação. Ferramenta independente para organizar DAS, notas, limite anual e declaração." />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" type="image/png" href="/brand/logo-icon-light.png" media="(prefers-color-scheme: light)" />
+    <link rel="icon" type="image/png" href="/brand/logo-icon-dark.png" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Norteia MEI</title>
+    <script>
+      // Aplica o modo salvo antes da renderização para evitar piscar de cor.
+      try {
+        if (localStorage.getItem('norteia:tema') === 'escuro') document.documentElement.classList.add('dark');
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
+
