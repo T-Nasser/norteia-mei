@@ -92,6 +92,7 @@ export function AuthPage() {
   const [shakeKey, setShakeKey] = useState(0);
   const [esqueciAberto, setEsqueciAberto] = useState(false);
   const [emailRecuperacao, setEmailRecuperacao] = useState('');
+  const [googleBreveAberto, setGoogleBreveAberto] = useState(false);
 
   // Carrossel interativo de demonstração na coluna à esquerda
   const [pilarAtivo, setPilarAtivo] = useState(0);
@@ -589,17 +590,20 @@ export function AuthPage() {
                     </motion.div>
                   </AnimatePresence>
 
-                  {/* Botão Google com ícone oficial 4 cores corrigido */}
+                  {/* Botão Google com ícone oficial 4 cores (desativado temporariamente com aviso) */}
                   <div className="space-y-3">
                     <button
                       type="button"
-                      onClick={entrarComGoogle}
-                      disabled={carregando}
-                      className="btn btn-secondary w-full hover:border-accent/40"
+                      onClick={() => setGoogleBreveAberto(true)}
+                      title="Integração em desenvolvimento"
+                      className="btn btn-secondary w-full opacity-75 hover:opacity-100 hover:border-accent/40 cursor-pointer"
                     >
                       <GoogleIcon className="w-4 h-4 shrink-0" />
                       <span>
                         {aba === 'entrar' ? 'Continuar com Google' : 'Cadastrar com Google'}
+                      </span>
+                      <span className="text-micro font-medium px-1.5 py-0.5 rounded bg-sunken text-ink3 ml-auto">
+                        Em breve
                       </span>
                     </button>
 
@@ -1112,6 +1116,44 @@ export function AuthPage() {
             </button>
           </div>
         </form>
+      </Modal>
+
+      {/* Modal de aviso: Conectar com Google em breve */}
+      <Modal
+        open={googleBreveAberto}
+        onClose={() => setGoogleBreveAberto(false)}
+        title="Conexão com Google em breve"
+        maxWidth="max-w-md"
+      >
+        <div className="space-y-4">
+          <div className="flex items-center gap-3 p-3.5 rounded-lg bg-sunken/60 border border-line">
+            <div className="w-10 h-10 rounded-full bg-card border border-line flex items-center justify-center shrink-0">
+              <GoogleIcon className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-body font-medium text-ink">Login com 1 clique</p>
+              <p className="text-aux text-ink3">Integração oficial OAuth 2.0</p>
+            </div>
+          </div>
+
+          <p className="text-body text-ink2 leading-relaxed">
+            Estamos finalizando a integração segura com a API de autenticação do Google. Em breve você poderá entrar ou criar sua conta diretamente com sua conta Google.
+          </p>
+
+          <p className="text-aux text-ink3">
+            Por enquanto, por favor utilize seu <strong>e-mail e senha</strong> para acessar ou criar sua conta no Norteia MEI.
+          </p>
+
+          <div className="flex justify-end pt-2">
+            <button
+              type="button"
+              onClick={() => setGoogleBreveAberto(false)}
+              className="btn btn-primary w-full sm:w-auto"
+            >
+              Entendi, vou usar e-mail e senha
+            </button>
+          </div>
+        </div>
       </Modal>
     </div>
   );
