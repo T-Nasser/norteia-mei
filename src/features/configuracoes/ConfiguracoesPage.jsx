@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   Download, Upload, Trash2, Calendar, Copy, Mail, Sun, Moon, ShieldCheck, AlertTriangle,
+  Search, Plus, Check, X, Tag,
 } from 'lucide-react';
 import { Field, Modal, ProvisionalNote } from '@/components/ui';
 import { useTheme } from '@/components/ThemeProvider';
@@ -26,13 +27,16 @@ export function ConfiguracoesPage() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  // Perfil e empresa
+  // Perfil e empresa (CNAE Principal + até 16 Secundárias)
   const [nome, setNome] = useState('');
   const [email, setEmail] = useState('');
   const [cnpj, setCnpj] = useState('');
   const [razaoSocial, setRazaoSocial] = useState('');
   const [nomeFantasia, setNomeFantasia] = useState('');
   const [atividade, setAtividade] = useState('servicos');
+  const [atividadesSecundarias, setAtividadesSecundarias] = useState([]);
+  const [buscaCnae, setBuscaCnae] = useState('');
+  const [categoriaCnaeFiltro, setCategoriaCnaeFiltro] = useState('Todas');
   const [dataAbertura, setDataAbertura] = useState('');
   const [erroPerfil, setErroPerfil] = useState('');
 
@@ -49,6 +53,7 @@ export function ConfiguracoesPage() {
     setRazaoSocial(data.company.razaoSocial || '');
     setNomeFantasia(data.company.nomeFantasia || '');
     setAtividade(data.company.atividade || 'servicos');
+    setAtividadesSecundarias(Array.isArray(data.company.atividadesSecundarias) ? data.company.atividadesSecundarias : []);
     setDataAbertura(data.company.dataAbertura || '');
   }, [data?.company, sessao?.email]);
 
@@ -65,6 +70,39 @@ export function ConfiguracoesPage() {
   const avisos = data.preferencias?.avisos || { das: true, declaracao: true, limite: true, dicas: true };
   const uso = repository.getUso();
 
+  const categoriasCnae = Array.from(new Set(ATIVIDADES.map((a) => a.categoria).filter(Boolean)));
+  const cnaePrincipalObj = ATIVIDADES.find((a) => a.id === atividade);
+
+  const cnaesFiltrados = ATIVIDADES.filter((item) => {
+    if (categoriaCnaeFiltro !== 'Todas' && item.categoria !== categoriaCnaeFiltro) return false;
+    if (!buscaCnae.trim()) return true;
+    const termo = buscaCnae.toLowerCase().trim();
+    return (
+      (item.label && item.label.toLowerCase().includes(termo)) ||
+      (item.cnae && item.cnae.toLowerCase().includes(termo)) ||
+      (item.nome && item.nome.toLowerCase().includes(termo)) ||
+      (item.categoria && item.categoria.toLowerCase().includes(termo))
+    );
+  });
+
+  const toggleAtividadeSecundaria = (id) => {
+    if (id === atividade) return;
+    if (atividadesSecundarias.includes(id)) {
+      setAtividadesSecundarias((prev) => prev.filter((item) => item !== id));
+    } else {
+      if (atividadesSecundarias.length >= 16) {
+        toast('Limite de 16 atividades secundárias atingido (máximo legal para MEI).', 'warn');
+        return;
+      }
+      setAtividadesSecundarias((prev) => [...prev, id]);
+    }
+  };
+
+  const trocarAtividadePrincipal = (novoId) => {
+    setAtividade(novoId);
+    setAtividadesSecundarias((prev) => prev.filter((id) => id !== novoId));
+  };
+
   const salvarPerfilForm = (e) => {
     e.preventDefault();
     if (!isValidCNPJ(cnpj)) {
@@ -79,9 +117,10 @@ export function ConfiguracoesPage() {
       razaoSocial: razaoSocial.trim(),
       nomeFantasia: nomeFantasia.trim(),
       atividade,
+      atividadesSecundarias: atividadesSecundarias.slice(0, 16),
       dataAbertura,
     });
-    toast('Dados da empresa atualizados.');
+    toast('Dados da empresa atualizados com sucesso.');
   };
 
   const exportarPlanilha = () => {
@@ -209,20 +248,232 @@ export function ConfiguracoesPage() {
             </Field>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <Field label="Razão social" htmlFor="cfg-razao" className="sm:col-span-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field label="Razão social" htmlFor="cfg-razao">
               <input id="cfg-razao" value={razaoSocial} onChange={(e) => setRazaoSocial(e.target.value)} className="input" />
             </Field>
-            <Field label="Tipo de atividade" htmlFor="cfg-ativ">
-              <select id="cfg-ativ" value={atividade} onChange={(e) => setAtividade(e.target.value)} className="input">
+            <Field label="Data de abertura" htmlFor="cfg-abert" help="No ano de abertura o cálculo do teto é proporcional aos meses restantes.">
+              <input id="cfg-abert" type="date" value={dataAbertura} onChange={(e) => setDataAbertura(e.target.value)} className="input num" />
+            </Field>
+          </div>
+
+          {/* Seção CNAE: 1 Principal e até 16 Secundárias */}
+          <div className="pt-4 border-t border-line space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <div className="flex items-center gap-2">
+                  <Tag className="w-4 h-4 text-accent" />
+                  <h3 className="text-body font-semibold text-ink">Atividades Econômicas (CNAE)</h3>
+                  <span className="text-micro font-medium px-2 py-0.5 rounded-full bg-accent/10 text-accent">
+                    1 Principal + até 16 Secundárias
+                  </span>
+                </div>
+                <p className="text-aux text-ink3 mt-0.5">
+                  Cada MEI tem uma atividade geradora principal e pode cadastrar até 16 secundárias via marcadores.
+                </p>
+              </div>
+
+              <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-sunken text-aux">
+                <span className="text-ink3">Secundárias:</span>
+                <span className={`num font-bold ${atividadesSecundarias.length >= 16 ? 'text-amber-500 dark:text-amber-400' : 'text-accent'}`}>
+                  {atividadesSecundarias.length}
+                </span>
+                <span className="text-ink3">/ 16</span>
+              </div>
+            </div>
+
+            {/* Atividade Principal */}
+            <Field
+              label="Atividade Principal (CNAE Principal)"
+              htmlFor="cfg-ativ"
+              help="Esta atividade é a base principal do seu negócio e determina a composição padrão da sua guia DAS."
+            >
+              <select
+                id="cfg-ativ"
+                value={atividade}
+                onChange={(e) => trocarAtividadePrincipal(e.target.value)}
+                className="input font-medium"
+              >
                 {ATIVIDADES.map((a) => (
-                  <option key={a.id} value={a.id}>{a.label}</option>
+                  <option key={a.id} value={a.id}>
+                    {a.cnae ? `${a.cnae} — ${a.nome || a.label}` : a.label}
+                  </option>
                 ))}
               </select>
             </Field>
-            <Field label="Data de abertura" htmlFor="cfg-abert">
-              <input id="cfg-abert" type="date" value={dataAbertura} onChange={(e) => setDataAbertura(e.target.value)} className="input num" />
-            </Field>
+
+            {/* Resumo da Principal */}
+            {cnaePrincipalObj && (
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-ctl bg-sunken/60 border border-line text-aux">
+                <div className="flex items-center gap-2">
+                  <span className="font-semibold text-accent num">{cnaePrincipalObj.cnae || 'CNAE'}:</span>
+                  <span className="text-ink font-medium">{cnaePrincipalObj.nome || cnaePrincipalObj.label}</span>
+                </div>
+                <span className="text-micro px-2 py-0.5 rounded font-medium bg-surface text-ink2 border border-line/80">
+                  {cnaePrincipalObj.regime === 'comercio_industria'
+                    ? 'Comércio/Indústria (ICMS R$ 1,00)'
+                    : cnaePrincipalObj.regime === 'ambos'
+                    ? 'Comércio e Serviços (ICMS + ISS R$ 6,00)'
+                    : 'Prestação de Serviços (ISS R$ 5,00)'}
+                </span>
+              </div>
+            )}
+
+            {/* Atividades Secundárias (Marcadores) */}
+            <div className="space-y-3 pt-2">
+              <div className="flex items-center justify-between gap-3">
+                <label className="text-body font-medium text-ink flex items-center gap-2">
+                  <span>Marcadores de Atividades Secundárias</span>
+                  <span className="text-aux text-ink3">({atividadesSecundarias.length} de 16 selecionadas)</span>
+                </label>
+                {atividadesSecundarias.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setAtividadesSecundarias([])}
+                    className="text-aux text-ink3 hover:text-risk transition-colors underline"
+                  >
+                    Remover todas
+                  </button>
+                )}
+              </div>
+
+              {/* Marcadores Ativos Selecionados */}
+              {atividadesSecundarias.length > 0 ? (
+                <div className="flex flex-wrap gap-2 p-3 rounded-card bg-surface border border-line">
+                  {atividadesSecundarias.map((id) => {
+                    const item = ATIVIDADES.find((a) => a.id === id);
+                    if (!item) return null;
+                    return (
+                      <span
+                        key={id}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-aux font-medium bg-accent/10 border border-accent/30 text-ink shadow-xs"
+                      >
+                        <span className="text-accent font-semibold num">{item.cnae || 'CNAE'}</span>
+                        <span className="max-w-[220px] truncate">{item.nome || item.label}</span>
+                        <button
+                          type="button"
+                          onClick={() => toggleAtividadeSecundaria(id)}
+                          aria-label={`Remover ${item.nome || item.label}`}
+                          className="p-0.5 hover:bg-accent/20 rounded-full text-ink3 hover:text-ink transition-colors ml-0.5"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </span>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="p-3 rounded-card bg-sunken/40 border border-dashed border-line text-center text-aux text-ink3">
+                  Nenhuma atividade secundária adicionada. Selecione abaixo até 16 marcadores para seu MEI.
+                </div>
+              )}
+
+              {/* Caixa de seleção/busca de marcadores */}
+              <div className="p-3.5 rounded-card border border-line bg-sunken/40 space-y-3">
+                <div className="flex flex-col sm:flex-row gap-2 items-center">
+                  <div className="relative flex-1 w-full">
+                    <Search className="w-4 h-4 text-ink3 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={buscaCnae}
+                      onChange={(e) => setBuscaCnae(e.target.value)}
+                      placeholder="Buscar por CNAE ou palavra (ex: marmita, cabelo, pintura, frete, informática...)"
+                      className="input pl-9 text-body w-full py-1.5"
+                    />
+                    {buscaCnae && (
+                      <button
+                        type="button"
+                        onClick={() => setBuscaCnae('')}
+                        aria-label="Limpar busca"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-ink3 hover:text-ink"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+
+                  <select
+                    value={categoriaCnaeFiltro}
+                    onChange={(e) => setCategoriaCnaeFiltro(e.target.value)}
+                    className="input w-full sm:w-52 py-1.5 text-aux"
+                  >
+                    <option value="Todas">Todas as áreas</option>
+                    {categoriasCnae.map((cat) => (
+                      <option key={cat} value={cat}>{cat}</option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Lista de Marcadores Clicáveis */}
+                <div className="max-h-60 overflow-y-auto pr-1">
+                  <div className="flex flex-wrap gap-1.5">
+                    {cnaesFiltrados.map((item) => {
+                      const isPrincipal = item.id === atividade;
+                      const isSecundaria = atividadesSecundarias.includes(item.id);
+                      const limiteAtingido = !isSecundaria && atividadesSecundarias.length >= 16;
+
+                      if (isPrincipal) {
+                        return (
+                          <span
+                            key={item.id}
+                            title="Esta é a sua Atividade Principal"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-ctl text-aux bg-sunken text-ink3 border border-line/60 opacity-60 cursor-not-allowed"
+                          >
+                            <span className="font-semibold num">{item.cnae || 'CNAE'}</span>
+                            <span className="truncate max-w-[240px]">{item.nome || item.label}</span>
+                            <span className="text-[10px] uppercase font-bold text-ink3 ml-1">(Principal)</span>
+                          </span>
+                        );
+                      }
+
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          disabled={limiteAtingido}
+                          onClick={() => toggleAtividadeSecundaria(item.id)}
+                          title={
+                            limiteAtingido
+                              ? 'Limite de 16 secundárias atingido'
+                              : isSecundaria
+                              ? 'Clique para desmarcar'
+                              : 'Clique para adicionar como secundária'
+                          }
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-ctl text-aux transition-all text-left ${
+                            isSecundaria
+                              ? 'bg-accent text-white font-medium shadow-xs border border-accent'
+                              : limiteAtingido
+                              ? 'bg-card text-ink3 opacity-40 cursor-not-allowed border border-line'
+                              : 'bg-card text-ink hover:border-accent/60 hover:bg-accent/5 border border-line cursor-pointer'
+                          }`}
+                        >
+                          {isSecundaria ? (
+                            <Check className="w-3.5 h-3.5 shrink-0" />
+                          ) : (
+                            <Plus className="w-3.5 h-3.5 shrink-0 text-ink3" />
+                          )}
+                          <span className={isSecundaria ? 'text-white/90 font-semibold num' : 'text-accent font-semibold num'}>
+                            {item.cnae || 'CNAE'}
+                          </span>
+                          <span className="truncate max-w-[240px]">{item.nome || item.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {cnaesFiltrados.length === 0 && (
+                    <p className="text-aux text-ink3 py-4 text-center">
+                      Nenhum CNAE encontrado para "{buscaCnae}". Tente buscar por outro termo ou selecione "Todas as áreas".
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between text-micro text-ink3 pt-1 border-t border-line/60">
+                  <span>{cnaesFiltrados.length} opções disponíveis</span>
+                  <span>Limite legal: 1 Principal + até 16 Secundárias</span>
+                </div>
+              </div>
+            </div>
           </div>
 
           <div className="flex justify-end">

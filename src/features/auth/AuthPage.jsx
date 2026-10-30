@@ -944,7 +944,11 @@ export function AuthPage() {
                   </Field>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <Field label="Tipo de atividade" htmlFor="onb-ativ">
+                    <Field
+                      label="Atividade principal (CNAE)"
+                      htmlFor="onb-ativ"
+                      help="Até 16 atividades secundárias podem ser marcadas no seu perfil."
+                    >
                       <select
                         id="onb-ativ"
                         value={atividade}
@@ -953,7 +957,7 @@ export function AuthPage() {
                       >
                         {ATIVIDADES.map((a) => (
                           <option key={a.id} value={a.id}>
-                            {a.label}
+                            {a.cnae ? `${a.cnae} — ${a.nome || a.label}` : a.label}
                           </option>
                         ))}
                       </select>

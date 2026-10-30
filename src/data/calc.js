@@ -4,9 +4,17 @@ import { toISO, fromISO, monthKey, monthKeyOf, yearOf, daysInMonth, todayISO, da
 import { round2 } from '@/lib/format';
 
 /* ---------------------------------- DAS ---------------------------------- */
-export function composicaoDAS(atividade = 'servicos') {
-  const item = ATIVIDADES.find((a) => a.id === atividade);
-  const regime = item?.regime || (atividade === 'comercio' ? 'comercio_industria' : 'servicos');
+export function composicaoDAS(atividade = 'servicos', atividadesSecundarias = []) {
+  const lista = [atividade, ...(Array.isArray(atividadesSecundarias) ? atividadesSecundarias : [])].filter(Boolean);
+  const regimes = lista.map((id) => {
+    const item = ATIVIDADES.find((a) => a.id === id);
+    return item?.regime || (id === 'comercio' ? 'comercio_industria' : 'servicos');
+  });
+
+  const temComercio = regimes.some((r) => r === 'comercio_industria' || r === 'ambos');
+  const temServicos = regimes.some((r) => r === 'servicos' || r === 'ambos');
+
+  const regime = temComercio && temServicos ? 'ambos' : temComercio ? 'comercio_industria' : 'servicos';
   const inss = round2(cfg.salarioMinimo * cfg.aliquotaINSS);
   const iss = regime === 'servicos' || regime === 'ambos' ? cfg.adicionalISS : 0;
   const icms = regime === 'comercio_industria' || regime === 'ambos' ? cfg.adicionalICMS : 0;
@@ -46,7 +54,7 @@ export const DAS_STATUS = {
 
 /** Lista as 12 guias do ano. */
 export function guiasDoAno(ano, pagamentos = {}, company, hoje = todayISO()) {
-  const valor = composicaoDAS(company?.atividade).total;
+  const valor = composicaoDAS(company?.atividade, company?.atividadesSecundarias).total;
   const aberturaKey = company?.dataAbertura ? monthKeyOf(company.dataAbertura) : null;
   return Array.from({ length: 12 }, (_, m) => {
     const key = monthKey(ano, m);

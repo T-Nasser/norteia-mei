@@ -33,20 +33,66 @@ export const fiscalConfig = {
 };
 
 export const ATIVIDADES = [
-  { id: 'servicos', label: 'Prestação de serviços (geral)', regime: 'servicos' },
-  { id: 'alimentos_producao', label: 'Produção de alimentos, marmitas, confeitaria e salgados', regime: 'comercio_industria' },
-  { id: 'alimentos_servico', label: 'Alimentação pronta, lanchonete, entregas de comida e buffet', regime: 'ambos' },
-  { id: 'comercio', label: 'Comércio e varejo (vestuário, acessórios e mercadorias)', regime: 'comercio_industria' },
-  { id: 'beleza_estetica', label: 'Beleza e estética (cabeleireiro, manicure, barbearia e maquiagem)', regime: 'servicos' },
-  { id: 'design_marketing', label: 'Design, marketing digital, fotografia e audiovisual', regime: 'servicos' },
-  { id: 'tecnologia_ti', label: 'Tecnologia, suporte técnico, informática e manutenção', regime: 'servicos' },
-  { id: 'obras_reparos', label: 'Construção, reformas, pintura, elétrica e hidráulica', regime: 'servicos' },
-  { id: 'transporte_entregas', label: 'Transporte, entregas rápidas, motoboy e fretes', regime: 'servicos' },
-  { id: 'aulas_treinamentos', label: 'Aulas particulares, cursos, treinamentos e instrutoria', regime: 'servicos' },
-  { id: 'artesanato_confecao', label: 'Produção artesanal, costura, confecção e marcenaria', regime: 'comercio_industria' },
-  { id: 'eventos_festas', label: 'Organização de eventos, festas, música e decoração', regime: 'servicos' },
-  { id: 'oficina_manutencao', label: 'Oficina mecânica, estética automotiva e reparos', regime: 'servicos' },
-  { id: 'comercio_servicos', label: 'Comércio e prestação de serviços combinados', regime: 'ambos' },
+  // --- Alimentação e Gastronomia ---
+  { id: 'alimentos_producao', cnae: '1091-1/02', label: '1091-1/02 · Fabricação de alimentos, confeitaria, marmitas e salgados', nome: 'Fabricação de alimentos, confeitaria e salgados', regime: 'comercio_industria', categoria: 'Alimentação' },
+  { id: 'alimentos_servico', cnae: '5611-2/03', label: '5611-2/03 · Lanchonetes, casas de sucos, café e alimentação rápida', nome: 'Lanchonetes, casas de suco e similares', regime: 'ambos', categoria: 'Alimentação' },
+  { id: 'alimentos_marmitex', cnae: '5620-1/04', label: '5620-1/04 · Fornecimento de alimentos preparados para consumo domiciliar (Marmitex / Buffet)', nome: 'Fornecimento de marmitex e buffet domiciliar', regime: 'ambos', categoria: 'Alimentação' },
+  { id: 'comercio_alimentos', cnae: '4721-1/04', label: '4721-1/04 · Comércio varejista de doces, balas, guloseimas e embalados', nome: 'Comércio de doces, balas e guloseimas', regime: 'comercio_industria', categoria: 'Alimentação' },
+  { id: 'fabricacao_massas', cnae: '1094-5/00', label: '1094-5/00 · Fabricação de massas alimentícias e pizzas prontas', nome: 'Fabricação de massas e pizzas', regime: 'comercio_industria', categoria: 'Alimentação' },
+
+  // --- Beleza, Estética e Cuidados Pessoais ---
+  { id: 'beleza_cabeleireiro', cnae: '9602-5/01', label: '9602-5/01 · Cabeleireiros, manicure, pedicure e barbearia', nome: 'Cabeleireiros, manicure e barbearia', regime: 'servicos', categoria: 'Beleza e Estética' },
+  { id: 'beleza_estetica', cnae: '9602-5/02', label: '9602-5/02 · Atividades de estética, maquiagem e cuidados com a beleza', nome: 'Estética, maquiagem e beleza', regime: 'servicos', categoria: 'Beleza e Estética' },
+  { id: 'pet_banho_tosa', cnae: '9609-2/08', label: '9609-2/08 · Cuidados de animais domésticos, banho e tosa (Pet shop)', nome: 'Banho, tosa e cuidados de animais (Pet shop)', regime: 'servicos', categoria: 'Beleza e Estética' },
+
+  // --- Comércio e Varejo ---
+  { id: 'comercio_vestuario', cnae: '4781-0/00', label: '4781-0/00 · Comércio varejista de artigos do vestuário e acessórios', nome: 'Comércio de roupas e vestuário', regime: 'comercio_industria', categoria: 'Comércio e Varejo' },
+  { id: 'comercio_calcados', cnae: '4782-8/01', label: '4782-8/01 · Comércio varejista de calçados e artigos de viagem', nome: 'Comércio de calçados e bolsas', regime: 'comercio_industria', categoria: 'Comércio e Varejo' },
+  { id: 'comercio_cosmeticos', cnae: '4772-5/00', label: '4772-5/00 · Comércio varejista de cosméticos, perfumaria e higiene', nome: 'Comércio de cosméticos e perfumaria', regime: 'comercio_industria', categoria: 'Comércio e Varejo' },
+  { id: 'comercio_eletronicos', cnae: '4752-1/00', label: '4752-1/00 · Comércio de celulares, informática e eletrônicos', nome: 'Comércio de celulares e eletrônicos', regime: 'comercio_industria', categoria: 'Comércio e Varejo' },
+  { id: 'comercio_artesanato', cnae: '4789-0/01', label: '4789-0/01 · Comércio varejista de suvenires, bijuterias e artesanatos', nome: 'Comércio de bijuterias e artesanato', regime: 'comercio_industria', categoria: 'Comércio e Varejo' },
+  { id: 'comercio', cnae: '4789-0/99', label: '4789-0/99 · Comércio varejista de mercadorias em geral', nome: 'Comércio e varejo em geral', regime: 'comercio_industria', categoria: 'Comércio e Varejo' },
+
+  // --- Construção, Reformas e Manutenção ---
+  { id: 'obras_alvenaria', cnae: '4399-1/03', label: '4399-1/03 · Obras de alvenaria, reformas e pedreiro', nome: 'Obras de alvenaria e pedreiro', regime: 'servicos', categoria: 'Construção e Reparos' },
+  { id: 'obras_pintura', cnae: '4330-4/04', label: '4330-4/04 · Serviços de pintura de edifícios e residências', nome: 'Pintura residencial e predial', regime: 'servicos', categoria: 'Construção e Reparos' },
+  { id: 'obras_eletrica', cnae: '4321-5/00', label: '4321-5/00 · Instalação e manutenção elétrica', nome: 'Instalação elétrica (Eletricista)', regime: 'servicos', categoria: 'Construção e Reparos' },
+  { id: 'obras_hidraulica', cnae: '4322-3/01', label: '4322-3/01 · Instalações hidráulicas, sanitárias e gás (Encanador)', nome: 'Instalação hidráulica (Encanador)', regime: 'servicos', categoria: 'Construção e Reparos' },
+  { id: 'obras_gesso', cnae: '4330-4/03', label: '4330-4/03 · Aplicação de gesso, drywall e acabamentos', nome: 'Gesso e drywall', regime: 'servicos', categoria: 'Construção e Reparos' },
+  { id: 'obras_reparos', cnae: '4399-1/99', label: '4399-1/99 · Pequenos reparos residenciais (Marido de aluguel)', nome: 'Pequenos reparos e reformas', regime: 'servicos', categoria: 'Construção e Reparos' },
+
+  // --- Transporte e Logística ---
+  { id: 'transporte_entregas', cnae: '5320-2/02', label: '5320-2/02 · Serviços de entrega rápida e motoboy', nome: 'Entrega rápida e motoboy', regime: 'servicos', categoria: 'Transporte e Fretes' },
+  { id: 'transporte_frete', cnae: '4930-2/01', label: '4930-2/01 · Transporte de carga municipal e fretes', nome: 'Fretes e pequenas cargas', regime: 'servicos', categoria: 'Transporte e Fretes' },
+  { id: 'transporte_passageiros', cnae: '4929-9/01', label: '4929-9/01 · Transporte coletivo de passageiros e excursões municipal', nome: 'Transporte de passageiros e excursões', regime: 'servicos', categoria: 'Transporte e Fretes' },
+
+  // --- Design, Tecnologia e Marketing ---
+  { id: 'design_marketing', cnae: '7410-2/99', label: '7410-2/99 · Design gráfico, criação visual, web design e branding', nome: 'Design gráfico e criação visual', regime: 'servicos', categoria: 'Design e Tecnologia' },
+  { id: 'marketing_promocao', cnae: '7319-0/02', label: '7319-0/02 · Promoção de vendas, marketing direto e publicidade', nome: 'Promoção de vendas e marketing direto', regime: 'servicos', categoria: 'Design e Tecnologia' },
+  { id: 'fotografia_video', cnae: '7420-0/01', label: '7420-0/01 · Fotografia e filmagem de eventos sociais e comerciais', nome: 'Fotografia e filmagem profissional', regime: 'servicos', categoria: 'Design e Tecnologia' },
+  { id: 'tecnologia_ti', cnae: '9511-8/00', label: '9511-8/00 · Manutenção de computadores, notebooks e celulares', nome: 'Manutenção de computadores e periféricos', regime: 'servicos', categoria: 'Design e Tecnologia' },
+  { id: 'suporte_ti', cnae: '6209-1/00', label: '6209-1/00 · Suporte técnico de informática e redes locais', nome: 'Suporte técnico em TI e redes', regime: 'servicos', categoria: 'Design e Tecnologia' },
+
+  // --- Educação, Treinamentos e Eventos ---
+  { id: 'aulas_treinamentos', cnae: '8599-6/04', label: '8599-6/04 · Cursos livres, treinamentos e instrutoria profissional', nome: 'Cursos livres e treinamentos', regime: 'servicos', categoria: 'Educação e Eventos' },
+  { id: 'ensino_reforco', cnae: '8599-6/99', label: '8599-6/99 · Aulas particulares e reforço escolar', nome: 'Aulas particulares e reforço escolar', regime: 'servicos', categoria: 'Educação e Eventos' },
+  { id: 'ensino_idiomas', cnae: '8593-7/00', label: '8593-7/00 · Ensino de idiomas estrangeiros', nome: 'Ensino de idiomas', regime: 'servicos', categoria: 'Educação e Eventos' },
+  { id: 'eventos_festas', cnae: '8230-0/01', label: '8230-0/01 · Organização, produção e decoração de festas e eventos', nome: 'Organização e produção de eventos', regime: 'servicos', categoria: 'Educação e Eventos' },
+  { id: 'som_iluminacao', cnae: '9001-9/06', label: '9001-9/06 · Sonorização, iluminação e DJ para festas', nome: 'Sonorização e iluminação para festas', regime: 'servicos', categoria: 'Educação e Eventos' },
+
+  // --- Produção Artesanal e Confecção ---
+  { id: 'costura_confeccao', cnae: '1412-6/01', label: '1412-6/01 · Confecção de roupas sob medida e serviços de costura', nome: 'Costura sob medida e confecção', regime: 'comercio_industria', categoria: 'Confecção e Artesanato' },
+  { id: 'artesanato_confecao', cnae: '3299-0/99', label: '3299-0/99 · Fabricação de produtos artesanais, lembrancinhas e decoração', nome: 'Artesanato e objetos decorativos', regime: 'comercio_industria', categoria: 'Confecção e Artesanato' },
+  { id: 'estofador', cnae: '9524-0/00', label: '9524-0/00 · Reforma e estofamento de móveis e poltronas', nome: 'Reforma e estofamento de móveis', regime: 'servicos', categoria: 'Confecção e Artesanato' },
+
+  // --- Automotivo e Serviços Gerais ---
+  { id: 'oficina_manutencao', cnae: '4520-0/01', label: '4520-0/01 · Oficina mecânica, autoelétrica e reparos automotivos', nome: 'Mecânica automotiva e autoelétrica', regime: 'servicos', categoria: 'Serviços Gerais' },
+  { id: 'lavagem_carros', cnae: '4520-0/05', label: '4520-0/05 · Lavagem, polimento e estética automotiva (Lava-rápido)', nome: 'Lavagem e estética automotiva', regime: 'servicos', categoria: 'Serviços Gerais' },
+  { id: 'servicos_limpeza', cnae: '8121-4/00', label: '8121-4/00 · Limpeza predial, residencial e diarista comercial', nome: 'Limpeza em residências e prédios', regime: 'servicos', categoria: 'Serviços Gerais' },
+  { id: 'jardinagem', cnae: '8130-3/00', label: '8130-3/00 · Atividades paisagísticas e serviços de jardinagem', nome: 'Jardinagem e paisagismo', regime: 'servicos', categoria: 'Serviços Gerais' },
+  { id: 'chaveiro', cnae: '9529-1/02', label: '9529-1/02 · Serviços de chaveiro, cópia de chaves e carimbos', nome: 'Chaveiro e abertura de fechaduras', regime: 'servicos', categoria: 'Serviços Gerais' },
+  { id: 'servicos', cnae: '9999-9/01', label: 'Prestação de serviços em geral (Outros serviços)', nome: 'Prestação de serviços geral', regime: 'servicos', categoria: 'Serviços Gerais' },
+  { id: 'comercio_servicos', cnae: '9999-9/02', label: 'Comércio e prestação de serviços combinados', nome: 'Comércio e serviços combinados', regime: 'ambos', categoria: 'Serviços Gerais' },
 ];
 
 export const CATEGORIAS_DESPESA = [

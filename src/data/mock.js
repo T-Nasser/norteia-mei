@@ -21,7 +21,8 @@ export const DEMO_COMPANY = {
   cnpj: makeCNPJ('123456780001'),
   razaoSocial: 'LUCAS SILVA 12345678900',
   nomeFantasia: 'Lucas Silva Design',
-  atividade: 'servicos',
+  atividade: 'design_marketing',
+  atividadesSecundarias: ['fotografia_video', 'marketing_promocao'],
   dataAbertura: '2023-03-10',
 };
 
