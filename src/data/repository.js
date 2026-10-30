@@ -70,7 +70,7 @@ export const repository = {
   },
 
   /* -------------------------- Preferências locais ------------------------- */
-  getTema: () => localStorage.getItem(LS.tema) || 'claro',
+  getTema: () => localStorage.getItem(LS.tema) || 'escuro',
   setTema: (t) => localStorage.setItem(LS.tema, t),
   getMenuRecolhido: () => {
     const v = localStorage.getItem(LS.menu);

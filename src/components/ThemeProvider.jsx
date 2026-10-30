@@ -1,10 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { repository } from '@/data/repository';
 
-const ThemeContext = createContext({ tema: 'claro', alternar: () => {}, definir: () => {} });
+const ThemeContext = createContext({ tema: 'escuro', alternar: () => {}, definir: () => {} });
 
 export function ThemeProvider({ children }) {
-  const [tema, setTema] = useState(() => repository.getTema());
+  // Por padrão inicia sempre no modo escuro a cada novo acesso, a menos que o usuário alterne durante a navegação
+  const [tema, setTema] = useState(() => repository.getTema() || 'escuro');
 
   useEffect(() => {
     const root = document.documentElement;

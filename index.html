@@ -10,10 +10,15 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Norteia MEI</title>
     <script>
-      // Aplica o modo salvo antes da renderização para evitar piscar de cor.
+      // Inicia por padrão no modo escuro, respeitando se explicitamente alterado para claro
       try {
-        if (localStorage.getItem('norteia:tema') === 'escuro') document.documentElement.classList.add('dark');
-      } catch (e) {}
+        const t = localStorage.getItem('norteia:tema');
+        if (t !== 'claro') {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (e) {
+        document.documentElement.classList.add('dark');
+      }
     </script>
   </head>
   <body>
