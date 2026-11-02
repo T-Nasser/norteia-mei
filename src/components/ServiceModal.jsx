@@ -14,7 +14,8 @@ export function ServiceModal() {
   const { toast } = useToast();
 
   const open = !!servicoModal;
-  const editItem = servicoModal && servicoModal !== 'novo' ? servicoModal : null;
+  const editItem = servicoModal && servicoModal !== 'novo' && servicoModal.id ? servicoModal : null;
+  const prefillItem = servicoModal && servicoModal !== 'novo' && !servicoModal.id ? servicoModal : null;
 
   const [titulo, setTitulo] = useState('');
   const [clienteId, setClienteId] = useState('');
@@ -32,6 +33,13 @@ export function ServiceModal() {
       setValorStr(moneyInputFromNumber(editItem.valor));
       setPrazo(editItem.prazo || todayISO());
       setSituacao(editItem.situacao || 'andamento');
+    } else if (prefillItem) {
+      setTitulo(prefillItem.titulo || '');
+      setClienteId(prefillItem.clienteId || data?.clientes?.[0]?.id || '');
+      setNovoCliente('');
+      setValorStr(prefillItem.valor ? moneyInputFromNumber(prefillItem.valor) : '');
+      setPrazo(prefillItem.prazo || addDays(todayISO(), 5));
+      setSituacao(prefillItem.situacao || 'orcamento');
     } else {
       setTitulo('');
       setClienteId(data?.clientes?.[0]?.id || '');
@@ -41,7 +49,7 @@ export function ServiceModal() {
       setSituacao('orcamento');
     }
     setErro('');
-  }, [open, editItem, data?.clientes]);
+  }, [open, editItem, prefillItem, data?.clientes]);
 
   const handleSubmit = (e) => {
     e.preventDefault();

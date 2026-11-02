@@ -3,13 +3,14 @@ import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   Plus, FileText, Wallet, ChevronRight, DollarSign, CheckSquare, Tag, CalendarCheck2,
-  TrendingUp, Briefcase, Lightbulb, Upload, Calendar, CheckCircle2, X,
+  TrendingUp, Briefcase, Lightbulb, Upload, Calendar, CheckCircle2, X, Calculator,
 } from 'lucide-react';
 import { StatusChip } from '@/components/ui';
 import { AnimatedNumber } from '@/components/AnimatedNumber';
 import { Sparkline, MiniInOutBars } from '@/components/Charts';
 import { FixedOrientationBlock } from '@/components/FixedOrientationBlock';
 import { useStore } from '@/data/store';
+import { repository } from '@/data/repository';
 import { useUI } from '@/components/UIContext';
 import { ZONAS, DAS_STATUS, composicaoDAS, ultimosMeses, resultadoMes, projecaoMes, receitaMensal } from '@/data/calc';
 import { STATUS_SERVICO } from '@/data/fiscalConfig';
@@ -18,12 +19,23 @@ import { fmtLong, saudacao, MESES, MESES_CURTOS, fromISO, fmtDayMonth, relativeD
 import { stagger, rise } from '@/lib/motion';
 
 export function InicioPage() {
-  const { data, derived, dispensarPasso } = useStore();
+  const { data, derived, sessao, dispensarPasso } = useStore();
   const { abrirRegistrar, setServicoModal, baixarCalendario } = useUI();
   const navigate = useNavigate();
   const [modoTermometro, setModoTermometro] = useState('acumulado'); // acumulado | projecao
+  const [bannerPrecoOculto, setBannerPrecoOculto] = useState(() => {
+    const ocultoAte = repository.getPrecoCertoBannerOcultoAte();
+    return Boolean(ocultoAte && Date.now() < Number(ocultoAte));
+  });
 
   if (!data || !derived) return null;
+
+  const precosSalvos = data.precosSalvos || [];
+  const jaSalvouPreco = Boolean(
+    data.preferencias?.jaSalvouPrecoCerto ||
+      (sessao?.modo === 'real' && precosSalvos.length > 0),
+  );
+  const ultimoPrecoSalvo = precosSalvos[0] || null;
 
   const {
     hoje, ano, mk, limite, acumulado, usado, zona, projecao, mes,
@@ -242,6 +254,75 @@ export function InicioPage() {
           </div>
         </section>
       </motion.div>
+
+      {/* =====================================================================
+          BANNER DE DESTAQUE DO PREÇO CERTO (Seção 3 — 12 colunas)
+         ===================================================================== */}
+      {(jaSalvouPreco || !bannerPrecoOculto) && (
+        <motion.div variants={rise}>
+          {jaSalvouPreco && ultimoPrecoSalvo ? (
+            <div className="card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="icon-tile w-10 h-10 shrink-0">
+                  <Calculator className="w-5 h-5" aria-hidden="true" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-body font-semibold text-ink truncate">
+                    Seus preços: {plural(precosSalvos.length, 'salvo', 'salvos')}
+                  </p>
+                  <p className="text-aux text-ink2 truncate mt-0.5 num">
+                    Último calculado: <strong className="text-ink font-medium">{ultimoPrecoSalvo.nome}</strong> ·{' '}
+                    <strong className="text-pos font-semibold">
+                      {money(ultimoPrecoSalvo.resultados?.precoVitrine || ultimoPrecoSalvo.resultados?.precoSugerido || 0)}
+                    </strong>
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                <Link to="/preco-certo?aba=salvos" className="btn btn-secondary">
+                  Ver meus preços
+                </Link>
+                <Link to="/preco-certo?aba=calcular&novo=1" className="btn btn-primary">
+                  Calcular outro
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <div className="card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+                <div className="icon-tile w-10 h-10 shrink-0">
+                  <Calculator className="w-5 h-5" aria-hidden="true" />
+                </div>
+                <div className="min-w-0">
+                  <h2 className="text-card font-semibold text-ink">
+                    Descubra quanto cobrar sem ter prejuízo
+                  </h2>
+                  <p className="text-body text-ink2 mt-0.5">
+                    Calcule o preço do seu produto ou serviço em 4 passos rápidos.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3 shrink-0 self-end sm:self-center">
+                <Link to="/preco-certo" className="btn btn-primary">
+                  Calcular meu preço
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => {
+                    repository.ocultarPrecoCertoBannerPorDias(14);
+                    setBannerPrecoOculto(true);
+                  }}
+                  className="btn btn-link text-aux text-ink3 hover:text-ink"
+                >
+                  Agora não
+                </button>
+              </div>
+            </div>
+          )}
+        </motion.div>
+      )}
 
       {/* =====================================================================
           FAIXA 2: Quatro indicadores iguais (3 colunas cada, mesmo cartão branco)

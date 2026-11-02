@@ -4,10 +4,11 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   Search, Plus, MessageSquare, Bell, Copy, Check, Home, CalendarCheck2, FileText,
   Wallet, Users, FileCheck2, HeartPulse, Gauge, Building2, Settings,
-  MoreHorizontal, LogOut, Download, Shield, User, ChevronDown,
+  MoreHorizontal, LogOut, Download, Shield, User, ChevronDown, Calculator,
 } from 'lucide-react';
 import { ThemeToggle, Drawer } from './ui';
 import { useStore } from '@/data/store';
+import { repository } from '@/data/repository';
 import { useUI } from './UIContext';
 import { useToast } from './Toast';
 import { maskCNPJ } from '@/lib/cnpj';
@@ -31,10 +32,14 @@ export function Layout({ children }) {
   const [maisAberto, setMaisAberto] = useState(false);
   const [fabAberto, setFabAberto] = useState(false);
   const [cnpjCopiado, setCnpjCopiado] = useState(false);
+  const [precoCertoNovoVisto, setPrecoCertoNovoVisto] = useState(() => repository.getPrecoCertoNovoVisto());
+  // Quantidade de itens movidos da pílula para "Orientação" quando falta largura (0 a 3: Clientes, Despesas, Declaração DASN)
+  const [itensMovidosCount, setItensMovidosCount] = useState(0);
 
   const notifRef = useRef(null);
   const avatarRef = useRef(null);
   const orientacaoRef = useRef(null);
+  const headerContainerRef = useRef(null);
 
   useEffect(() => {
     const onScroll = () => setRolou(window.scrollY > 8);
@@ -48,7 +53,33 @@ export function Layout({ children }) {
     setOrientacaoMenuAberto(false);
     setMaisAberto(false);
     setFabAberto(false);
+    if (location.pathname.startsWith('/preco-certo')) {
+      repository.setPrecoCertoNovoVisto(true);
+      setPrecoCertoNovoVisto(true);
+    } else {
+      setPrecoCertoNovoVisto(repository.getPrecoCertoNovoVisto());
+    }
   }, [location.pathname]);
+
+  // Regra de falta de espaço na pílula (Seção 2): move um a um para "Orientação" na ordem:
+  // 1º Clientes, 2º Despesas, 3º Declaração DASN. Recalcula ao redimensionar a janela.
+  useEffect(() => {
+    const calcularOverflow = () => {
+      const w = headerContainerRef.current ? headerContainerRef.current.clientWidth : window.innerWidth;
+      if (w >= 1250) {
+        setItensMovidosCount(0);
+      } else if (w >= 1150) {
+        setItensMovidosCount(1); // Move Clientes
+      } else if (w >= 1060) {
+        setItensMovidosCount(2); // Move Clientes + Despesas
+      } else {
+        setItensMovidosCount(3); // Move Clientes + Despesas + Declaração DASN
+      }
+    };
+    calcularOverflow();
+    window.addEventListener('resize', calcularOverflow);
+    return () => window.removeEventListener('resize', calcularOverflow);
+  }, []);
 
   useEffect(() => {
     const onClickOutside = (e) => {
@@ -107,47 +138,83 @@ export function Layout({ children }) {
   const notificacoes = derived?.notificacoes || [];
   const naoLidas = notificacoes.filter((n) => !n.lida).length;
 
-  // Abas principais dentro da pílula central (idênticas à referência visual)
-  const ABAS_HEADER = [
+  // Abas principais dentro da pílula central (Seção 2 — Adendo Preço Certo)
+  // Ordem obrigatória: 1. Visão Geral, 2. Preço Certo, 3. Faturamento & DAS, 4. Notas Fiscais (NFS-e),
+  // 5. Clientes, 6. Despesas, 7. Declaração DASN, 8. Orientação
+  const TODAS_ABAS_HEADER = [
     {
+      id: 'visao',
       to: '/',
       label: 'Visão Geral',
+      protegida: true,
       match: (p) => p === '/',
     },
     {
+      id: 'preco-certo',
+      to: '/preco-certo',
+      label: 'Preço Certo',
+      title: 'Calcule o preço do seu produto ou serviço',
+      isNovo: !precoCertoNovoVisto,
+      protegida: true,
+      match: (p) => p.startsWith('/preco-certo'),
+    },
+    {
+      id: 'das',
       to: '/das',
       label: 'Faturamento & DAS',
       badge: guiasAbertasCount,
       badgeTone: 'warn',
+      protegida: true,
       match: (p) => p.startsWith('/das'),
     },
     {
+      id: 'notas',
       to: '/notas',
       label: 'Notas Fiscais (NFS-e)',
+      protegida: true,
       match: (p) => p.startsWith('/notas'),
     },
     {
+      id: 'clientes',
       to: '/clientes',
       label: 'Clientes',
+      Icon: Users,
       badge: clientesCount,
       badgeTone: 'neutral',
+      ordemOverflow: 1, // 1º a ser movido para Orientação
       match: (p) => p.startsWith('/clientes'),
     },
     {
+      id: 'despesas',
       to: '/financeiro',
       label: 'Despesas',
+      Icon: Wallet,
+      ordemOverflow: 2, // 2º a ser movido para Orientação
       match: (p) => p.startsWith('/financeiro'),
     },
     {
+      id: 'declaracao',
       to: '/declaracao',
       label: 'Declaração DASN',
+      Icon: FileCheck2,
+      ordemOverflow: 3, // 3º a ser movido para Orientação
       match: (p) => p.startsWith('/declaracao'),
     },
   ];
 
-  const emOrientacao = ['/saude', '/simulador', '/contadores'].some((p) =>
-    location.pathname.startsWith(p),
+  const ABAS_HEADER = TODAS_ABAS_HEADER.filter(
+    (tab) => tab.protegida || tab.ordemOverflow > itensMovidosCount,
   );
+  const ABAS_MOVIDAS = TODAS_ABAS_HEADER.filter(
+    (tab) => !tab.protegida && tab.ordemOverflow <= itensMovidosCount,
+  );
+
+  const orientacaoTotalPendentes =
+    orientacoesCount + ABAS_MOVIDAS.reduce((acc, t) => acc + (t.badge || 0), 0);
+
+  const emOrientacao =
+    ['/saude', '/simulador', '/contadores'].some((p) => location.pathname.startsWith(p)) ||
+    ABAS_MOVIDAS.some((t) => t.match(location.pathname));
 
   return (
     <div className="min-h-screen flex flex-col bg-page text-ink">
@@ -160,7 +227,7 @@ export function Layout({ children }) {
         }`}
         style={rolou ? { borderBottom: '1px solid var(--glass-border)' } : undefined}
       >
-        <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between gap-3">
+        <div ref={headerContainerRef} className="w-full max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between gap-3">
           {/* Esquerda: Logo com texto ao lado + selo Exemplo ao lado da logo + dados do usuário abaixo */}
           <div className="flex items-center gap-2 shrink-0 min-w-0">
             <div className="inline-grid items-start shrink-0">
@@ -239,6 +306,7 @@ export function Layout({ children }) {
                 <Link
                   key={tab.to}
                   to={tab.to}
+                  title={tab.title}
                   className={`relative px-3.5 py-2 rounded-full text-[13px] font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap select-none ${
                     ativo ? 'text-ink dark:text-white font-semibold' : 'text-ink2 hover:text-ink'
                   }`}
@@ -252,6 +320,11 @@ export function Layout({ children }) {
                     />
                   )}
                   <span className="relative z-10">{tab.label}</span>
+                  {tab.isNovo && (
+                    <span className="relative z-10 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-accent-soft text-accent leading-none">
+                      Novo
+                    </span>
+                  )}
                   {tab.badge > 0 && (
                     <span
                       className={`relative z-10 num text-[11px] font-semibold min-w-[20px] h-5 px-1.5 rounded-full inline-flex items-center justify-center ${
@@ -269,7 +342,7 @@ export function Layout({ children }) {
               );
             })}
 
-            {/* Item extra "Orientação" dentro da pílula para Saúde do MEI, Simulador e Contadores */}
+            {/* Item extra "Orientação" dentro da pílula para Saúde do MEI, Simulador, Contadores e itens movidos por falta de espaço */}
             <div className="relative" ref={orientacaoRef}>
               <button
                 type="button"
@@ -288,7 +361,7 @@ export function Layout({ children }) {
                   />
                 )}
                 <span className="relative z-10">Orientação</span>
-                {orientacoesCount > 0 && (
+                {orientacaoTotalPendentes > 0 && (
                   <span className="relative z-10 w-2 h-2 rounded-full bg-pos" />
                 )}
                 <ChevronDown className="relative z-10 w-3.5 h-3.5 opacity-75" />
@@ -301,9 +374,30 @@ export function Layout({ children }) {
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: 4, scale: 0.98 }}
                     transition={{ duration: 0.14 }}
-                    className="absolute right-0 mt-2.5 w-60 glass rounded-card p-1.5 shadow-xl z-50"
+                    className="absolute right-0 mt-2.5 w-64 glass rounded-card p-1.5 shadow-xl z-50"
                     style={{ border: '1px solid var(--glass-border)' }}
                   >
+                    {ABAS_MOVIDAS.length > 0 && (
+                      <div className="pb-1 mb-1 border-b border-line">
+                        {ABAS_MOVIDAS.map(({ to, label, Icon, badge }) => (
+                          <Link
+                            key={to}
+                            to={to}
+                            className="px-3 py-2.5 rounded-ctl text-body text-ink2 hover:text-ink hover:bg-sunken/70 flex items-center justify-between gap-2"
+                          >
+                            <span className="inline-flex items-center gap-2.5">
+                              {Icon && <Icon className="w-4 h-4 text-accent" />}
+                              <span>{label}</span>
+                            </span>
+                            {badge > 0 && (
+                              <span className="num text-[11px] font-semibold px-1.5 py-0.5 rounded-full bg-accent-soft text-accent">
+                                {badge}
+                              </span>
+                            )}
+                          </Link>
+                        ))}
+                      </div>
+                    )}
                     {[
                       { to: '/saude', label: 'Saúde do MEI', Icon: HeartPulse, badge: orientacoesCount },
                       { to: '/simulador', label: 'Simulador de limite', Icon: Gauge },
@@ -650,10 +744,10 @@ export function Layout({ children }) {
       >
         {[
           { to: '/', label: 'Início', Icon: Home, end: true },
+          { to: '/preco-certo', label: 'Preço Certo', Icon: Calculator, isNovo: !precoCertoNovoVisto },
           { to: '/das', label: 'DAS', Icon: CalendarCheck2, badge: guiasAbertasCount },
           { to: '/notas', label: 'Notas', Icon: FileText },
-          { to: '/financeiro', label: 'Despesas', Icon: Wallet },
-        ].map(({ to, label, Icon, badge, end }) => (
+        ].map(({ to, label, Icon, badge, isNovo, end }) => (
           <NavLink
             key={to}
             to={to}
@@ -666,6 +760,9 @@ export function Layout({ children }) {
           >
             <Icon className="w-5 h-5" />
             <span>{label}</span>
+            {isNovo && !badge && (
+              <span className="absolute top-1.5 right-3 w-2 h-2 rounded-full bg-accent" />
+            )}
             {badge > 0 && (
               <span className="absolute top-1 right-4 w-4 h-4 rounded-full bg-[#E86A33] text-white text-[10px] font-semibold flex items-center justify-center num">
                 {badge}
@@ -693,6 +790,8 @@ export function Layout({ children }) {
       >
         <div className="space-y-2">
           {[
+            { to: '/preco-certo', label: 'Preço Certo', Icon: Calculator },
+            { to: '/financeiro', label: 'Despesas', Icon: Wallet },
             { to: '/clientes', label: 'Clientes', Icon: Users },
             { to: '/declaracao', label: 'Declaração DASN', Icon: FileCheck2 },
             { to: '/saude', label: 'Saúde do MEI', Icon: HeartPulse },

@@ -16,6 +16,9 @@ const LS = {
   tema: 'norteia:tema',
   menu: 'norteia:menu-recolhido',
   csv: 'norteia:csv-mapas',
+  precoCertoNovoVisto: 'norteia:preco-certo-novo-visto',
+  precoCertoBannerOcultoAte: 'norteia:preco-certo-banner-oculto-ate',
+  precoCertoRascunho: 'norteia:preco-certo-rascunho',
 };
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -82,6 +85,52 @@ export const repository = {
     const all = repository.getCsvMapas();
     all[sig] = mapa;
     localStorage.setItem(LS.csv, JSON.stringify(all));
+  },
+
+  /* ----------------------- Preferências Preço Certo ----------------------- */
+  getPrecoCertoNovoVisto: () => {
+    try {
+      return localStorage.getItem(LS.precoCertoNovoVisto) === '1';
+    } catch {
+      return false;
+    }
+  },
+  setPrecoCertoNovoVisto: (v = true) => {
+    try {
+      if (v) localStorage.setItem(LS.precoCertoNovoVisto, '1');
+      else localStorage.removeItem(LS.precoCertoNovoVisto);
+    } catch {}
+  },
+  getPrecoCertoBannerOcultoAte: () => {
+    try {
+      const val = Number(localStorage.getItem(LS.precoCertoBannerOcultoAte) || 0);
+      return Number.isFinite(val) ? val : 0;
+    } catch {
+      return 0;
+    }
+  },
+  ocultarPrecoCertoBannerPorDias: (dias = 14) => {
+    try {
+      const ate = Date.now() + dias * 24 * 60 * 60 * 1000;
+      localStorage.setItem(LS.precoCertoBannerOcultoAte, String(ate));
+      return ate;
+    } catch {
+      return 0;
+    }
+  },
+  getPrecoCertoRascunho: () => {
+    try {
+      const raw = localStorage.getItem(LS.precoCertoRascunho);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  },
+  setPrecoCertoRascunho: (rascunho) => {
+    try {
+      if (rascunho) localStorage.setItem(LS.precoCertoRascunho, JSON.stringify(rascunho));
+      else localStorage.removeItem(LS.precoCertoRascunho);
+    } catch {}
   },
 
   /* ------------------------------ Dados de uso ----------------------------- */

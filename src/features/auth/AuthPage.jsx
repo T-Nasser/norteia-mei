@@ -3,15 +3,18 @@ import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Eye, EyeOff, ShieldCheck, CheckCircle2, Gauge, CalendarCheck2, Wallet,
-  ArrowRight, Sparkles, Lock, Mail, Check, Circle, ArrowLeft, TrendingUp,
+  ArrowRight, Sparkles, Lock, Mail, Check, Circle, ArrowLeft, TrendingUp, Calculator,
 } from 'lucide-react';
 import { BrandText, ThemeToggle, Field, Modal, StatusChip } from '@/components/ui';
 import { useStore } from '@/data/store';
 import { useToast } from '@/components/Toast';
 import { maskCNPJ, isValidCNPJ } from '@/lib/cnpj';
-import { onlyDigits } from '@/lib/format';
+import { onlyDigits, money } from '@/lib/format';
 import { ATIVIDADES } from '@/data/fiscalConfig';
 import { DEMO_COMPANY } from '@/data/mock';
+import { calcularPrecoCerto, EXEMPLOS_PRECO_CERTO } from '@/features/precoCerto/calcPrecoCerto';
+
+const EXEMPLO_SLIDE_PRECO = calcularPrecoCerto(EXEMPLOS_PRECO_CERTO.A);
 
 /** Validação dos requisitos de senha do cadastro */
 function avaliarSenha(senha = '') {
@@ -61,6 +64,14 @@ const PILARES = [
     tag: 'Imposto mensal em dia',
     titulo: 'Seu DAS em dia, sem sustos',
     texto: 'Saiba o valor exato do mês, copie seu CNPJ com um toque e siga o passo a passo oficial.',
+  },
+  {
+    id: 'preco-certo',
+    Icon: Calculator,
+    tag: 'Preço certo em segundos',
+    titulo: 'Preço certo, sem prejuízo',
+    isNovo: true,
+    texto: 'Some material e mão de obra e veja o preço mínimo e quanto sobra de lucro, em 4 passos rápidos.',
   },
   {
     id: 'caixa',
@@ -259,6 +270,12 @@ export function AuthPage() {
     navigate('/');
   };
 
+  const abrirDemoPrecoCerto = () => {
+    verDemonstracao();
+    toast('Você está explorando o Preço Certo com dados de exemplo.');
+    navigate('/preco-certo');
+  };
+
   return (
     <div className="min-h-screen bg-page text-ink flex flex-col justify-between p-4 sm:p-6 relative overflow-hidden">
       {/* Iluminação sutil de fundo para dar profundidade sem perder a sobriedade */}
@@ -322,13 +339,13 @@ export function AuthPage() {
                     </p>
                   </div>
 
-                  {/* Painel interativo que demonstra ao vivo os 3 pilares */}
+                  {/* Painel interativo que demonstra ao vivo os 4 pilares (Seção 11) */}
                   <div className="card p-5 space-y-4 relative">
                     <div className="flex items-center justify-between gap-2 pb-3 border-b border-line">
                       <div className="flex items-center gap-2">
                         <span className="w-2 h-2 rounded-full bg-pos" />
                         <span className="text-aux font-medium text-ink2">
-                          Prévia interativa · {PILARES[pilarAtivo].tag}
+                          Prévia interativa · {PILARES[pilarAtivo]?.tag}
                         </span>
                       </div>
                       <div className="flex items-center gap-1.5" role="tablist" aria-label="Recursos em destaque">
@@ -349,130 +366,173 @@ export function AuthPage() {
                     </div>
 
                     <div className="min-h-[132px] flex flex-col justify-center">
-                      <AnimatePresence mode="wait">
-                        {pilarAtivo === 0 && (
-                          <motion.div
-                            key="prev-limite"
-                            initial={{ opacity: 0, y: 8 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: -6 }}
-                            transition={{ duration: 0.22 }}
-                            className="space-y-3"
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-2">
-                                <div className="icon-tile w-8 h-8">
-                                  <TrendingUp className="w-4 h-4" />
-                                </div>
-                                <div>
-                                  <p className="text-body font-semibold text-ink">Termômetro do Teto Anual</p>
-                                  <p className="text-aux text-ink3 num">Limite legal: R$ 81.000,00 / ano</p>
-                                </div>
+                      {pilarAtivo === 0 && (
+                        <motion.div
+                          key="prev-limite"
+                          initial={{ opacity: 0, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ duration: 0.2 }}
+                          className="space-y-3"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <div className="icon-tile w-8 h-8">
+                                <TrendingUp className="w-4 h-4" />
                               </div>
-                              <StatusChip tone="pos">Zona segura</StatusChip>
-                            </div>
-
-                            <div className="flex items-baseline justify-between gap-2 num">
-                              <span className="text-[22px] font-semibold text-ink">R$ 48.650,00</span>
-                              <span className="text-aux text-pos font-medium">40% livre (R$ 32.350,00)</span>
-                            </div>
-
-                            <div className="h-3 w-full rounded-full bg-sunken overflow-hidden relative">
-                              <span className="absolute top-0 bottom-0 left-[80%] w-0.5 bg-surface z-10" />
-                              <motion.div
-                                initial={{ width: 0 }}
-                                animate={{ width: '60%' }}
-                                transition={{ duration: 0.65, ease: [0.2, 0, 0, 1] }}
-                                className="h-full rounded-full bg-pos"
-                              />
-                            </div>
-                          </motion.div>
-                        )}
-
-                        {pilarAtivo === 1 && (
-                          <motion.div
-                            key="prev-das"
-                            initial={{ opacity: 0, y: 8 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: -6 }}
-                            transition={{ duration: 0.22 }}
-                            className="space-y-3"
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-2">
-                                <div className="icon-tile w-8 h-8">
-                                  <CalendarCheck2 className="w-4 h-4" />
-                                </div>
-                                <div>
-                                  <p className="text-body font-semibold text-ink">Guia DAS do mês</p>
-                                  <p className="text-aux text-ink3">INSS (5% do salário mínimo) + ISS/ICMS</p>
-                                </div>
-                              </div>
-                              <StatusChip tone="warn">Vence dia 20</StatusChip>
-                            </div>
-
-                            <div className="rounded-ctl bg-sunken/70 p-3 flex items-center justify-between gap-3">
                               <div>
-                                <p className="text-aux text-ink2">Valor esperado da guia</p>
-                                <p className="text-[22px] font-semibold text-ink num">R$ 86,05</p>
+                                <p className="text-body font-semibold text-ink">Termômetro do Teto Anual</p>
+                                <p className="text-aux text-ink3 num">Limite legal: R$ 81.000,00 / ano</p>
                               </div>
-                              <span className="inline-flex items-center gap-1.5 rounded-ctl bg-surface px-3 py-1.5 text-aux font-medium text-ink border border-line">
-                                <CheckCircle2 className="w-3.5 h-3.5 text-pos" />
-                                Passo a passo oficial
-                              </span>
                             </div>
-                          </motion.div>
-                        )}
+                            <StatusChip tone="pos">Zona segura</StatusChip>
+                          </div>
 
-                        {pilarAtivo === 2 && (
-                          <motion.div
-                            key="prev-caixa"
-                            initial={{ opacity: 0, y: 8 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: -6 }}
-                            transition={{ duration: 0.22 }}
-                            className="space-y-3"
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-2">
-                                <div className="icon-tile w-8 h-8">
-                                  <Wallet className="w-4 h-4" />
-                                </div>
-                                <div>
-                                  <p className="text-body font-semibold text-ink">Resultado do mês</p>
-                                  <p className="text-aux text-ink3">Entradas, saídas e importação de XML/extrato</p>
-                                </div>
+                          <div className="flex items-baseline justify-between gap-2 num">
+                            <span className="text-[22px] font-semibold text-ink">R$ 48.650,00</span>
+                            <span className="text-aux text-pos font-medium">40% livre (R$ 32.350,00)</span>
+                          </div>
+
+                          <div className="h-3 w-full rounded-full bg-sunken overflow-hidden relative">
+                            <span className="absolute top-0 bottom-0 left-[80%] w-0.5 bg-surface z-10" />
+                            <motion.div
+                              initial={{ width: 0 }}
+                              animate={{ width: '60%' }}
+                              transition={{ duration: 0.65, ease: [0.2, 0, 0, 1] }}
+                              className="h-full rounded-full bg-pos"
+                            />
+                          </div>
+                        </motion.div>
+                      )}
+
+                      {pilarAtivo === 1 && (
+                        <motion.div
+                          key="prev-das"
+                          initial={{ opacity: 0, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ duration: 0.2 }}
+                          className="space-y-3"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <div className="icon-tile w-8 h-8">
+                                <CalendarCheck2 className="w-4 h-4" />
                               </div>
-                              <StatusChip tone="pos">+R$ 3.620,00</StatusChip>
+                              <div>
+                                <p className="text-body font-semibold text-ink">Guia DAS do mês</p>
+                                <p className="text-aux text-ink3">INSS (5% do salário mínimo) + ISS/ICMS</p>
+                              </div>
                             </div>
+                            <StatusChip tone="warn">Vence dia 20</StatusChip>
+                          </div>
 
-                            <div className="flex items-end justify-between gap-2 h-14 pt-1 px-1">
-                              {[42, 65, 52, 78, 64, 92].map((h, i) => (
-                                <div key={i} className="flex-1 flex items-end justify-center gap-1 h-12">
-                                  <motion.div
-                                    initial={{ height: 0 }}
-                                    animate={{ height: `${h}%` }}
-                                    transition={{ duration: 0.4, delay: i * 0.04 }}
-                                    className="w-2.5 rounded-t-[3px] bg-pos"
-                                  />
-                                  <motion.div
-                                    initial={{ height: 0 }}
-                                    animate={{ height: `${Math.max(20, Math.round(h * 0.35))}%` }}
-                                    transition={{ duration: 0.4, delay: i * 0.04 + 0.05 }}
-                                    className="w-2.5 rounded-t-[3px] bg-warn/85"
-                                  />
-                                </div>
-                              ))}
+                          <div className="rounded-ctl bg-sunken/70 p-3 flex items-center justify-between gap-3">
+                            <div>
+                              <p className="text-aux text-ink2">Valor esperado da guia</p>
+                              <p className="text-[22px] font-semibold text-ink num">R$ 86,05</p>
                             </div>
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
+                            <span className="inline-flex items-center gap-1.5 rounded-ctl bg-surface px-3 py-1.5 text-aux font-medium text-ink border border-line">
+                              <CheckCircle2 className="w-3.5 h-3.5 text-pos" />
+                              Passo a passo oficial
+                            </span>
+                          </div>
+                        </motion.div>
+                      )}
+
+                      {pilarAtivo === 2 && (
+                        <motion.div
+                          key="prev-preco-certo"
+                          initial={{ opacity: 0, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ duration: 0.2 }}
+                          className="space-y-2.5"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <div className="icon-tile w-8 h-8 shrink-0">
+                                <Calculator className="w-4 h-4" />
+                              </div>
+                              <div className="min-w-0">
+                                <p className="text-body font-semibold text-ink truncate">
+                                  {EXEMPLOS_PRECO_CERTO.A.nome}
+                                </p>
+                                <p className="text-aux text-ink3 truncate">
+                                  Material + mão de obra + lucro
+                                </p>
+                              </div>
+                            </div>
+                            <StatusChip tone="pos">Lucro de {EXEMPLOS_PRECO_CERTO.A.lucro}%</StatusChip>
+                          </div>
+
+                          <div className="rounded-ctl bg-sunken/70 p-3 flex items-center justify-between gap-3">
+                            <div>
+                              <p className="text-aux text-ink2">Preço sugerido</p>
+                              <p className="text-[22px] font-semibold text-ink num">
+                                {money(EXEMPLO_SLIDE_PRECO.precoSugerido)}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={abrirDemoPrecoCerto}
+                              className="inline-flex items-center gap-1.5 rounded-ctl bg-surface hover:bg-accent-soft/60 px-3 py-1.5 text-aux font-medium text-ink hover:text-accent border border-line transition-colors"
+                            >
+                              <Sparkles className="w-3.5 h-3.5 text-accent" />
+                              <span>Testar o Preço Certo</span>
+                            </button>
+                          </div>
+
+                          <p className="text-aux text-ink3 num">
+                            Preço mínimo {money(EXEMPLO_SLIDE_PRECO.precoMinimo)}: abaixo disso há prejuízo.
+                          </p>
+                        </motion.div>
+                      )}
+
+                      {pilarAtivo === 3 && (
+                        <motion.div
+                          key="prev-caixa"
+                          initial={{ opacity: 0, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ duration: 0.2 }}
+                          className="space-y-3"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <div className="icon-tile w-8 h-8">
+                                <Wallet className="w-4 h-4" />
+                              </div>
+                              <div>
+                                <p className="text-body font-semibold text-ink">Resultado do mês</p>
+                                <p className="text-aux text-ink3">Entradas, saídas e importação de XML/extrato</p>
+                              </div>
+                            </div>
+                            <StatusChip tone="pos">+R$ 3.620,00</StatusChip>
+                          </div>
+
+                          <div className="flex items-end justify-between gap-2 h-14 pt-1 px-1">
+                            {[42, 65, 52, 78, 64, 92].map((h, i) => (
+                              <div key={i} className="flex-1 flex items-end justify-center gap-1 h-12">
+                                <motion.div
+                                  initial={{ height: 0 }}
+                                  animate={{ height: `${h}%` }}
+                                  transition={{ duration: 0.4, delay: i * 0.04 }}
+                                  className="w-2.5 rounded-t-[3px] bg-pos"
+                                />
+                                <motion.div
+                                  initial={{ height: 0 }}
+                                  animate={{ height: `${Math.max(20, Math.round(h * 0.35))}%` }}
+                                  transition={{ duration: 0.4, delay: i * 0.04 + 0.05 }}
+                                  className="w-2.5 rounded-t-[3px] bg-warn/85"
+                                />
+                              </div>
+                            ))}
+                          </div>
+                        </motion.div>
+                      )}
                     </div>
                   </div>
 
-                  {/* Lista interativa dos 3 pilares */}
+                  {/* Lista interativa dos 4 pilares */}
                   <div className="grid grid-cols-1 gap-2.5">
-                    {PILARES.map(({ id, Icon, titulo, texto }, idx) => {
+                    {PILARES.map(({ id, Icon, titulo, isNovo, texto }, idx) => {
                       const ativo = pilarAtivo === idx;
                       return (
                         <button
@@ -493,7 +553,14 @@ export function AuthPage() {
                             <Icon className="w-4 h-4" />
                           </div>
                           <div className="min-w-0 flex-1">
-                            <p className="text-body font-semibold text-ink">{titulo}</p>
+                            <div className="flex items-center gap-2">
+                              <p className="text-body font-semibold text-ink">{titulo}</p>
+                              {isNovo && (
+                                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-accent-soft text-accent leading-none">
+                                  Novo
+                                </span>
+                              )}
+                            </div>
                             <p className="text-aux text-ink2 mt-0.5 leading-relaxed">{texto}</p>
                           </div>
                         </button>

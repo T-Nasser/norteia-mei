@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { repository } from './repository';
-import { createDemoData, createEmptyData, DEMO_COMPANY } from './mock';
+import { createDemoData, createEmptyData, createDemoPrecosSalvos, DEMO_COMPANY } from './mock';
 import { derive } from './selectors';
+import { montarPrecoSalvo } from '@/features/precoCerto/calcPrecoCerto';
 import { uid } from '@/lib/format';
 import { todayISO } from '@/lib/dates';
 
@@ -34,6 +35,12 @@ export function StoreProvider({ children }) {
       let d = await repository.carregarDados(s.modo);
       if (!d) {
         d = s.modo === 'demo' ? createDemoData(s.empresa ? { ...DEMO_COMPANY, ...s.empresa } : DEMO_COMPANY) : createEmptyData(s.empresa || {});
+        await repository.salvarDados(s.modo, d);
+      } else if (!Array.isArray(d.precosSalvos)) {
+        d = {
+          ...d,
+          precosSalvos: s.modo === 'demo' ? createDemoPrecosSalvos() : [],
+        };
         await repository.salvarDados(s.modo, d);
       }
       dataRef.current = d;
@@ -214,6 +221,51 @@ export function StoreProvider({ children }) {
       },
       registrarLead(lead) {
         update((d) => ({ ...d, leads: [{ ...lead, id: uid('lead'), data: todayISO() }, ...(d.leads || [])] }));
+      },
+      salvarPrecoCerto(dados) {
+        const id = dados.id || uid('pc');
+        const item = montarPrecoSalvo({ ...dados, id }, todayISO());
+        update((d) => {
+          const lista = Array.isArray(d.precosSalvos) ? d.precosSalvos : [];
+          const exists = lista.some((x) => x.id === item.id);
+          const nextLista = exists
+            ? lista.map((x) => (x.id === item.id ? { ...x, ...item } : x))
+            : [item, ...lista];
+          return {
+            ...d,
+            precosSalvos: nextLista,
+            preferencias: { ...(d.preferencias || {}), jaSalvouPrecoCerto: true },
+          };
+        });
+        return item;
+      },
+      duplicarPrecoCerto(id) {
+        let copia = null;
+        update((d) => {
+          const lista = Array.isArray(d.precosSalvos) ? d.precosSalvos : [];
+          const orig = lista.find((x) => x.id === id);
+          if (!orig) return d;
+          copia = montarPrecoSalvo(
+            {
+              ...orig,
+              id: uid('pc'),
+              nome: `${orig.nome} (cópia)`,
+              materiais: (orig.materiais || []).map((m) => ({ ...m })),
+            },
+            todayISO(),
+          );
+          return {
+            ...d,
+            precosSalvos: [copia, ...lista],
+          };
+        });
+        return copia;
+      },
+      removerPrecoCerto(id) {
+        update((d) => ({
+          ...d,
+          precosSalvos: (d.precosSalvos || []).filter((x) => x.id !== id),
+        }));
       },
     };
   }, [update, setSessao]);

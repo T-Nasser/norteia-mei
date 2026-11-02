@@ -15,6 +15,7 @@ import { AccountantConsentModal } from './components/AccountantConsentModal';
 import { ServiceModal } from './components/ServiceModal';
 import { AuthPage } from './features/auth/AuthPage';
 import { InicioPage } from './features/inicio/InicioPage';
+import { PrecoCertoPage } from './features/precoCerto/PrecoCertoPage';
 import { DasPage } from './features/das/DasPage';
 import { NotasPage } from './features/notas/NotasPage';
 import { FinanceiroPage } from './features/financeiro/FinanceiroPage';
@@ -67,6 +68,7 @@ function AppRoutes() {
           <PageFrame>
             <Routes>
               <Route path="/" element={<InicioPage />} />
+              <Route path="/preco-certo" element={<PrecoCertoPage />} />
               <Route path="/das" element={<DasPage />} />
               <Route path="/notas" element={<NotasPage />} />
               <Route path="/notas/nova" element={<NotasPage forceFlow />} />

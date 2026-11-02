@@ -6,6 +6,15 @@ import { makeCNPJ } from '@/lib/cnpj';
 import { toISO, monthKey, daysInMonth, fromISO, todayISO, addDays } from '@/lib/dates';
 import { composicaoDAS, vencimentoDAS } from './calc';
 import { round2 } from '@/lib/format';
+import { EXEMPLOS_PRECO_CERTO, montarPrecoSalvo } from '@/features/precoCerto/calcPrecoCerto';
+
+export function createDemoPrecosSalvos(hoje = todayISO()) {
+  return [
+    montarPrecoSalvo(EXEMPLOS_PRECO_CERTO.A, addDays(hoje, -5)),
+    montarPrecoSalvo(EXEMPLOS_PRECO_CERTO.B, addDays(hoje, -3)),
+    montarPrecoSalvo(EXEMPLOS_PRECO_CERTO.D, addDays(hoje, -1)),
+  ];
+}
 
 function rng(seed) {
   let s = seed >>> 0;
@@ -140,6 +149,7 @@ export function createDemoData(company = DEMO_COMPANY, hoje = todayISO()) {
     preferencias: { avisos: { das: true, declaracao: true, limite: true, dicas: true }, calendarioBaixadoEm: null },
     importacoes: [],
     leads: [],
+    precosSalvos: createDemoPrecosSalvos(hoje),
   };
 }
 
@@ -161,6 +171,7 @@ export function createEmptyData(company) {
     preferencias: { avisos: { das: true, declaracao: true, limite: true, dicas: true }, calendarioBaixadoEm: null },
     importacoes: [],
     leads: [],
+    precosSalvos: [],
   };
 }
 
