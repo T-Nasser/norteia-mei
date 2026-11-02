@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import {
   Plus, FileText, Wallet, ChevronRight, DollarSign, CheckSquare, Tag, CalendarCheck2,
   TrendingUp, Briefcase, Lightbulb, Upload, Calendar, CheckCircle2, X, Calculator,
+  HeartPulse, FileCheck2, ArrowRight, Circle,
 } from 'lucide-react';
 import { StatusChip } from '@/components/ui';
 import { AnimatedNumber } from '@/components/AnimatedNumber';
@@ -40,7 +41,11 @@ export function InicioPage() {
   const {
     hoje, ano, mk, limite, acumulado, usado, zona, projecao, mes,
     aReceber, servicosConcluidosMes, servicosAtivos, guia, proximosPassos, clienteById,
+    checklist = [], orientacoes = [], dec, decEnviada,
   } = derived;
+
+  const checklistFeitos = checklist.filter((i) => i.feito).length;
+  const checklistTotal = checklist.length || 5;
 
   const dataHoje = fromISO(hoje);
   const nome = data.company?.nome || 'Empreendedor';
@@ -91,11 +96,29 @@ export function InicioPage() {
           <h1 className="text-page font-semibold text-ink mt-0.5">Visão do empreendedor</h1>
         </div>
 
-        <div className="card px-3.5 py-2 inline-flex items-center gap-3 self-start sm:self-auto">
-          <span className="text-aux text-ink2">
-            Teto anual: <strong className="text-ink font-semibold num">{pct(usado)} usado</strong>
-          </span>
-          <StatusChip tone={zonaInfo.tone}>{zonaInfo.label}</StatusChip>
+        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+          <Link
+            to="/saude"
+            className="card card-hover px-3.5 py-2 inline-flex items-center gap-2.5 text-aux text-ink2 hover:text-ink transition-colors"
+            title="Ver checklist mensal e orientações da Saúde do MEI"
+          >
+            <HeartPulse className="w-4 h-4 text-pos shrink-0" />
+            <span>
+              Saúde do MEI: <strong className="text-ink font-semibold num">{checklistFeitos}/{checklistTotal} em dia</strong>
+            </span>
+            {orientacoes.length > 0 && (
+              <span className="num text-[11px] font-semibold px-1.5 py-0.5 rounded-full bg-accent-soft text-accent">
+                {plural(orientacoes.length, 'dica', 'dicas')}
+              </span>
+            )}
+          </Link>
+
+          <div className="card px-3.5 py-2 inline-flex items-center gap-3">
+            <span className="text-aux text-ink2">
+              Teto anual: <strong className="text-ink font-semibold num">{pct(usado)} usado</strong>
+            </span>
+            <StatusChip tone={zonaInfo.tone}>{zonaInfo.label}</StatusChip>
+          </div>
         </div>
       </motion.div>
 
@@ -642,7 +665,110 @@ export function InicioPage() {
       </motion.div>
 
       {/* =====================================================================
-          FAIXA 4: Bloco fixo de orientação e contadores (seção 8.11)
+          FAIXA 4: Atalhos diretos para Saúde do MEI (6 col) e Declaração DASN (6 col)
+         ===================================================================== */}
+      <motion.div variants={rise} className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
+        {/* Cartão Saúde do MEI (6 colunas) */}
+        <section className="xl:col-span-6 card p-6 flex flex-col justify-between gap-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="icon-tile w-9 h-9">
+                <HeartPulse className="w-4 h-4 text-pos" aria-hidden="true" />
+              </div>
+              <div>
+                <h2 className="text-card font-semibold text-ink">Saúde do MEI</h2>
+                <p className="text-aux text-ink3">
+                  Checklist de boas práticas de {MESES[dataHoje.getMonth()]} e orientações ativas
+                </p>
+              </div>
+            </div>
+            <StatusChip tone={checklistFeitos === checklistTotal ? 'pos' : 'info'}>
+              {checklistFeitos}/{checklistTotal} em dia
+            </StatusChip>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {checklist.map((item) => (
+              <span
+                key={item.id}
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-aux border ${
+                  item.feito
+                    ? 'bg-pos-soft/65 border-pos/25 text-ink font-medium'
+                    : 'bg-sunken/60 border-line text-ink3'
+                }`}
+              >
+                {item.feito ? (
+                  <CheckCircle2 className="w-3.5 h-3.5 text-pos shrink-0" />
+                ) : (
+                  <Circle className="w-3 h-3 opacity-55 shrink-0" />
+                )}
+                <span>{item.label}</span>
+              </span>
+            ))}
+          </div>
+
+          <div className="pt-3 border-t border-line flex flex-wrap items-center justify-between gap-3">
+            <span className="text-aux text-ink2">
+              {orientacoes.length > 0
+                ? `${plural(orientacoes.length, 'orientação personalizada disponível', 'orientações personalizadas disponíveis')}`
+                : 'Nenhuma pendência crítica encontrada neste mês'}
+            </span>
+            <Link to="/saude" className="btn btn-secondary btn-sm">
+              <span>Abrir Saúde do MEI</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+        </section>
+
+        {/* Cartão Declaração Anual DASN (6 colunas) */}
+        <section className="xl:col-span-6 card p-6 flex flex-col justify-between gap-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="icon-tile w-9 h-9">
+                <FileCheck2 className="w-4 h-4 text-accent" aria-hidden="true" />
+              </div>
+              <div>
+                <h2 className="text-card font-semibold text-ink">Declaração Anual (DASN-SIMEI)</h2>
+                <p className="text-aux text-ink3">
+                  Resumo anual obrigatório do faturamento (prazo oficial até 31 de maio)
+                </p>
+              </div>
+            </div>
+            <StatusChip tone={decEnviada ? 'pos' : dec?.periodoAberto ? 'warn' : 'neutral'}>
+              {decEnviada
+                ? `Ano-base ${dec?.ano} entregue`
+                : dec?.periodoAberto
+                ? `Prazo: ${fmtDayMonth(dec.prazo)}`
+                : `Ano-base ${dec?.ano || ano - 1}`}
+            </StatusChip>
+          </div>
+
+          <div className="rounded-ctl bg-sunken/60 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border border-line/60">
+            <div>
+              <p className="text-aux text-ink3">Faturamento acumulado em {ano} (para a próxima declaração)</p>
+              <p className="text-card font-semibold text-ink num mt-0.5">{money(acumulado)}</p>
+            </div>
+            <span className="text-aux text-ink2">
+              Separado por serviços e comércio automaticamente
+            </span>
+          </div>
+
+          <div className="pt-3 border-t border-line flex flex-wrap items-center justify-between gap-3">
+            <span className="text-aux text-ink2">
+              {decEnviada
+                ? 'Declaração registrada como enviada no painel.'
+                : 'Veja os valores prontos para copiar no portal do Simples Nacional.'}
+            </span>
+            <Link to="/declaracao" className="btn btn-secondary btn-sm">
+              <span>Acessar Declaração DASN</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+        </section>
+      </motion.div>
+
+      {/* =====================================================================
+          FAIXA 5: Bloco fixo de orientação e contadores (seção 8.11)
          ===================================================================== */}
       <motion.div variants={rise}>
         <FixedOrientationBlock />

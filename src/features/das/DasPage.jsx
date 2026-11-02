@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   Copy, ExternalLink, CheckCircle2, Calendar, Paperclip, Eye, RotateCcw,
+  FileCheck2, ArrowRight,
 } from 'lucide-react';
 import { StatusChip, Banner, Modal, Field } from '@/components/ui';
 import { FixedOrientationBlock } from '@/components/FixedOrientationBlock';
@@ -94,6 +96,7 @@ export function DasPage() {
   };
 
   const statusInfo = guiaSelecionada ? DAS_STATUS[guiaSelecionada.status] || DAS_STATUS.aberta : DAS_STATUS.aberta;
+  const { dec, decEnviada, acumulado } = derived;
 
   return (
     <motion.div variants={stagger(0.04)} initial="hidden" animate="show" className="space-y-6">
@@ -138,6 +141,15 @@ export function DasPage() {
           </select>
 
           {guiaSelecionada && <StatusChip tone={statusInfo.tone}>{statusInfo.label}</StatusChip>}
+
+          <Link
+            to="/declaracao"
+            className="btn btn-secondary btn-sm"
+            title="Preparar ou consultar a Declaração Anual do MEI (DASN-SIMEI)"
+          >
+            <FileCheck2 className="w-4 h-4 text-accent" />
+            <span>Declaração Anual (DASN)</span>
+          </Link>
         </div>
       </motion.div>
 
@@ -466,6 +478,44 @@ export function DasPage() {
               </div>
             );
           })}
+        </div>
+      </motion.section>
+
+      {/* =====================================================================
+          INDICATIVO E ATALHO PARA A DECLARAÇÃO ANUAL (DASN-SIMEI)
+         ===================================================================== */}
+      <motion.section variants={rise} className="card p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+          <div className="icon-tile w-10 h-10 shrink-0">
+            <FileCheck2 className="w-5 h-5 text-accent" aria-hidden="true" />
+          </div>
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-card font-semibold text-ink">
+                Declaração Anual de Faturamento (DASN-SIMEI)
+              </h2>
+              <StatusChip tone={decEnviada ? 'pos' : dec?.periodoAberto ? 'warn' : 'info'}>
+                {decEnviada
+                  ? `Ano-base ${dec?.ano} enviada`
+                  : dec?.periodoAberto
+                  ? `Prazo aberto até ${fmtDate(dec.prazo)}`
+                  : `Ano-base ${dec?.ano || anoAtual - 1}`}
+              </StatusChip>
+            </div>
+            <p className="text-body text-ink2">
+              Além do DAS mensal, todo MEI precisa entregar uma vez por ano o resumo do faturamento do ano anterior.{' '}
+              <span className="num text-ink3">
+                Faturamento acumulado em {anoAtual}: <strong className="text-ink font-semibold">{money(acumulado)}</strong>.
+              </span>
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2.5 shrink-0 self-end lg:self-center">
+          <Link to="/declaracao" className="btn btn-primary">
+            <span>{decEnviada ? 'Ver Declaração DASN' : 'Preparar Declaração DASN'}</span>
+            <ArrowRight className="w-4 h-4" />
+          </Link>
         </div>
       </motion.section>
 

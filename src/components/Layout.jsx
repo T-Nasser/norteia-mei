@@ -608,6 +608,24 @@ export function Layout({ children }) {
           </button>
 
           <NavLink
+            to="/saude"
+            aria-label="Saúde do MEI"
+            title="Saúde do MEI"
+            className={({ isActive }) =>
+              `relative w-10 h-10 rounded-full flex items-center justify-center transition-colors ${
+                isActive
+                  ? 'bg-[#CFD7E3] text-ink dark:bg-white/20 dark:text-white'
+                  : 'text-ink2 hover:text-ink hover:bg-black/5 dark:text-white/75 dark:hover:text-white dark:hover:bg-white/10'
+              }`
+            }
+          >
+            <HeartPulse className="w-4 h-4" />
+            {orientacoesCount > 0 && (
+              <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-pos" />
+            )}
+          </NavLink>
+
+          <NavLink
             to="/simulador"
             aria-label="Simulador de limite anual"
             title="Simulador de limite"
