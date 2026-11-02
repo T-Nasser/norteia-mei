@@ -61,19 +61,17 @@ export function Layout({ children }) {
     }
   }, [location.pathname]);
 
-  // Regra de falta de espaço na pílula (Seção 2): move um a um para "Orientação" na ordem:
-  // 1º Clientes, 2º Despesas, 3º Declaração DASN. Recalcula ao redimensionar a janela.
+  // Regra de falta de espaço na pílula: limite máximo de 6 pílulas principais + submenu Orientação.
+  // Se a tela ficar mais estreita, move Clientes e Despesas para Orientação.
   useEffect(() => {
     const calcularOverflow = () => {
       const w = headerContainerRef.current ? headerContainerRef.current.clientWidth : window.innerWidth;
-      if (w >= 1250) {
-        setItensMovidosCount(0);
-      } else if (w >= 1150) {
+      if (w >= 1140) {
+        setItensMovidosCount(0); // Exibe as 6 pílulas principais + Orientação
+      } else if (w >= 1040) {
         setItensMovidosCount(1); // Move Clientes
-      } else if (w >= 1060) {
-        setItensMovidosCount(2); // Move Clientes + Despesas
       } else {
-        setItensMovidosCount(3); // Move Clientes + Despesas + Declaração DASN
+        setItensMovidosCount(2); // Move Clientes + Despesas
       }
     };
     calcularOverflow();
@@ -138,9 +136,9 @@ export function Layout({ children }) {
   const notificacoes = derived?.notificacoes || [];
   const naoLidas = notificacoes.filter((n) => !n.lida).length;
 
-  // Abas principais dentro da pílula central (Seção 2 — Adendo Preço Certo)
-  // Ordem obrigatória: 1. Visão Geral, 2. Preço Certo, 3. Faturamento & DAS, 4. Notas Fiscais (NFS-e),
-  // 5. Clientes, 6. Despesas, 7. Declaração DASN, 8. Orientação
+  // Abas principais dentro da pílula central (máximo de 6 pílulas + submenu Orientação)
+  // Ordem: 1. Visão Geral, 2. Preço Certo, 3. Faturamento & DAS, 4. Notas Fiscais (NFS-e),
+  // 5. Clientes, 6. Despesas (+ Orientação, que abriga Declaração DASN, Saúde do MEI, Simulador e Contadores)
   const TODAS_ABAS_HEADER = [
     {
       id: 'visao',
@@ -181,7 +179,7 @@ export function Layout({ children }) {
       Icon: Users,
       badge: clientesCount,
       badgeTone: 'neutral',
-      ordemOverflow: 1, // 1º a ser movido para Orientação
+      ordemOverflow: 1, // 1º a ser movido para Orientação caso falte largura
       match: (p) => p.startsWith('/clientes'),
     },
     {
@@ -189,16 +187,8 @@ export function Layout({ children }) {
       to: '/financeiro',
       label: 'Despesas',
       Icon: Wallet,
-      ordemOverflow: 2, // 2º a ser movido para Orientação
+      ordemOverflow: 2, // 2º a ser movido para Orientação caso falte largura
       match: (p) => p.startsWith('/financeiro'),
-    },
-    {
-      id: 'declaracao',
-      to: '/declaracao',
-      label: 'Declaração DASN',
-      Icon: FileCheck2,
-      ordemOverflow: 3, // 3º a ser movido para Orientação
-      match: (p) => p.startsWith('/declaracao'),
     },
   ];
 
@@ -213,7 +203,7 @@ export function Layout({ children }) {
     orientacoesCount + ABAS_MOVIDAS.reduce((acc, t) => acc + (t.badge || 0), 0);
 
   const emOrientacao =
-    ['/saude', '/simulador', '/contadores'].some((p) => location.pathname.startsWith(p)) ||
+    ['/declaracao', '/saude', '/simulador', '/contadores'].some((p) => location.pathname.startsWith(p)) ||
     ABAS_MOVIDAS.some((t) => t.match(location.pathname));
 
   return (
@@ -399,6 +389,7 @@ export function Layout({ children }) {
                       </div>
                     )}
                     {[
+                      { to: '/declaracao', label: 'Declaração DASN', Icon: FileCheck2 },
                       { to: '/saude', label: 'Saúde do MEI', Icon: HeartPulse, badge: orientacoesCount },
                       { to: '/simulador', label: 'Simulador de limite', Icon: Gauge },
                       { to: '/contadores', label: 'Contadores', Icon: Building2 },
