@@ -301,13 +301,13 @@ export function AuthPage() {
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.25, ease: [0.2, 0, 0, 1] }}
-            className="w-full grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch"
+            className="w-full grid grid-cols-1 lg:grid-cols-12 gap-8 items-start"
           >
               {/* ===============================================================
-                  COLUNA ESQUERDA (6 COLUNAS): VITRINE DINÂMICA DO PRODUTO
+                  COLUNA ESQUERDA (6 COLUNAS): VITRINE DINÂMICA DO PRODUTO (NO MOBILE FICA ACIMA)
                  =============================================================== */}
               <div
-                className="lg:col-span-6 flex flex-col justify-between gap-6 order-2 lg:order-1"
+                className="lg:col-span-6 flex flex-col gap-6 order-1"
                 onMouseEnter={() => setPausado(true)}
                 onMouseLeave={() => setPausado(false)}
               >
@@ -501,40 +501,18 @@ export function AuthPage() {
                     })}
                   </div>
                 </div>
-
-                {/* Atalho rápido para explorar a demonstração */}
-                <motion.div
-                  whileHover={{ y: -2 }}
-                  transition={{ duration: 0.16 }}
-                  className="card p-4 bg-accent-soft/65 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                >
-                  <div className="space-y-0.5">
-                    <p className="text-body font-semibold text-ink">Quer testar o painel preenchido agora?</p>
-                    <p className="text-aux text-ink2">
-                      Acesse imediatamente com dados de exemplo sem precisar digitar nada.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={abrirDemoDireto}
-                    className="btn btn-primary btn-sm shrink-0 group"
-                  >
-                    <Sparkles className="w-4 h-4" />
-                    <span>Explorar exemplo</span>
-                    <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
-                  </button>
-                </motion.div>
               </div>
 
               {/* ===============================================================
-                  COLUNA DIREITA (6 COLUNAS): CARTÃO DE LOGIN E CADASTRO
+                  COLUNA DIREITA (6 COLUNAS): CARTÃO DE LOGIN/CADASTRO + EXPLORAR EXEMPLO (NO MOBILE FICA ABAIXO)
                  =============================================================== */}
-              <motion.div
-                key={shakeKey}
-                animate={shakeKey > 0 ? { x: [0, -6, 6, -4, 4, 0] } : { x: 0 }}
-                transition={{ duration: 0.32 }}
-                className="lg:col-span-6 card p-6 sm:p-8 flex flex-col justify-between gap-6 order-1 lg:order-2"
-              >
+              <div className="lg:col-span-6 flex flex-col gap-4 order-2">
+                <motion.div
+                  key={shakeKey}
+                  animate={shakeKey > 0 ? { x: [0, -6, 6, -4, 4, 0] } : { x: 0 }}
+                  transition={{ duration: 0.32 }}
+                  className="card p-6 sm:p-8 flex flex-col justify-between gap-6"
+                >
                 <div className="space-y-5">
                   {/* Seletor deslizante de modo: Entrar | Criar conta */}
                   <div
@@ -823,7 +801,34 @@ export function AuthPage() {
                   </span>
                 </div>
               </motion.div>
-            </motion.div>
+
+              {/* Atalho rápido para explorar a demonstração — agrupado logo abaixo do login/criar conta */}
+              <motion.div
+                whileHover={{ y: -2 }}
+                transition={{ duration: 0.16 }}
+                className="card p-4 sm:p-5 bg-accent-soft/65 border border-accent/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs"
+              >
+                <div className="space-y-0.5">
+                  <p className="text-body font-semibold text-ink flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-accent" />
+                    <span>Quer testar o painel preenchido agora?</span>
+                  </p>
+                  <p className="text-aux text-ink2">
+                    Acesse imediatamente com dados de exemplo sem precisar digitar nada.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={abrirDemoDireto}
+                  className="btn btn-primary btn-sm shrink-0 group self-start sm:self-auto"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  <span>Explorar exemplo</span>
+                  <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+                </button>
+              </motion.div>
+            </div>
+          </motion.div>
           ) : (
             /* =================================================================
                ONBOARDING DE 3 PASSOS (seção 8.2 — após criar uma nova conta)
