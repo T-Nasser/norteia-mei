@@ -124,3 +124,4 @@ export function SignatureCanvas({ value, onChange }) {
     </div>
   );
 }
+

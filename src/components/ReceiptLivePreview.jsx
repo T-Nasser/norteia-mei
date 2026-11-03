@@ -17,6 +17,7 @@ export function ReceiptLivePreview({
   saldoRestante = 0,
   assinaturaTipo = 'nome',
   assinaturaCanvas = '',
+  pronomeRecebimento = 'recebi',
   cancelado = false,
   canceladoEm = '',
   motivoCancelamento = '',
@@ -72,14 +73,26 @@ export function ReceiptLivePreview({
 
       {/* Corpo principal */}
       <div className="py-5 space-y-4 text-xs sm:text-sm leading-relaxed text-slate-700">
-        <p>
-          <span className="font-semibold text-slate-900">RECEBI(EMOS) DE:</span>{' '}
-          <strong className="text-slate-900 font-semibold">{clienteNome || '__________________________________'}</strong>
-          {clienteDoc && (
-            <span className="text-slate-600">, inscrito(a) sob o CPF/CNPJ nº {maskDoc(clienteDoc)}</span>
-          )}
-          .
-        </p>
+        <div className="space-y-1">
+          <p>
+            <span className="font-bold text-slate-900 tracking-wide">
+              {pronomeRecebimento === 'recebemos' ? 'RECEBEMOS DE:' : 'RECEBI DE:'}
+            </span>{' '}
+            {clienteNome ? (
+              <>
+                <strong className="text-slate-900 font-semibold">{clienteNome}</strong>
+                {clienteDoc && (
+                  <span className="text-slate-600">, inscrito(a) sob o CPF/CNPJ nº {maskDoc(clienteDoc)}</span>
+                )}
+                .
+              </>
+            ) : (
+              <span className="text-slate-400 italic">
+                (informe o nome de quem pagou)
+              </span>
+            )}
+          </p>
+        </div>
 
         <div className="bg-slate-50 p-3.5 rounded-lg border border-slate-200">
           <div className="flex items-center justify-between gap-2">
@@ -118,7 +131,9 @@ export function ReceiptLivePreview({
 
         {/* Declaração de quitação */}
         <p className="text-xs text-slate-500 pt-1">
-          Para maior clareza firmo(amos) o presente recibo para que produza os seus efeitos legais.
+          {pronomeRecebimento === 'recebemos'
+            ? 'Para maior clareza firmamos o presente recibo para que produza os seus devidos efeitos legais.'
+            : 'Para maior clareza firmo o presente recibo para que produza os seus devidos efeitos legais.'}
         </p>
       </div>
 
@@ -156,3 +171,4 @@ export function ReceiptLivePreview({
     </div>
   );
 }
+

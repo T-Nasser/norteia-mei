@@ -21,11 +21,17 @@ export function gerarTextoRecibo(recibo, empresa, opcoes = {}) {
     empresa?.nomeFantasia || empresa?.razaoSocial || empresa?.nome || 'Emissor';
   const emissorCnpj = empresa?.cnpj ? maskCNPJ(empresa.cnpj) : '';
 
-  let textoPagador = recibo.nomePagador || recibo.clienteNome || 'Cliente';
+  let textoPagador = recibo.nomePagador || recibo.clienteNome || '';
   const docPagador = recibo.docPagador || recibo.clienteDoc || '';
-  if (docPagador) {
+  if (textoPagador && docPagador) {
     textoPagador += `, CPF/CNPJ nº ${maskDoc(docPagador)}`;
+  } else if (!textoPagador && docPagador) {
+    textoPagador = `CPF/CNPJ nº ${maskDoc(docPagador)}`;
   }
+
+  const pronome = recibo.pronomeRecebimento === 'recebemos' ? 'Recebemos' : 'Recebi';
+  const pronomeQuitacao = recibo.pronomeRecebimento === 'recebemos' ? 'dando plena e rasa quitação' : 'dando plena quitação';
+  const pagadorStr = textoPagador ? `de ${textoPagador}` : '';
 
   let corpo = '';
   if (recibo.tipo === 'parcial') {
@@ -36,9 +42,9 @@ export function gerarTextoRecibo(recibo, empresa, opcoes = {}) {
         ? Number(recibo.saldoRestante)
         : Math.max(0, total - val);
 
-    corpo = `Recebi de ${textoPagador} a quantia de ${money(val)} (${valExt}), a título de ${rotuloParcial}, referente a ${recibo.descricao || 'serviços prestados'}, pago por ${forma}. Valor total: ${money(total)}. Saldo restante: ${money(saldo)}.`;
+    corpo = `${pronome} ${pagadorStr ? `${pagadorStr} ` : ''}a quantia de ${money(val)} (${valExt}), a título de ${rotuloParcial}, referente a ${recibo.descricao || 'serviços prestados'}, pago por ${forma}. Valor total: ${money(total)}. Saldo restante: ${money(saldo)}.`;
   } else {
-    corpo = `Recebi de ${textoPagador} a quantia de ${money(val)} (${valExt}), referente a ${recibo.descricao || 'serviços prestados'}, pago por ${forma}, dando plena quitação.`;
+    corpo = `${pronome} ${pagadorStr ? `${pagadorStr} ` : ''}a quantia de ${money(val)} (${valExt}), referente a ${recibo.descricao || 'serviços prestados'}, pago por ${forma}, ${pronomeQuitacao}.`;
   }
 
   const canceladoAviso =
@@ -142,11 +148,17 @@ export function criarDocPdfRecibo(recibo, empresa, opcoes = {}) {
   }
 
   // Texto do corpo
-  let textoPagador = recibo.nomePagador || recibo.clienteNome || 'Cliente';
+  let textoPagador = recibo.nomePagador || recibo.clienteNome || '';
   const docPagador = recibo.docPagador || recibo.clienteDoc || '';
-  if (docPagador) {
+  if (textoPagador && docPagador) {
     textoPagador += `, CPF/CNPJ nº ${maskDoc(docPagador)}`;
+  } else if (!textoPagador && docPagador) {
+    textoPagador = `CPF/CNPJ nº ${maskDoc(docPagador)}`;
   }
+
+  const pronome = recibo.pronomeRecebimento === 'recebemos' ? 'Recebemos' : 'Recebi';
+  const pronomeQuitacao = recibo.pronomeRecebimento === 'recebemos' ? 'dando plena e rasa quitação' : 'dando plena quitação';
+  const pagadorStr = textoPagador ? `de ${textoPagador}` : '';
 
   let corpo = '';
   if (recibo.tipo === 'parcial') {
@@ -157,9 +169,9 @@ export function criarDocPdfRecibo(recibo, empresa, opcoes = {}) {
         ? Number(recibo.saldoRestante)
         : Math.max(0, total - val);
 
-    corpo = `Recebi de ${textoPagador} a quantia de ${valFormatado} (${valExt}), a título de ${rotuloParcial}, referente a ${recibo.descricao || 'serviços prestados'}, pago por ${forma}. Valor total do serviço: ${money(total)}. Saldo restante: ${money(saldo)}.`;
+    corpo = `${pronome} ${pagadorStr ? `${pagadorStr} ` : ''}a quantia de ${valFormatado} (${valExt}), a título de ${rotuloParcial}, referente a ${recibo.descricao || 'serviços prestados'}, pago por ${forma}. Valor total do serviço: ${money(total)}. Saldo restante: ${money(saldo)}.`;
   } else {
-    corpo = `Recebi de ${textoPagador} a quantia de ${valFormatado} (${valExt}), referente a ${recibo.descricao || 'serviços prestados'}, pago por ${forma}, dando plena quitação.`;
+    corpo = `${pronome} ${pagadorStr ? `${pagadorStr} ` : ''}a quantia de ${valFormatado} (${valExt}), referente a ${recibo.descricao || 'serviços prestados'}, pago por ${forma}, ${pronomeQuitacao}.`;
   }
 
   const startY = recibo.situacao === 'cancelado' ? y + 40 : y + 32;

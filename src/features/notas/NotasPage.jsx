@@ -96,6 +96,7 @@ export function NotasPage({ forceFlow = false }) {
   const [formSaldoRestanteStr, setFormSaldoRestanteStr] = useState('');
   const [formAssinaturaTipo, setFormAssinaturaTipo] = useState('nome'); // 'nome' | 'desenhada'
   const [formAssinaturaCanvas, setFormAssinaturaCanvas] = useState('');
+  const [formPronomeRecebimento, setFormPronomeRecebimento] = useState('recebi'); // 'recebi' | 'recebemos'
   const [formMaisDetalhesAberto, setFormMaisDetalhesAberto] = useState(false);
   const [formRegistrarReceita, setFormRegistrarReceita] = useState(true);
   const [formReceitaVinculadaId, setFormReceitaVinculadaId] = useState(null);
@@ -148,6 +149,7 @@ export function NotasPage({ forceFlow = false }) {
     setFormSaldoRestanteStr('');
     setFormAssinaturaTipo('nome');
     setFormAssinaturaCanvas('');
+    setFormPronomeRecebimento('recebi');
     setFormMaisDetalhesAberto(false);
     setFormSalvarNovoCliente(true);
 
@@ -165,6 +167,7 @@ export function NotasPage({ forceFlow = false }) {
       }
       setFormAssinaturaTipo(dadosIniciais.assinaturaTipo || 'nome');
       setFormAssinaturaCanvas(dadosIniciais.assinaturaCanvas || '');
+      setFormPronomeRecebimento(dadosIniciais.pronomeRecebimento || 'recebi');
       setFormRegistrarReceita(false); // recibos duplicados não duplicam receita por padrão
       return;
     }
@@ -295,6 +298,7 @@ export function NotasPage({ forceFlow = false }) {
       saldoRestante: formTipoPagamento === 'parcial' ? formSaldoRestanteNum : 0,
       assinaturaTipo: formAssinaturaTipo,
       assinaturaCanvas: formAssinaturaCanvas,
+      pronomeRecebimento: formPronomeRecebimento,
       registrarReceita: formRegistrarReceita,
       receitaVinculadaId: formReceitaVinculadaId,
       servicoId: formServicoVinculadoId,
@@ -683,40 +687,69 @@ export function NotasPage({ forceFlow = false }) {
             </div>
 
             <form onSubmit={handleGerarRecibo} className="space-y-5">
-              {/* Quem pagou (obrigatório) */}
+              {/* Quem pagou (obrigatório) com marcador RECEBI / RECEBEMOS */}
               <div className="space-y-2">
-                <Field label="Quem pagou (cliente ou pagador) *" htmlFor="rec-cliente-nome">
-                  <div className="space-y-2">
-                    <input
-                      id="rec-cliente-nome"
-                      value={formClienteNome}
-                      onChange={(e) => {
-                        setFormClienteNome(e.target.value);
-                        setFormClienteId('');
-                      }}
-                      placeholder="Nome completo ou razão social de quem pagou"
-                      className="input"
-                      required
-                    />
-
-                    {/* Sugestões de clientes existentes */}
-                    {data?.clientes?.length > 0 && !formClienteId && (
-                      <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                        <span className="text-aux text-ink3">Clientes cadastrados:</span>
-                        {data.clientes.slice(0, 4).map((c) => (
-                          <button
-                            key={c.id}
-                            type="button"
-                            onClick={() => selecionarCliente(c.id)}
-                            className="text-aux px-2 py-0.5 rounded-full bg-sunken hover:bg-line text-ink transition-colors"
-                          >
-                            {c.nome}
-                          </button>
-                        ))}
-                      </div>
-                    )}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label htmlFor="rec-cliente-nome" className="label font-medium text-ink">
+                    Quem pagou (cliente ou pagador) *
+                  </label>
+                  {/* Marcador Recebi / Recebemos */}
+                  <div className="inline-flex items-center rounded-ctl bg-sunken p-0.5 border border-line text-aux">
+                    <button
+                      type="button"
+                      onClick={() => setFormPronomeRecebimento('recebi')}
+                      className={`px-2.5 py-1 rounded text-xs font-semibold transition-colors ${
+                        formPronomeRecebimento === 'recebi'
+                          ? 'bg-accent text-white shadow-sm'
+                          : 'text-ink3 hover:text-ink'
+                      }`}
+                    >
+                      RECEBI
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFormPronomeRecebimento('recebemos')}
+                      className={`px-2.5 py-1 rounded text-xs font-semibold transition-colors ${
+                        formPronomeRecebimento === 'recebemos'
+                          ? 'bg-accent text-white shadow-sm'
+                          : 'text-ink3 hover:text-ink'
+                      }`}
+                    >
+                      RECEBEMOS
+                    </button>
                   </div>
-                </Field>
+                </div>
+
+                <div className="space-y-2">
+                  <input
+                    id="rec-cliente-nome"
+                    value={formClienteNome}
+                    onChange={(e) => {
+                      setFormClienteNome(e.target.value);
+                      setFormClienteId('');
+                    }}
+                    placeholder="Nome completo ou razão social de quem pagou"
+                    className="input"
+                    required
+                  />
+
+                  {/* Sugestões de clientes existentes */}
+                  {data?.clientes?.length > 0 && !formClienteId && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      <span className="text-aux text-ink3">Clientes cadastrados:</span>
+                      {data.clientes.slice(0, 4).map((c) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => selecionarCliente(c.id)}
+                          className="text-aux px-2 py-0.5 rounded-full bg-sunken hover:bg-line text-ink transition-colors"
+                        >
+                          {c.nome}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
 
                 {/* Opção de salvar cliente se não estiver cadastrado */}
                 {!formClienteId && formClienteNome.trim() && (
@@ -1039,6 +1072,7 @@ export function NotasPage({ forceFlow = false }) {
               saldoRestante={formSaldoRestanteNum}
               assinaturaTipo={formAssinaturaTipo}
               assinaturaCanvas={formAssinaturaCanvas}
+              pronomeRecebimento={formPronomeRecebimento}
               company={data?.company}
             />
 
@@ -1712,6 +1746,7 @@ export function NotasPage({ forceFlow = false }) {
               saldoRestante={reciboVisualizar.saldoRestante}
               assinaturaTipo={reciboVisualizar.assinaturaTipo}
               assinaturaCanvas={reciboVisualizar.assinaturaCanvas}
+              pronomeRecebimento={reciboVisualizar.pronomeRecebimento || 'recebi'}
               cancelado={reciboVisualizar.situacao === 'cancelado'}
               canceladoEm={reciboVisualizar.canceladoEm}
               motivoCancelamento={reciboVisualizar.motivoCancelamento}
