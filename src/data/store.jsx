@@ -162,8 +162,18 @@ export function StoreProvider({ children }) {
         return item;
       },
       /* Recibos (Seção 3 e 7) */
-      salvarRecibo({ recibo, registrarReceita, servicoId }) {
+      salvarRecibo(payload) {
         let salvo = null;
+        if (!payload) return null;
+        const recibo = payload.recibo ? payload.recibo : payload;
+        const registrarReceita =
+          payload.registrarReceita !== undefined
+            ? payload.registrarReceita
+            : recibo.registrarReceita !== undefined
+            ? recibo.registrarReceita
+            : true;
+        const servicoId = payload.servicoId || recibo.servicoId || null;
+
         update((d) => {
           const lista = Array.isArray(d.recibos) ? d.recibos : [];
           const agora = todayISO();
@@ -176,7 +186,7 @@ export function StoreProvider({ children }) {
           }
 
           let receitaId = recibo.receitaId || null;
-          let nextReceitas = d.receitas;
+          let nextReceitas = d.receitas || [];
 
           if (registrarReceita && !receitaId) {
             receitaId = uid('r');
@@ -191,7 +201,7 @@ export function StoreProvider({ children }) {
               reciboId: recibo.id || null,
               comprovanteId: null,
             };
-            nextReceitas = [novaReceita, ...d.receitas];
+            nextReceitas = [novaReceita, ...nextReceitas];
           }
 
           const item = {
@@ -199,6 +209,7 @@ export function StoreProvider({ children }) {
             motivoCancelamento: null,
             formaPagamento: 'Pix',
             tipo: 'total',
+            pronomeRecebimento: 'recebi',
             historicoEnvios: [],
             createdAt: agora,
             ...recibo,
@@ -217,9 +228,9 @@ export function StoreProvider({ children }) {
             ? lista.map((x) => (x.id === item.id ? item : x))
             : [item, ...lista];
 
-          let nextServicos = d.servicos;
+          let nextServicos = d.servicos || [];
           if (servicoId) {
-            nextServicos = d.servicos.map((s) => (s.id === servicoId ? { ...s, situacao: 'concluido', dataConclusao: item.data } : s));
+            nextServicos = nextServicos.map((s) => (s.id === servicoId ? { ...s, situacao: 'concluido', dataConclusao: item.data } : s));
           }
 
           return {
@@ -231,20 +242,36 @@ export function StoreProvider({ children }) {
         });
         return salvo;
       },
-      cancelarRecibo(id, motivo = '') {
-        update((d) => ({
-          ...d,
-          recibos: (d.recibos || []).map((r) =>
-            r.id === id
-              ? {
-                  ...r,
-                  situacao: 'cancelado',
-                  motivoCancelamento: motivo.trim() || 'Cancelado pelo usuário',
-                  updatedAt: todayISO(),
-                }
-              : r,
-          ),
-        }));
+      cancelarRecibo(id, motivo = '', opcoes = {}) {
+        update((d) => {
+          const lista = Array.isArray(d.recibos) ? d.recibos : [];
+          const alvo = lista.find((r) => r.id === id);
+          const estornar =
+            typeof opcoes === 'object' && opcoes.estornarReceita !== undefined
+              ? opcoes.estornarReceita
+              : true;
+
+          let nextReceitas = d.receitas || [];
+          if (estornar && alvo?.receitaId) {
+            nextReceitas = nextReceitas.filter((r) => r.id !== alvo.receitaId);
+          }
+
+          return {
+            ...d,
+            recibos: lista.map((r) =>
+              r.id === id
+                ? {
+                    ...r,
+                    situacao: 'cancelado',
+                    motivoCancelamento: motivo?.trim() || 'Cancelado pelo usuário',
+                    canceladoEm: todayISO(),
+                    updatedAt: todayISO(),
+                  }
+                : r,
+            ),
+            receitas: nextReceitas,
+          };
+        });
       },
       duplicarRecibo(id) {
         let copia = null;
@@ -274,15 +301,17 @@ export function StoreProvider({ children }) {
         return copia;
       },
       registrarEnvioRecibo(id, canal) {
+        const agora = new Date().toISOString();
         update((d) => ({
           ...d,
           recibos: (d.recibos || []).map((r) =>
             r.id === id
               ? {
                   ...r,
+                  envio: { tipo: canal, dataHora: agora },
                   historicoEnvios: [
                     ...(r.historicoEnvios || []),
-                    { canal, data: todayISO() },
+                    { canal, data: todayISO(), dataHora: agora },
                   ],
                   updatedAt: todayISO(),
                 }
@@ -339,8 +368,12 @@ export function StoreProvider({ children }) {
         update((d) => {
           const nota = (d.notas || []).find((n) => n.id === id);
           const nextNotas = (d.notas || []).filter((n) => n.id !== id);
+          const deveRemover =
+            typeof removerReceitaJunto === 'object' && removerReceitaJunto !== null
+              ? Boolean(removerReceitaJunto.excluirReceita)
+              : Boolean(removerReceitaJunto);
           let nextReceitas = d.receitas;
-          if (removerReceitaJunto && nota?.receitaId) {
+          if (deveRemover && nota?.receitaId) {
             nextReceitas = (d.receitas || []).filter((r) => r.id !== nota.receitaId);
           }
           return {

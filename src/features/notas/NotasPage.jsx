@@ -124,6 +124,12 @@ export function NotasPage({ forceFlow = false }) {
 
   // Sincroniza formulário com parâmetros de rota
   useEffect(() => {
+    const verId = location.state?.reciboVisualizarId || params.get('ver');
+    if (verId && data?.recibos) {
+      const r = data.recibos.find((x) => x.id === verId);
+      if (r) setReciboVisualizar(r);
+    }
+
     if (novoParam) {
       iniciarNovoRecibo({
         clienteId: clienteParam,
@@ -135,7 +141,7 @@ export function NotasPage({ forceFlow = false }) {
       setAbaAtiva('notas');
       setModalImportarNotaAberto(true);
     }
-  }, [novoParam, importarParam, clienteParam, receitaParam, servicoParam]);
+  }, [novoParam, importarParam, clienteParam, receitaParam, servicoParam, location.state?.reciboVisualizarId, data?.recibos]);
 
   const iniciarNovoRecibo = ({ clienteId, receitaId, servicoId, dadosIniciais } = {}) => {
     setEmNovoRecibo(true);
@@ -308,7 +314,10 @@ export function NotasPage({ forceFlow = false }) {
     toast(`Recibo #${numeroReciboFinal} gerado com sucesso!`);
     setEmNovoRecibo(false);
     setReciboVisualizar(novoRecibo);
-    navigate('/notas', { replace: true });
+    navigate('/notas', {
+      replace: true,
+      state: { reciboVisualizarId: novoRecibo?.id },
+    });
   };
 
   /* =========================================================================
