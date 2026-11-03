@@ -61,19 +61,19 @@ export function Layout({ children }) {
     }
   }, [location.pathname]);
 
-  // Regra de falta de espaço na pílula: limite máximo de 6 pílulas principais + submenu Orientação.
-  // Se a tela ficar mais estreita, move Despesas, Clientes e Notas para Orientação de forma proporcional.
+  // Regra de falta de espaço na pílula: padrão de 6 pílulas principais + submenu Orientação no desktop.
+  // Conforme a tela for reduzindo de largura, move proporcionalmente Despesas, Clientes e Recibos para o submenu Orientação.
   useEffect(() => {
     const calcularOverflow = () => {
-      const w = headerContainerRef.current ? headerContainerRef.current.clientWidth : window.innerWidth;
-      if (w >= 1340) {
-        setItensMovidosCount(0); // Exibe as 6 pílulas principais + Orientação
-      } else if (w >= 1220) {
-        setItensMovidosCount(1); // Move Despesas para Orientação
-      } else if (w >= 1100) {
-        setItensMovidosCount(2); // Move Despesas + Clientes para Orientação
+      const w = window.innerWidth;
+      if (w >= 1060) {
+        setItensMovidosCount(0); // Exibe sempre as 6 pílulas principais + Orientação no desktop
+      } else if (w >= 940) {
+        setItensMovidosCount(1); // 1º: Move Despesas para Orientação ao reduzir a largura
+      } else if (w >= 820) {
+        setItensMovidosCount(2); // 2º: Move Despesas + Clientes para Orientação
       } else {
-        setItensMovidosCount(3); // Move Despesas + Clientes + Notas para Orientação
+        setItensMovidosCount(3); // 3º: Move Despesas + Clientes + Recibos para Orientação
       }
     };
     calcularOverflow();
@@ -172,7 +172,7 @@ export function Layout({ children }) {
       to: '/notas',
       label: 'Recibos',
       Icon: Receipt,
-      protegida: true,
+      ordemOverflow: 3, // 3º a ser movido para Orientação se tela for muito reduzida
       match: (p) => p.startsWith('/notas'),
     },
     {
@@ -182,7 +182,7 @@ export function Layout({ children }) {
       Icon: Users,
       badge: clientesCount,
       badgeTone: 'neutral',
-      ordemOverflow: 2, // 2º a ser movido para Orientação caso falte largura (<1220px)
+      ordemOverflow: 2, // 2º a ser movido para Orientação caso falte largura
       match: (p) => p.startsWith('/clientes'),
     },
     {
@@ -190,7 +190,7 @@ export function Layout({ children }) {
       to: '/financeiro',
       label: 'Despesas',
       Icon: Wallet,
-      ordemOverflow: 1, // 1º a ser movido para Orientação caso falte largura (<1340px)
+      ordemOverflow: 1, // 1º a ser movido para Orientação caso falte largura
       match: (p) => p.startsWith('/financeiro'),
     },
   ];
