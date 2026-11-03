@@ -62,16 +62,18 @@ export function Layout({ children }) {
   }, [location.pathname]);
 
   // Regra de falta de espaço na pílula: limite máximo de 6 pílulas principais + submenu Orientação.
-  // Se a tela ficar mais estreita, move Clientes e Despesas para Orientação.
+  // Se a tela ficar mais estreita, move Despesas, Clientes e Notas para Orientação de forma proporcional.
   useEffect(() => {
     const calcularOverflow = () => {
       const w = headerContainerRef.current ? headerContainerRef.current.clientWidth : window.innerWidth;
-      if (w >= 1140) {
+      if (w >= 1340) {
         setItensMovidosCount(0); // Exibe as 6 pílulas principais + Orientação
-      } else if (w >= 1040) {
-        setItensMovidosCount(1); // Move Clientes
+      } else if (w >= 1220) {
+        setItensMovidosCount(1); // Move Despesas para Orientação
+      } else if (w >= 1100) {
+        setItensMovidosCount(2); // Move Despesas + Clientes para Orientação
       } else {
-        setItensMovidosCount(2); // Move Clientes + Despesas
+        setItensMovidosCount(3); // Move Despesas + Clientes + Notas para Orientação
       }
     };
     calcularOverflow();
@@ -169,7 +171,8 @@ export function Layout({ children }) {
       id: 'notas',
       to: '/notas',
       label: 'Notas Fiscais (NFS-e)',
-      protegida: true,
+      Icon: FileText,
+      ordemOverflow: 3, // 3º a ser movido caso a tela fique abaixo de 1100px
       match: (p) => p.startsWith('/notas'),
     },
     {
@@ -179,7 +182,7 @@ export function Layout({ children }) {
       Icon: Users,
       badge: clientesCount,
       badgeTone: 'neutral',
-      ordemOverflow: 1, // 1º a ser movido para Orientação caso falte largura
+      ordemOverflow: 2, // 2º a ser movido para Orientação caso falte largura (<1220px)
       match: (p) => p.startsWith('/clientes'),
     },
     {
@@ -187,7 +190,7 @@ export function Layout({ children }) {
       to: '/financeiro',
       label: 'Despesas',
       Icon: Wallet,
-      ordemOverflow: 2, // 2º a ser movido para Orientação caso falte largura
+      ordemOverflow: 1, // 1º a ser movido para Orientação caso falte largura (<1340px)
       match: (p) => p.startsWith('/financeiro'),
     },
   ];
@@ -219,8 +222,8 @@ export function Layout({ children }) {
       >
         <div ref={headerContainerRef} className="w-full max-w-7xl mx-auto px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3 min-w-0">
           {/* Esquerda: Logo com texto ao lado + selo Exemplo ao lado da logo + dados do usuário abaixo */}
-          <div className="flex items-center gap-2 shrink min-w-0">
-            <div className="inline-grid items-start shrink-0 min-w-0">
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="inline-grid items-start shrink-0">
               <div className="col-start-1 row-start-1 flex items-center gap-2">
                 <Link
                   to="/"
@@ -259,14 +262,14 @@ export function Layout({ children }) {
               </div>
 
               {/* Dados do usuário posicionados exatamente abaixo da barra horizontal da logo */}
-              <div className="col-start-1 row-start-1 pl-[42px] sm:pl-[58px] md:pl-[66px] pt-[30px] sm:pt-[42px] md:pt-[48px] pointer-events-none min-w-0">
+              <div className="col-start-1 row-start-1 pl-[42px] sm:pl-[58px] md:pl-[66px] pt-[30px] sm:pt-[42px] md:pt-[48px] pointer-events-none">
                 <button
                   type="button"
                   onClick={copiarCnpj}
                   title="Clique para copiar seu CNPJ (apenas números)"
-                  className="pointer-events-auto text-[10px] sm:text-[11px] leading-none text-ink2 hover:text-ink mt-1 flex items-center gap-1 transition-colors max-w-full"
+                  className="pointer-events-auto text-[10px] sm:text-[11px] leading-none text-ink2 hover:text-ink mt-1 flex items-center gap-1 transition-colors whitespace-nowrap"
                 >
-                  <span className="max-w-[70px] xs:max-w-[100px] sm:max-w-[130px] truncate font-medium">
+                  <span className="max-w-[80px] xs:max-w-[110px] sm:max-w-[140px] truncate font-medium">
                     {data?.company?.nomeFantasia || 'Lucas Silva Design'}
                   </span>
                   <span className="opacity-60">•</span>
@@ -281,10 +284,10 @@ export function Layout({ children }) {
             </div>
           </div>
 
-          {/* Centro: Pílula horizontal ampliada com as 6 abas + item extra de Orientação */}
+          {/* Centro: Pílula horizontal ampliada com as abas + item extra de Orientação */}
           <nav
             aria-label="Navegação principal"
-            className="hidden lg:flex items-center justify-center shrink-0 rounded-full px-2 py-1.5 glass shadow-sm gap-0.5"
+            className="hidden lg:flex items-center justify-center shrink-0 rounded-full px-1.5 xl:px-2 py-1.5 glass shadow-sm gap-0.5"
             style={{
               border: '1px solid var(--card-border)',
               boxShadow: 'var(--card-highlight), var(--card-shadow)',
@@ -297,7 +300,7 @@ export function Layout({ children }) {
                   key={tab.to}
                   to={tab.to}
                   title={tab.title}
-                  className={`relative px-3.5 py-2 rounded-full text-[13px] font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap select-none ${
+                  className={`relative px-2.5 xl:px-3.5 py-1.5 xl:py-2 rounded-full text-[12px] xl:text-[13px] font-medium transition-colors flex items-center gap-1 xl:gap-1.5 whitespace-nowrap select-none ${
                     ativo ? 'text-ink dark:text-white font-semibold' : 'text-ink2 hover:text-ink'
                   }`}
                 >
@@ -338,7 +341,7 @@ export function Layout({ children }) {
                 type="button"
                 onClick={() => setOrientacaoMenuAberto((v) => !v)}
                 aria-expanded={orientacaoMenuAberto}
-                className={`relative px-3.5 py-2 rounded-full text-[13px] font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap select-none ${
+                className={`relative px-2.5 xl:px-3 py-1.5 xl:py-2 rounded-full text-[12px] xl:text-[13px] font-medium transition-colors flex items-center gap-1 xl:gap-1.5 whitespace-nowrap select-none ${
                   emOrientacao ? 'text-ink dark:text-white font-semibold' : 'text-ink2 hover:text-ink'
                 }`}
               >
@@ -762,21 +765,23 @@ export function Layout({ children }) {
             to={to}
             end={end}
             className={({ isActive }) =>
-              `relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] rounded-ctl text-[11px] font-medium ${
+              `flex flex-col items-center justify-center gap-0.5 min-h-[44px] rounded-ctl text-[11px] font-medium transition-colors ${
                 isActive ? 'text-accent' : 'text-ink3 hover:text-ink'
               }`
             }
           >
-            <Icon className="w-5 h-5" />
+            <div className="relative inline-flex items-center justify-center">
+              <Icon className="w-5 h-5" />
+              {isNovo && !badge && (
+                <span className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-accent ring-2 ring-page" />
+              )}
+              {badge > 0 && (
+                <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#E86A33] text-white text-[10px] font-semibold flex items-center justify-center num shadow-sm">
+                  {badge}
+                </span>
+              )}
+            </div>
             <span>{label}</span>
-            {isNovo && !badge && (
-              <span className="absolute top-1.5 right-3 w-2 h-2 rounded-full bg-accent" />
-            )}
-            {badge > 0 && (
-              <span className="absolute top-1 right-4 w-4 h-4 rounded-full bg-[#E86A33] text-white text-[10px] font-semibold flex items-center justify-center num">
-                {badge}
-              </span>
-            )}
           </NavLink>
         ))}
 
