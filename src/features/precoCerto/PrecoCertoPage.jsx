@@ -375,7 +375,7 @@ export function PrecoCertoPage() {
   }, [precosSalvos, buscaSalvos]);
 
   return (
-    <motion.div variants={stagger(0.04)} initial="hidden" animate="show" className="space-y-6 pb-20 lg:pb-6">
+    <motion.div variants={stagger(0.04)} initial="hidden" animate="show" className="space-y-6 pb-36 lg:pb-6">
       {/* =====================================================================
           CABEÇALHO DA PÁGINA + SELETOR DE DUAS OPÇÕES (Calcular | Meus preços)
          ===================================================================== */}

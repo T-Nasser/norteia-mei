@@ -709,45 +709,57 @@ export function Layout({ children }) {
       {/* =====================================================================
           CELULAR / TABLET (<1024 px): botão "+" flutuante e barra inferior
          ===================================================================== */}
-      <div className="lg:hidden fixed bottom-20 right-4 z-30 flex flex-col items-end gap-2">
-        <AnimatePresence>
-          {fabAberto && (
-            <motion.div
-              initial={{ opacity: 0, y: 8, scale: 0.96 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 8, scale: 0.96 }}
-              transition={{ duration: 0.15 }}
-              className="flex flex-col items-end gap-2"
+      {(() => {
+        const searchParams = new URLSearchParams(location.search);
+        const temBarraPrecoCerto =
+          location.pathname.startsWith('/preco-certo') &&
+          searchParams.get('aba') !== 'salvos';
+        return (
+          <div
+            className={`lg:hidden fixed right-4 z-30 flex flex-col items-end gap-2 transition-all duration-200 ${
+              temBarraPrecoCerto ? 'bottom-[130px]' : 'bottom-20'
+            }`}
+          >
+            <AnimatePresence>
+              {fabAberto && (
+                <motion.div
+                  initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 8, scale: 0.96 }}
+                  transition={{ duration: 0.15 }}
+                  className="flex flex-col items-end gap-2"
+                >
+                  <button
+                    type="button"
+                    onClick={() => { setFabAberto(false); abrirAssistente(true); }}
+                    className="glass rounded-full px-4 py-2.5 shadow-lg text-body font-medium text-ink flex items-center gap-2"
+                    style={{ border: '1px solid var(--glass-border)' }}
+                  >
+                    <MessageSquare className="w-4 h-4 text-accent" /> Assistente
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setFabAberto(false); abrirRegistrar('receita'); }}
+                    className="glass rounded-full px-4 py-2.5 shadow-lg text-body font-medium text-ink flex items-center gap-2"
+                    style={{ border: '1px solid var(--glass-border)' }}
+                  >
+                    <Plus className="w-4 h-4 text-pos" /> Registrar movimentação
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+            <button
+              type="button"
+              onClick={() => setFabAberto((v) => !v)}
+              aria-label="Ações rápidas: Registrar e Assistente"
+              aria-expanded={fabAberto}
+              className="w-12 h-12 rounded-full bg-primary text-primary-ink shadow-lg flex items-center justify-center"
             >
-              <button
-                type="button"
-                onClick={() => { setFabAberto(false); abrirAssistente(true); }}
-                className="glass rounded-full px-4 py-2.5 shadow-lg text-body font-medium text-ink flex items-center gap-2"
-                style={{ border: '1px solid var(--glass-border)' }}
-              >
-                <MessageSquare className="w-4 h-4 text-accent" /> Assistente
-              </button>
-              <button
-                type="button"
-                onClick={() => { setFabAberto(false); abrirRegistrar('receita'); }}
-                className="glass rounded-full px-4 py-2.5 shadow-lg text-body font-medium text-ink flex items-center gap-2"
-                style={{ border: '1px solid var(--glass-border)' }}
-              >
-                <Plus className="w-4 h-4 text-pos" /> Registrar movimentação
-              </button>
-            </motion.div>
-          )}
-        </AnimatePresence>
-        <button
-          type="button"
-          onClick={() => setFabAberto((v) => !v)}
-          aria-label="Ações rápidas: Registrar e Assistente"
-          aria-expanded={fabAberto}
-          className="w-12 h-12 rounded-full bg-primary text-primary-ink shadow-lg flex items-center justify-center"
-        >
-          <Plus className={`w-6 h-6 transition-transform duration-150 ${fabAberto ? 'rotate-45' : ''}`} />
-        </button>
-      </div>
+              <Plus className={`w-6 h-6 transition-transform duration-150 ${fabAberto ? 'rotate-45' : ''}`} />
+            </button>
+          </div>
+        );
+      })()}
 
       <nav
         aria-label="Navegação inferior"
