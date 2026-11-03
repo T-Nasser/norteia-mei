@@ -91,30 +91,30 @@ export function InicioPage() {
       {/* =====================================================================
           CABEÇALHO DA PÁGINA (migalha de pão, título e resumo compacto do teto)
          ===================================================================== */}
-      <motion.div variants={rise} className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div>
-          <h1 className="text-page font-semibold text-ink mt-0.5">Visão do empreendedor</h1>
+      <motion.div variants={rise} className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 min-w-0">
+        <div className="min-w-0">
+          <h1 className="text-page font-semibold text-ink mt-0.5 truncate">Visão do empreendedor</h1>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto max-w-full">
           <Link
             to="/saude"
-            className="card card-hover px-3.5 py-2 inline-flex items-center gap-2.5 text-aux text-ink2 hover:text-ink transition-colors"
+            className="card card-hover px-3.5 py-2 inline-flex items-center gap-2.5 text-aux text-ink2 hover:text-ink transition-colors max-w-full"
             title="Ver checklist mensal e orientações da Saúde do MEI"
           >
             <HeartPulse className="w-4 h-4 text-pos shrink-0" />
-            <span>
+            <span className="truncate">
               Saúde do MEI: <strong className="text-ink font-semibold num">{checklistFeitos}/{checklistTotal} em dia</strong>
             </span>
             {orientacoes.length > 0 && (
-              <span className="num text-[11px] font-semibold px-1.5 py-0.5 rounded-full bg-accent-soft text-accent">
+              <span className="num text-[11px] font-semibold px-1.5 py-0.5 rounded-full bg-accent-soft text-accent shrink-0">
                 {plural(orientacoes.length, 'dica', 'dicas')}
               </span>
             )}
           </Link>
 
-          <div className="card px-3.5 py-2 inline-flex items-center gap-3">
-            <span className="text-aux text-ink2">
+          <div className="card px-3.5 py-2 inline-flex items-center gap-3 max-w-full">
+            <span className="text-aux text-ink2 truncate">
               Teto anual: <strong className="text-ink font-semibold num">{pct(usado)} usado</strong>
             </span>
             <StatusChip tone={zonaInfo.tone}>{zonaInfo.label}</StatusChip>
@@ -127,7 +127,7 @@ export function InicioPage() {
          ===================================================================== */}
       <motion.div variants={rise} className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
         {/* Cartão de boas-vindas e próximos passos (8 colunas) */}
-        <section className="xl:col-span-8 card p-6 flex flex-col justify-between gap-6">
+        <section className="xl:col-span-8 card p-4 sm:p-6 flex flex-col justify-between gap-6 min-w-0">
           <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
             <div className="space-y-1.5">
               <p className="label-caps text-accent">{fmtLong(dataHoje).toUpperCase()}</p>
@@ -239,7 +239,7 @@ export function InicioPage() {
         </section>
 
         {/* Cartão à direita: Resultado do mês (4 colunas — substitui "Saldo disponível / Extrato Pix") */}
-        <section className="xl:col-span-4 card p-6 flex flex-col justify-between gap-4">
+        <section className="xl:col-span-4 card p-4 sm:p-6 flex flex-col justify-between gap-4 min-w-0">
           <div className="flex items-center justify-between gap-2 min-w-0">
             <span className="inline-flex items-center gap-2 label-caps text-ink2 truncate">
               <Wallet className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
@@ -282,9 +282,9 @@ export function InicioPage() {
           BANNER DE DESTAQUE DO PREÇO CERTO (Seção 3 — 12 colunas)
          ===================================================================== */}
       {(jaSalvouPreco || !bannerPrecoOculto) && (
-        <motion.div variants={rise}>
+        <motion.div variants={rise} className="min-w-0">
           {jaSalvouPreco && ultimoPrecoSalvo ? (
-            <div className="card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 min-w-0">
               <div className="flex items-center gap-3.5 min-w-0">
                 <div className="icon-tile w-10 h-10 shrink-0">
                   <Calculator className="w-5 h-5" aria-hidden="true" />
@@ -312,7 +312,7 @@ export function InicioPage() {
               </div>
             </div>
           ) : (
-            <div className="card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 min-w-0">
               <div className="flex items-start sm:items-center gap-3.5 min-w-0">
                 <div className="icon-tile w-10 h-10 shrink-0">
                   <Calculator className="w-5 h-5" aria-hidden="true" />
@@ -352,7 +352,7 @@ export function InicioPage() {
          ===================================================================== */}
       <motion.div variants={rise} className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6 items-stretch">
         {/* 1. Receita do mês */}
-        <div className="card card-hover p-5 flex flex-col justify-between gap-3.5">
+        <div className="card card-hover p-4 sm:p-5 flex flex-col justify-between gap-3.5 min-w-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="icon-tile">
               <DollarSign className="w-4 h-4" />
@@ -372,7 +372,7 @@ export function InicioPage() {
         </div>
 
         {/* 2. Serviços concluídos (nunca "jobs") */}
-        <div className="card card-hover p-5 flex flex-col justify-between gap-3.5">
+        <div className="card card-hover p-4 sm:p-5 flex flex-col justify-between gap-3.5 min-w-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="icon-tile">
               <CheckSquare className="w-4 h-4" />
@@ -391,7 +391,7 @@ export function InicioPage() {
         </div>
 
         {/* 3. A receber */}
-        <div className="card card-hover p-5 flex flex-col justify-between gap-3.5">
+        <div className="card card-hover p-4 sm:p-5 flex flex-col justify-between gap-3.5 min-w-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="icon-tile">
               <Tag className="w-4 h-4" />
@@ -411,7 +411,7 @@ export function InicioPage() {
         </div>
 
         {/* 4. DAS do mês */}
-        <div className="card card-hover p-5 flex flex-col justify-between gap-3">
+        <div className="card card-hover p-4 sm:p-5 flex flex-col justify-between gap-3 min-w-0">
           <div className="flex items-center justify-between gap-2 min-w-0">
             <div className="flex items-center gap-2 min-w-0">
               <div className="icon-tile">
@@ -442,7 +442,7 @@ export function InicioPage() {
          ===================================================================== */}
       <motion.div variants={rise} className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
         {/* Termômetro do teto anual (8 colunas — seção 8.3.1) */}
-        <section className="xl:col-span-8 card p-6 flex flex-col justify-between gap-5">
+        <section className="xl:col-span-8 card p-4 sm:p-6 flex flex-col justify-between gap-5 min-w-0">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className="icon-tile w-9 h-9">
@@ -595,19 +595,19 @@ export function InicioPage() {
         </section>
 
         {/* Serviços em andamento (4 colunas) */}
-        <section className="xl:col-span-4 card p-6 flex flex-col justify-between gap-4">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-2 text-card font-semibold text-ink">
-              <Briefcase className="w-4 h-4 text-accent" aria-hidden="true" />
-              <span>Serviços em andamento</span>
+        <section className="xl:col-span-4 card p-4 sm:p-6 flex flex-col justify-between gap-4 min-w-0">
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <span className="inline-flex items-center gap-2 text-card font-semibold text-ink truncate">
+              <Briefcase className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+              <span className="truncate">Serviços em andamento</span>
             </span>
-            <Link to="/clientes?aba=servicos" className="text-aux text-ink2 hover:text-ink inline-flex items-center gap-0.5">
+            <Link to="/clientes?aba=servicos" className="text-aux text-ink2 hover:text-ink inline-flex items-center gap-0.5 shrink-0">
               <span>Ver quadro</span>
               <ChevronRight className="w-3.5 h-3.5" />
             </Link>
           </div>
 
-          <div className="space-y-2.5 flex-1">
+          <div className="space-y-2.5 flex-1 min-w-0">
             {servicosAtivos.length === 0 ? (
               <div className="rounded-ctl bg-sunken/50 p-4 text-center text-aux text-ink3">
                 Nenhum serviço ou orçamento em aberto.
@@ -669,15 +669,15 @@ export function InicioPage() {
          ===================================================================== */}
       <motion.div variants={rise} className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
         {/* Cartão Saúde do MEI (6 colunas) */}
-        <section className="xl:col-span-6 card p-6 flex flex-col justify-between gap-4">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="icon-tile w-9 h-9">
+        <section className="xl:col-span-6 card p-4 sm:p-6 flex flex-col justify-between gap-4 min-w-0">
+          <div className="flex items-start justify-between gap-3 min-w-0">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="icon-tile w-9 h-9 shrink-0">
                 <HeartPulse className="w-4 h-4 text-pos" aria-hidden="true" />
               </div>
-              <div>
-                <h2 className="text-card font-semibold text-ink">Saúde do MEI</h2>
-                <p className="text-aux text-ink3">
+              <div className="min-w-0">
+                <h2 className="text-card font-semibold text-ink truncate">Saúde do MEI</h2>
+                <p className="text-aux text-ink3 truncate">
                   Checklist de boas práticas de {MESES[dataHoje.getMonth()]} e orientações ativas
                 </p>
               </div>
@@ -721,15 +721,15 @@ export function InicioPage() {
         </section>
 
         {/* Cartão Declaração Anual DASN (6 colunas) */}
-        <section className="xl:col-span-6 card p-6 flex flex-col justify-between gap-4">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="icon-tile w-9 h-9">
+        <section className="xl:col-span-6 card p-4 sm:p-6 flex flex-col justify-between gap-4 min-w-0">
+          <div className="flex items-start justify-between gap-3 min-w-0">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="icon-tile w-9 h-9 shrink-0">
                 <FileCheck2 className="w-4 h-4 text-accent" aria-hidden="true" />
               </div>
-              <div>
-                <h2 className="text-card font-semibold text-ink">Declaração Anual (DASN-SIMEI)</h2>
-                <p className="text-aux text-ink3">
+              <div className="min-w-0">
+                <h2 className="text-card font-semibold text-ink truncate">Declaração Anual (DASN-SIMEI)</h2>
+                <p className="text-aux text-ink3 truncate">
                   Resumo anual obrigatório do faturamento (prazo oficial até 31 de maio)
                 </p>
               </div>
@@ -743,8 +743,8 @@ export function InicioPage() {
             </StatusChip>
           </div>
 
-          <div className="rounded-ctl bg-sunken/60 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border border-line/60">
-            <div>
+          <div className="rounded-ctl bg-sunken/60 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border border-line/60 min-w-0">
+            <div className="min-w-0">
               <p className="text-aux text-ink3">Faturamento acumulado em {ano} (para a próxima declaração)</p>
               <p className="text-card font-semibold text-ink num mt-0.5">{money(acumulado)}</p>
             </div>

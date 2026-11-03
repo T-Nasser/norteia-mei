@@ -207,20 +207,20 @@ export function Layout({ children }) {
     ABAS_MOVIDAS.some((t) => t.match(location.pathname));
 
   return (
-    <div className="min-h-screen flex flex-col bg-page text-ink">
+    <div className="min-h-screen flex flex-col bg-page text-ink w-full max-w-full overflow-x-hidden">
       {/* =====================================================================
           HEADER ESTILO PÍLULA (conforme imagem de referência enviada)
          ===================================================================== */}
       <header
         className={`sticky top-0 z-40 transition-all duration-200 ${
-          rolou ? 'glass py-2.5 shadow-sm' : 'bg-transparent py-4'
+          rolou ? 'glass py-2.5 shadow-sm' : 'bg-transparent py-3 sm:py-4'
         }`}
         style={rolou ? { borderBottom: '1px solid var(--glass-border)' } : undefined}
       >
-        <div ref={headerContainerRef} className="w-full max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between gap-3">
+        <div ref={headerContainerRef} className="w-full max-w-7xl mx-auto px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3 min-w-0">
           {/* Esquerda: Logo com texto ao lado + selo Exemplo ao lado da logo + dados do usuário abaixo */}
-          <div className="flex items-center gap-2 shrink-0 min-w-0">
-            <div className="inline-grid items-start shrink-0">
+          <div className="flex items-center gap-2 shrink min-w-0">
+            <div className="inline-grid items-start shrink-0 min-w-0">
               <div className="col-start-1 row-start-1 flex items-center gap-2">
                 <Link
                   to="/"
@@ -230,12 +230,12 @@ export function Layout({ children }) {
                   <img
                     src="/brand/logo-full-light.png"
                     alt="Norteia MEI"
-                    className="block dark:hidden h-[58px] sm:h-[66px] w-auto object-contain opacity-90"
+                    className="block dark:hidden h-10 sm:h-[58px] md:h-[66px] w-auto max-w-[135px] sm:max-w-none object-contain opacity-90"
                   />
                   <img
                     src="/brand/logo-full-dark.png"
                     alt="Norteia MEI"
-                    className="hidden dark:block h-[58px] sm:h-[66px] w-auto object-contain opacity-95"
+                    className="hidden dark:block h-10 sm:h-[58px] md:h-[66px] w-auto max-w-[135px] sm:max-w-none object-contain opacity-95"
                   />
                 </Link>
 
@@ -259,18 +259,18 @@ export function Layout({ children }) {
               </div>
 
               {/* Dados do usuário posicionados exatamente abaixo da barra horizontal da logo */}
-              <div className="col-start-1 row-start-1 pl-[58px] sm:pl-[66px] pt-[42px] sm:pt-[48px] pointer-events-none">
+              <div className="col-start-1 row-start-1 pl-[42px] sm:pl-[58px] md:pl-[66px] pt-[30px] sm:pt-[42px] md:pt-[48px] pointer-events-none min-w-0">
                 <button
                   type="button"
                   onClick={copiarCnpj}
                   title="Clique para copiar seu CNPJ (apenas números)"
-                  className="pointer-events-auto text-[10.5px] sm:text-[11px] leading-none text-ink2 hover:text-ink mt-1.5 flex items-center gap-1 whitespace-nowrap transition-colors"
+                  className="pointer-events-auto text-[10px] sm:text-[11px] leading-none text-ink2 hover:text-ink mt-1 flex items-center gap-1 transition-colors max-w-full"
                 >
-                  <span className="max-w-[110px] sm:max-w-[130px] truncate font-medium">
+                  <span className="max-w-[70px] xs:max-w-[100px] sm:max-w-[130px] truncate font-medium">
                     {data?.company?.nomeFantasia || 'Lucas Silva Design'}
                   </span>
                   <span className="opacity-60">•</span>
-                  <span className="num">{maskCNPJ(data?.company?.cnpj || '')}</span>
+                  <span className="num whitespace-nowrap">{maskCNPJ(data?.company?.cnpj || '')}</span>
                   {cnpjCopiado ? (
                     <Check className="w-3 h-3 text-pos shrink-0" />
                   ) : (
@@ -417,25 +417,25 @@ export function Layout({ children }) {
           </nav>
 
           {/* Direita: Botões circulares (Sino com bolinha amarela + Avatar LS; busca/tema no mobile) */}
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             {/* Busca no celular/tablet */}
             <button
               type="button"
               onClick={() => setBuscaAberta(true)}
               aria-label="Buscar notas, clientes e lançamentos (Ctrl+K)"
               title="Buscar (Ctrl+K)"
-              className="xl:hidden w-10 h-10 rounded-full bg-surface text-ink2 hover:text-ink flex items-center justify-center transition-all"
+              className="xl:hidden w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-surface text-ink2 hover:text-ink flex items-center justify-center transition-all"
               style={{ border: '1px solid var(--card-border)', boxShadow: 'var(--card-highlight)' }}
             >
-              <Search className="w-4 h-4" />
+              <Search className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </button>
 
             {/* Alternar modo no celular/tablet (no desktop fica no menu lateral) */}
             <div
-              className="xl:hidden w-10 h-10 rounded-full bg-surface flex items-center justify-center overflow-hidden"
+              className="xl:hidden w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-surface flex items-center justify-center overflow-hidden"
               style={{ border: '1px solid var(--card-border)', boxShadow: 'var(--card-highlight)' }}
             >
-              <ThemeToggle className="!min-w-0 !min-h-0 w-10 h-10 !rounded-full" />
+              <ThemeToggle className="!min-w-0 !min-h-0 w-8 h-8 sm:w-10 sm:h-10 !rounded-full p-0" />
             </div>
 
             {/* Notificações: botão circular com bolinha âmbar no sino (idêntico à imagem) */}
@@ -445,12 +445,12 @@ export function Layout({ children }) {
                 onClick={() => setNotifAberto((v) => !v)}
                 aria-label={naoLidas > 0 ? `Notificações (${naoLidas} novas)` : 'Notificações'}
                 aria-expanded={notifAberto}
-                className="relative w-10 h-10 rounded-full bg-surface text-ink2 hover:text-ink flex items-center justify-center transition-all"
+                className="relative w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-surface text-ink2 hover:text-ink flex items-center justify-center transition-all"
                 style={{ border: '1px solid var(--card-border)', boxShadow: 'var(--card-highlight)' }}
               >
-                <Bell className="w-4 h-4" />
+                <Bell className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 {naoLidas > 0 && (
-                  <span className="absolute top-2 right-2.5 w-2.5 h-2.5 rounded-full bg-[#F59E0B] ring-2 ring-surface" />
+                  <span className="absolute top-1.5 right-1.5 sm:top-2 sm:right-2.5 w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-[#F59E0B] ring-2 ring-surface" />
                 )}
               </button>
 
@@ -518,7 +518,7 @@ export function Layout({ children }) {
                 onClick={() => setAvatarAberto((v) => !v)}
                 aria-label="Menu da conta"
                 aria-expanded={avatarAberto}
-                className="w-10 h-10 rounded-full bg-sunken dark:bg-[#1E2D45] text-ink text-aux font-semibold inline-flex items-center justify-center select-none transition-all hover:opacity-90"
+                className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-sunken dark:bg-[#1E2D45] text-ink text-[11px] sm:text-aux font-semibold inline-flex items-center justify-center select-none transition-all hover:opacity-90"
                 style={{ border: '1px solid var(--card-border)', boxShadow: 'var(--card-highlight)' }}
               >
                 {initials(data?.company?.nomeFantasia || data?.company?.nome || 'Lucas Silva')}
@@ -581,7 +581,7 @@ export function Layout({ children }) {
       {/* =====================================================================
           CONTAINER CENTRAL (max-w-7xl): MENU LATERAL RENTE AOS ELEMENTOS + CONTEÚDO
          ===================================================================== */}
-      <div className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 pb-20 lg:pb-0 flex items-start gap-3.5">
+      <div className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 pb-20 lg:pb-0 flex items-start gap-3.5 min-w-0">
         <aside
           aria-label="Ações rápidas"
           className="hidden xl:flex flex-col items-center gap-2.5 sticky top-[calc(50vh-156px)] z-30 shrink-0 rounded-[28px] p-2 bg-[#E3E8EF]/95 text-ink dark:bg-[#101B2D]/95 dark:text-white backdrop-blur-xl shadow-lg"

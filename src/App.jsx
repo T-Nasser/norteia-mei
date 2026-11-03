@@ -41,6 +41,7 @@ function PageFrame({ children }) {
         initial="initial"
         animate="enter"
         exit="exit"
+        className="w-full max-w-full min-w-0"
       >
         {children}
       </motion.div>
