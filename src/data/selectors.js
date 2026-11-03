@@ -88,11 +88,11 @@ export function orientacoesAtivas(data, d) {
     out.push({ id: `sem-lanc-${d.mk}`, tipo: 'mes_sem_lancamento', gravidade: 'info', titulo: 'Nenhum lançamento este mês', texto: 'Mesmo sem faturar, o DAS do mês continua devido. Registre se houve movimento.', acao: { label: 'Registrar movimentação', to: '/financeiro?registrar=1' } });
   }
   if (avisos.dicas !== false && clientes.some((c) => c.tipo === 'empresa')) {
-    out.push({ id: 'cliente-empresa', tipo: 'cliente_empresa', gravidade: 'info', titulo: 'Clientes empresa pedem nota fiscal', texto: 'Para clientes empresa, a nota fiscal é necessária. Veja como preparar.', acao: { label: 'Como preparar a nota', to: '/notas/nova' } });
+    out.push({ id: 'cliente-empresa', tipo: 'cliente_empresa', gravidade: 'info', titulo: 'Clientes empresa pedem nota fiscal', texto: 'Para clientes empresa, a nota fiscal é necessária. Veja o passo a passo oficial.', acao: { label: 'Ver guia da NFS-e', to: '/notas?aba=guia' } });
   }
   const notaImportadaMes = (notas || []).some((n) => monthKeyOf(n.data) === d.mk);
   if (avisos.dicas !== false && !notaImportadaMes && diaDoMes >= 5) {
-    out.push({ id: `sem-nota-${d.mk}`, tipo: 'sem_nota_mes', gravidade: 'info', titulo: 'Nenhuma nota importada este mês', texto: 'Importe o XML das notas que você emitiu: a receita é lançada e o limite fica certo, sem digitar.', acao: { label: 'Importar nota', to: '/notas/nova?importar=1' } });
+    out.push({ id: `sem-nota-${d.mk}`, tipo: 'sem_nota_mes', gravidade: 'info', titulo: 'Nenhuma nota importada este mês', texto: 'Importe o XML ou PDF das notas que você emitiu: a receita é lançada e o limite fica certo, sem digitar.', acao: { label: 'Importar nota', to: '/notas?aba=notas&importar=1' } });
   }
   if (avisos.das !== false && !preferencias?.calendarioBaixadoEm) {
     out.push({ id: 'calendario', tipo: 'calendario', gravidade: 'info', titulo: 'Seus lembretes ainda não estão no seu calendário', texto: 'Baixe um arquivo com os vencimentos do DAS e o prazo da declaração e adicione ao calendário que você já usa.', acao: { label: 'Adicionar ao meu calendário', acaoId: 'baixar-calendario' } });
@@ -122,11 +122,11 @@ function proximosPassos(data, d) {
   }
   for (const s of servicos.filter((x) => x.situacao === 'nota_pendente').slice(0, 1)) {
     const cli = d.clienteById[s.clienteId];
-    passos.push({ id: `nota-${s.id}`, icone: 'nota', texto: `Emitir a nota de ${cli?.nome || 'um cliente'}`, apoio: `${s.titulo} · ${money(s.valor)}`, acao: { label: 'Preparar', to: `/notas/nova?servico=${s.id}` } });
+    passos.push({ id: `nota-${s.id}`, icone: 'nota', texto: `Emitir recibo para ${cli?.nome || 'um cliente'}`, apoio: `${s.titulo} · ${money(s.valor)}`, acao: { label: 'Novo recibo', to: `/notas?novo=1&servico=${s.id}` } });
   }
   if (d.declaracaoDestaque) passos.push({ id: `dasn-${d.dec.ano}`, icone: 'declaracao', texto: `Preparar a declaração de ${d.dec.ano}`, apoio: `Prazo: ${fmtDayMonth(d.dec.prazo)}`, acao: { label: 'Começar', to: '/declaracao' } });
   const notaMes = (notas || []).some((n) => monthKeyOf(n.data) === d.mk);
-  if (!notaMes && clientes.some((c) => c.tipo === 'empresa')) passos.push({ id: `importar-nota-${d.mk}`, icone: 'nota', texto: 'Importar a nota do cliente', apoio: 'A receita é lançada sem digitar', acao: { label: 'Importar', to: '/notas/nova?importar=1' } });
+  if (!notaMes && clientes.some((c) => c.tipo === 'empresa')) passos.push({ id: `importar-nota-${d.mk}`, icone: 'nota', texto: 'Importar a nota do cliente', apoio: 'Arquivo XML ou PDF lido no navegador', acao: { label: 'Importar', to: '/notas?aba=notas&importar=1' } });
   const extratoMes = (importacoes || []).some((i) => i.tipo === 'extrato' && monthKeyOf(i.data) === d.mk);
   if (!extratoMes) passos.push({ id: `extrato-${d.mk}`, icone: 'extrato', texto: 'Importar extrato do mês', apoio: 'Arquivo OFX ou CSV do seu banco', acao: { label: 'Importar', to: '/financeiro?importar=1' } });
   if (!preferencias?.calendarioBaixadoEm) passos.push({ id: 'calendario', icone: 'calendario', texto: 'Adicionar lembretes ao calendário', apoio: 'DAS e declaração no seu calendário', acao: { label: 'Baixar', acaoId: 'baixar-calendario' } });

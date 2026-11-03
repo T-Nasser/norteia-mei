@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
-  Plus, Upload, Search, Wallet, Paperclip, Edit3, Trash2, CheckCircle2,
+  Plus, Upload, Search, Wallet, Paperclip, Edit3, Trash2, CheckCircle2, Receipt,
 } from 'lucide-react';
 import { StatusChip, EmptyState, Field } from '@/components/ui';
 import { AnimatedNumber } from '@/components/AnimatedNumber';
@@ -336,6 +336,14 @@ export function FinanceiroPage() {
                                   <Paperclip className="w-4 h-4" />
                                 </button>
                               )}
+                              <Link
+                                to={`/notas?novo=1&receitaId=${r.id}`}
+                                aria-label="Gerar recibo desta receita"
+                                title="Gerar recibo"
+                                className="p-1.5 text-ink3 hover:text-pos rounded"
+                              >
+                                <Receipt className="w-4 h-4" />
+                              </Link>
                               <button
                                 type="button"
                                 onClick={() => abrirRegistrar('receita', r)}
@@ -380,6 +388,12 @@ export function FinanceiroPage() {
                           {r.situacao === 'recebida' ? 'Recebida' : 'A receber'}
                         </StatusChip>
                         <div className="flex items-center gap-2">
+                          <Link
+                            to={`/notas?novo=1&receitaId=${r.id}`}
+                            className="btn btn-ghost btn-sm text-pos inline-flex items-center gap-1"
+                          >
+                            <Receipt className="w-3.5 h-3.5" /> Recibo
+                          </Link>
                           {r.situacao === 'a_receber' && (
                             <button
                               type="button"

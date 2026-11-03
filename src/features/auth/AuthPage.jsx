@@ -78,7 +78,7 @@ const PILARES = [
     Icon: Wallet,
     tag: 'Organização diária',
     titulo: 'O que entrou e saiu, sem termos contábeis',
-    texto: 'Registre em poucos toques ou importe o XML das notas e o extrato do banco direto no navegador.',
+    texto: 'Registre em poucos toques ou importe o XML ou PDF das notas e o extrato do banco direto no navegador.',
   },
 ];
 

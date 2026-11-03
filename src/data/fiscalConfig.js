@@ -26,6 +26,7 @@ export const fiscalConfig = {
   links: {
     pgmei: 'https://www8.receita.fazenda.gov.br/SimplesNacional/Aplicacoes/ATSPO/pgmei.app/Identificacao',
     emissorNacional: 'https://www.nfse.gov.br/EmissorNacional',
+    passoAPassoMei: 'https://www.gov.br/nfse/pt-br/mei/links-com-passo-a-passo',
     dasnSimei: 'https://www8.receita.fazenda.gov.br/SimplesNacional/Aplicacoes/ATSPO/dasnsimei.app/Identificacao',
     parcelamento: 'https://www.gov.br/empresas-e-negocios/pt-br/empreendedor',
     regrasMei: 'https://www.gov.br/empresas-e-negocios/pt-br/empreendedor',

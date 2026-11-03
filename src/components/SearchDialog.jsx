@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, FileText, Users, ArrowUpRight, ArrowDownLeft, HelpCircle } from 'lucide-react';
+import { Search, FileText, Users, ArrowUpRight, ArrowDownLeft, HelpCircle, Receipt } from 'lucide-react';
 import { Modal } from './ui';
 import { useUI } from './UIContext';
 import { useStore } from '@/data/store';
@@ -8,7 +8,7 @@ import { PERGUNTAS } from '@/data/assistente';
 import { normalize, money } from '@/lib/format';
 import { fmtDate } from '@/lib/dates';
 
-/** Busca global (Ctrl+K ou ⌘K): notas, clientes, lançamentos e dúvidas do assistente. */
+/** Busca global (Ctrl+K ou ⌘K): recibos, notas, clientes, lançamentos e dúvidas do assistente. */
 export function SearchDialog() {
   const { buscaAberta, setBuscaAberta, abrirAssistente } = useUI();
   const { data, derived } = useStore();
@@ -35,9 +35,13 @@ export function SearchDialog() {
   }, [buscaAberta]);
 
   const resultados = useMemo(() => {
-    if (!data) return { notas: [], clientes: [], lancamentos: [], duvidas: [] };
+    if (!data) return { recibos: [], notas: [], clientes: [], lancamentos: [], duvidas: [] };
     const term = normalize(q);
     const clienteNome = (id) => derived?.clienteById?.[id]?.nome || '';
+
+    const recibos = (data.recibos || [])
+      .filter((r) => !term || normalize(`${r.numero} ${r.clienteNome || ''} ${r.descricao || ''}`).includes(term))
+      .slice(0, 4);
 
     const notas = data.notas
       .filter((n) => !term || normalize(`${n.numero} ${n.descricao} ${clienteNome(n.clienteId)}`).includes(term))
@@ -59,7 +63,7 @@ export function SearchDialog() {
       (p) => !term || normalize(`${p.pergunta} ${p.palavras} ${p.resposta}`).includes(term),
     ).slice(0, 3);
 
-    return { notas, clientes, lancamentos, duvidas };
+    return { recibos, notas, clientes, lancamentos, duvidas };
   }, [data, derived, q]);
 
   const go = (to) => {
@@ -68,14 +72,18 @@ export function SearchDialog() {
   };
 
   const total =
-    resultados.notas.length + resultados.clientes.length + resultados.lancamentos.length + resultados.duvidas.length;
+    resultados.recibos.length +
+    resultados.notas.length +
+    resultados.clientes.length +
+    resultados.lancamentos.length +
+    resultados.duvidas.length;
 
   return (
     <Modal
       open={buscaAberta}
       onClose={() => setBuscaAberta(false)}
       title="Buscar na plataforma"
-      subtitle="Notas fiscais, clientes, lançamentos e dúvidas frequentes"
+      subtitle="Recibos, notas fiscais, clientes, lançamentos e dúvidas frequentes"
       maxWidth="max-w-xl"
     >
       <div className="space-y-4">
@@ -86,9 +94,9 @@ export function SearchDialog() {
             type="search"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Buscar notas, clientes e lançamentos..."
+            placeholder="Buscar recibos, notas, clientes e lançamentos..."
             className="input pl-10"
-            aria-label="Buscar notas, clientes e lançamentos"
+            aria-label="Buscar recibos, notas, clientes e lançamentos"
           />
         </div>
 
@@ -97,6 +105,30 @@ export function SearchDialog() {
             <p className="text-body text-ink2 py-6 text-center">
               Nenhum resultado para <strong className="text-ink">&ldquo;{q}&rdquo;</strong>.
             </p>
+          )}
+
+          {resultados.recibos.length > 0 && (
+            <div>
+              <p className="label-caps mb-1.5">Recibos de venda</p>
+              <div className="space-y-1">
+                {resultados.recibos.map((r) => (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() => go('/notas')}
+                    className="w-full text-left px-3 py-2 rounded-ctl hover:bg-sunken/70 flex items-center justify-between gap-3"
+                  >
+                    <span className="inline-flex items-center gap-2.5 text-body text-ink">
+                      <Receipt className="w-4 h-4 text-pos" />
+                      <span>
+                        <strong className="font-medium">Recibo #{r.numero}</strong> · {r.clienteNome}
+                      </span>
+                    </span>
+                    <span className="text-aux text-ink2 num font-semibold">{money(r.valor)}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
           )}
 
           {resultados.clientes.length > 0 && (

@@ -36,12 +36,21 @@ export function StoreProvider({ children }) {
       if (!d) {
         d = s.modo === 'demo' ? createDemoData(s.empresa ? { ...DEMO_COMPANY, ...s.empresa } : DEMO_COMPANY) : createEmptyData(s.empresa || {});
         await repository.salvarDados(s.modo, d);
-      } else if (!Array.isArray(d.precosSalvos)) {
-        d = {
-          ...d,
-          precosSalvos: s.modo === 'demo' ? createDemoPrecosSalvos() : [],
-        };
-        await repository.salvarDados(s.modo, d);
+      } else {
+        let mudou = false;
+        let novoD = { ...d };
+        if (!Array.isArray(d.precosSalvos)) {
+          novoD.precosSalvos = s.modo === 'demo' ? createDemoPrecosSalvos() : [];
+          mudou = true;
+        }
+        if (!Array.isArray(d.recibos)) {
+          novoD.recibos = s.modo === 'demo' ? createDemoData().recibos : [];
+          mudou = true;
+        }
+        if (mudou) {
+          d = novoD;
+          await repository.salvarDados(s.modo, d);
+        }
       }
       dataRef.current = d;
       setData(d);
@@ -152,7 +161,196 @@ export function StoreProvider({ children }) {
         upsert('servicos', item);
         return item;
       },
-      /** Registra nota importada/manual; opcionalmente lança a receita e atualiza o serviço ligado. */
+      /* Recibos (Seção 3 e 7) */
+      salvarRecibo({ recibo, registrarReceita, servicoId }) {
+        let salvo = null;
+        update((d) => {
+          const lista = Array.isArray(d.recibos) ? d.recibos : [];
+          const agora = todayISO();
+          const exists = recibo.id && lista.some((x) => x.id === recibo.id);
+
+          let numero = recibo.numero;
+          if (!numero) {
+            const maior = lista.reduce((max, r) => Math.max(max, Number(r.numero) || 0), 0);
+            numero = maior + 1;
+          }
+
+          let receitaId = recibo.receitaId || null;
+          let nextReceitas = d.receitas;
+
+          if (registrarReceita && !receitaId) {
+            receitaId = uid('r');
+            const novaReceita = {
+              id: receitaId,
+              data: recibo.data || agora,
+              valor: Number(recibo.valor) || 0,
+              descricao: recibo.descricao || `Recibo #${String(numero).padStart(4, '0')}`,
+              clienteId: recibo.clienteId || null,
+              situacao: 'recebida',
+              origem: 'nao_sei',
+              reciboId: recibo.id || null,
+              comprovanteId: null,
+            };
+            nextReceitas = [novaReceita, ...d.receitas];
+          }
+
+          const item = {
+            situacao: 'emitido',
+            motivoCancelamento: null,
+            formaPagamento: 'Pix',
+            tipo: 'total',
+            historicoEnvios: [],
+            createdAt: agora,
+            ...recibo,
+            id: recibo.id || uid('rec'),
+            numero,
+            receitaId,
+            updatedAt: agora,
+          };
+
+          if (receitaId && nextReceitas !== d.receitas) {
+            nextReceitas = nextReceitas.map((r) => (r.id === receitaId ? { ...r, reciboId: item.id } : r));
+          }
+
+          salvo = item;
+          const nextRecibos = exists
+            ? lista.map((x) => (x.id === item.id ? item : x))
+            : [item, ...lista];
+
+          let nextServicos = d.servicos;
+          if (servicoId) {
+            nextServicos = d.servicos.map((s) => (s.id === servicoId ? { ...s, situacao: 'concluido', dataConclusao: item.data } : s));
+          }
+
+          return {
+            ...d,
+            recibos: nextRecibos,
+            receitas: nextReceitas,
+            servicos: nextServicos,
+          };
+        });
+        return salvo;
+      },
+      cancelarRecibo(id, motivo = '') {
+        update((d) => ({
+          ...d,
+          recibos: (d.recibos || []).map((r) =>
+            r.id === id
+              ? {
+                  ...r,
+                  situacao: 'cancelado',
+                  motivoCancelamento: motivo.trim() || 'Cancelado pelo usuário',
+                  updatedAt: todayISO(),
+                }
+              : r,
+          ),
+        }));
+      },
+      duplicarRecibo(id) {
+        let copia = null;
+        update((d) => {
+          const lista = Array.isArray(d.recibos) ? d.recibos : [];
+          const orig = lista.find((x) => x.id === id);
+          if (!orig) return d;
+          const maior = lista.reduce((max, r) => Math.max(max, Number(r.numero) || 0), 0);
+          const agora = todayISO();
+          copia = {
+            ...orig,
+            id: uid('rec'),
+            numero: maior + 1,
+            situacao: 'emitido',
+            motivoCancelamento: null,
+            data: agora,
+            receitaId: null,
+            historicoEnvios: [],
+            createdAt: agora,
+            updatedAt: agora,
+          };
+          return {
+            ...d,
+            recibos: [copia, ...lista],
+          };
+        });
+        return copia;
+      },
+      registrarEnvioRecibo(id, canal) {
+        update((d) => ({
+          ...d,
+          recibos: (d.recibos || []).map((r) =>
+            r.id === id
+              ? {
+                  ...r,
+                  historicoEnvios: [
+                    ...(r.historicoEnvios || []),
+                    { canal, data: todayISO() },
+                  ],
+                  updatedAt: todayISO(),
+                }
+              : r,
+          ),
+        }));
+      },
+      /** Registra nota importada; opcionalmente lança a receita e guarda arquivo comprovante. */
+      salvarNotaImportada({ nota, registrarReceita, file }) {
+        const notaId = uid('n');
+        let comprovanteId = null;
+        if (file) {
+          comprovanteId = uid('arq');
+          repository.salvarArquivo(comprovanteId, file);
+        }
+        const receitaId = registrarReceita ? uid('r') : null;
+        update((d) => {
+          const item = {
+            ...nota,
+            id: notaId,
+            situacao: 'emitida',
+            origemRegistro: nota.origemRegistro || 'xml',
+            receitaId,
+            comprovanteId,
+          };
+          const nextNotas = [item, ...(d.notas || [])];
+          let nextReceitas = d.receitas;
+          if (registrarReceita) {
+            nextReceitas = [
+              {
+                id: receitaId,
+                data: nota.data,
+                valor: Number(nota.valor) || 0,
+                descricao: nota.descricao || `Nota #${nota.numero}`,
+                clienteId: nota.clienteId || null,
+                situacao: 'recebida',
+                origem: 'nao_sei',
+                notaId,
+                comprovanteId,
+              },
+              ...d.receitas,
+            ];
+          }
+          return {
+            ...d,
+            notas: nextNotas,
+            receitas: nextReceitas,
+          };
+        });
+        if (nota.origemRegistro === 'xml') repository.registrarUso('importacoesXML');
+        return notaId;
+      },
+      removerNota(id, removerReceitaJunto = false) {
+        update((d) => {
+          const nota = (d.notas || []).find((n) => n.id === id);
+          const nextNotas = (d.notas || []).filter((n) => n.id !== id);
+          let nextReceitas = d.receitas;
+          if (removerReceitaJunto && nota?.receitaId) {
+            nextReceitas = (d.receitas || []).filter((r) => r.id !== nota.receitaId);
+          }
+          return {
+            ...d,
+            notas: nextNotas,
+            receitas: nextReceitas,
+          };
+        });
+      },
+      /** Registra nota (compatibilidade anterior) */
       registrarNota({ nota, registrarReceita, servicoId, origemRegistro }) {
         const notaId = uid('n');
         const receitaId = registrarReceita ? uid('r') : null;
@@ -164,7 +362,7 @@ export function StoreProvider({ children }) {
           if (servicoId) next.servicos = d.servicos.map((s) => (s.id === servicoId ? { ...s, situacao: 'concluido', dataConclusao: nota.data } : s));
           return next;
         });
-        if (origemRegistro === 'importada') repository.registrarUso('importacoesXML');
+        if (origemRegistro === 'importada' || origemRegistro === 'xml') repository.registrarUso('importacoesXML');
         return notaId;
       },
       importarExtrato({ itens, conta, banco }) {

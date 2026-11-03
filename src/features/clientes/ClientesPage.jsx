@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useLocation, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
-  Plus, Search, Users, Building2, User, FileText, Briefcase, Edit3, Trash2, Mail, Phone, MapPin,
+  Plus, Search, Users, Building2, User, FileText, Briefcase, Edit3, Trash2, Mail, Phone, MapPin, Receipt,
 } from 'lucide-react';
 import { StatusChip, EmptyState, Drawer, Field } from '@/components/ui';
 import { FixedOrientationBlock } from '@/components/FixedOrientationBlock';
@@ -125,6 +125,11 @@ export function ClientesPage() {
     : [];
   const notasCliente = clienteAtivo
     ? data.notas.filter((n) => n.clienteId === clienteAtivo.id)
+    : [];
+  const recibosCliente = clienteAtivo
+    ? (data.recibos || []).filter(
+        (r) => r.clienteId === clienteAtivo.id || r.clienteNome?.toLowerCase() === clienteAtivo.nome?.toLowerCase(),
+      )
     : [];
 
   return (
@@ -277,6 +282,12 @@ export function ClientesPage() {
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
+                      <Link
+                        to={`/notas?novo=1&clienteId=${clienteAtivo.id}`}
+                        className="btn btn-secondary btn-sm"
+                      >
+                        <Receipt className="w-3.5 h-3.5 text-pos" /> Novo recibo
+                      </Link>
                       <button
                         type="button"
                         onClick={() => abrirEdicao(clienteAtivo)}
@@ -349,12 +360,40 @@ export function ClientesPage() {
                     )}
                   </div>
 
+                  {/* Recibos ligados ao cliente */}
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-body font-semibold text-ink">Recibos emitidos</h3>
+                      <Link to={`/notas?novo=1&clienteId=${clienteAtivo.id}`} className="btn btn-link text-aux">
+                        + Novo recibo
+                      </Link>
+                    </div>
+                    {recibosCliente.length === 0 ? (
+                      <p className="text-aux text-ink3">Nenhum recibo emitido para este cliente.</p>
+                    ) : (
+                      <div className="space-y-2">
+                        {recibosCliente.map((r) => (
+                          <div
+                            key={r.id}
+                            className="rounded-ctl bg-sunken/50 p-3 flex items-center justify-between gap-2 text-body"
+                          >
+                            <span className="inline-flex items-center gap-2 text-ink">
+                              <Receipt className="w-4 h-4 text-pos" />
+                              <span>Recibo #{r.numero} · {r.descricao}</span>
+                            </span>
+                            <span className="font-semibold text-ink num">{money(r.valor)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
                   {/* Notas fiscais ligadas ao cliente */}
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between">
-                      <h3 className="text-body font-semibold text-ink">Notas fiscais emitidas</h3>
-                      <Link to="/notas/nova" className="btn btn-link text-aux">
-                        Preparar nota
+                      <h3 className="text-body font-semibold text-ink">Notas fiscais importadas</h3>
+                      <Link to="/notas?aba=guia" className="btn btn-link text-aux">
+                        Guia NFS-e
                       </Link>
                     </div>
                     {notasCliente.length === 0 ? (

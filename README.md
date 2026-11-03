@@ -31,7 +31,7 @@ O Norteia MEI reúne em um só lugar o dia a dia fiscal e financeiro do MEI pres
 
 - **Termômetro do teto anual:** acompanha o limite de faturamento, com projeção do ano e simulador de vendas.
 - **DAS assistido:** valor do mês, lembretes e passo a passo para gerar e pagar a guia, com botão para copiar o CNPJ.
-- **Notas fiscais:** ficha pronta para o emissor nacional gratuito e importação do XML da nota para lançar a receita automaticamente.
+- **Recibos e notas:** emissão de recibos profissionais em PDF com envio assistido (WhatsApp e e-mail), importação de notas fiscais (XML ou PDF) e guia oficial de emissão gratuita de NFS-e.
 - **Importação de extrato (OFX ou CSV):** lida no próprio navegador, sem enviar o arquivo a nenhum servidor.
 - **Declaração anual (DASN-SIMEI) guiada:** dados do ano consolidados e passo a passo para enviar.
 - **Saúde do MEI:** orientações práticas, como separar conta pessoal e CNPJ e guardar comprovantes.

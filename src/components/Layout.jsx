@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   Search, Plus, MessageSquare, Bell, Copy, Check, Home, CalendarCheck2, FileText,
   Wallet, Users, FileCheck2, HeartPulse, Gauge, Building2, Settings,
-  MoreHorizontal, LogOut, Download, Shield, User, ChevronDown, Calculator,
+  MoreHorizontal, LogOut, Download, Shield, User, ChevronDown, Calculator, Receipt,
 } from 'lucide-react';
 import { ThemeToggle, Drawer } from './ui';
 import { useStore } from '@/data/store';
@@ -170,9 +170,9 @@ export function Layout({ children }) {
     {
       id: 'notas',
       to: '/notas',
-      label: 'Notas Fiscais (NFS-e)',
-      Icon: FileText,
-      ordemOverflow: 3, // 3º a ser movido caso a tela fique abaixo de 1100px
+      label: 'Recibos',
+      Icon: Receipt,
+      protegida: true,
       match: (p) => p.startsWith('/notas'),
     },
     {
@@ -770,7 +770,7 @@ export function Layout({ children }) {
           { to: '/', label: 'Início', Icon: Home, end: true },
           { to: '/preco-certo', label: 'Preço Certo', Icon: Calculator, isNovo: !precoCertoNovoVisto },
           { to: '/das', label: 'DAS', Icon: CalendarCheck2, badge: guiasAbertasCount },
-          { to: '/notas', label: 'Notas', Icon: FileText },
+          { to: '/notas', label: 'Recibos', Icon: Receipt },
         ].map(({ to, label, Icon, badge, isNovo, end }) => (
           <NavLink
             key={to}

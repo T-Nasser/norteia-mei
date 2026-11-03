@@ -160,9 +160,9 @@ export function InicioPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-              <Link to="/notas/nova" className="btn btn-primary">
+              <Link to="/notas?novo=1" className="btn btn-primary">
                 <Plus className="w-4 h-4" aria-hidden="true" />
-                <span>Emitir nota</span>
+                <span>Novo recibo</span>
               </Link>
               <Link to="/das" className="btn btn-secondary">
                 <FileText className="w-4 h-4 text-ink3" aria-hidden="true" />
@@ -641,8 +641,8 @@ export function InicioPage() {
                     </button>
 
                     {s.situacao === 'nota_pendente' ? (
-                      <Link to={`/notas/nova?servico=${s.id}`} className="btn btn-secondary btn-sm shrink-0">
-                        Emitir nota
+                      <Link to={`/notas?novo=1&servico=${s.id}`} className="btn btn-secondary btn-sm shrink-0">
+                        Novo recibo
                       </Link>
                     ) : (
                       <StatusChip tone={st.tone}>{st.label}</StatusChip>
