@@ -109,42 +109,44 @@ export function DasPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <label htmlFor="das-ano" className="sr-only">Ano</label>
-          <select
-            id="das-ano"
-            value={anoSelecionado}
-            onChange={(e) => {
-              const y = Number(e.target.value);
-              setAnoSelecionado(y);
-              setCompetenciaKey(`${y}-01`);
-            }}
-            className="input w-28 num"
-          >
-            {[anoAtual, anoAtual - 1].map((y) => (
-              <option key={y} value={y}>{y}</option>
-            ))}
-          </select>
+        <div className="flex flex-col items-start sm:items-end gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center justify-start sm:justify-end gap-2.5">
+            <label htmlFor="das-ano" className="sr-only">Ano</label>
+            <select
+              id="das-ano"
+              value={anoSelecionado}
+              onChange={(e) => {
+                const y = Number(e.target.value);
+                setAnoSelecionado(y);
+                setCompetenciaKey(`${y}-01`);
+              }}
+              className="input w-28 num"
+            >
+              {[anoAtual, anoAtual - 1].map((y) => (
+                <option key={y} value={y}>{y}</option>
+              ))}
+            </select>
 
-          <label htmlFor="das-comp" className="sr-only">Competência</label>
-          <select
-            id="das-comp"
-            value={guiaSelecionada?.key || ''}
-            onChange={(e) => setCompetenciaKey(e.target.value)}
-            className="input w-48"
-          >
-            {guias.map((g) => (
-              <option key={g.key} value={g.key}>
-                {fmtCompetencia(g.key)}
-              </option>
-            ))}
-          </select>
+            <label htmlFor="das-comp" className="sr-only">Competência</label>
+            <select
+              id="das-comp"
+              value={guiaSelecionada?.key || ''}
+              onChange={(e) => setCompetenciaKey(e.target.value)}
+              className="input w-48"
+            >
+              {guias.map((g) => (
+                <option key={g.key} value={g.key}>
+                  {fmtCompetencia(g.key)}
+                </option>
+              ))}
+            </select>
 
-          {guiaSelecionada && <StatusChip tone={statusInfo.tone}>{statusInfo.label}</StatusChip>}
+            {guiaSelecionada && <StatusChip tone={statusInfo.tone}>{statusInfo.label}</StatusChip>}
+          </div>
 
           <Link
             to="/declaracao"
-            className="btn btn-secondary btn-sm"
+            className="btn btn-secondary btn-sm self-start sm:self-end inline-flex items-center gap-1.5"
             title="Preparar ou consultar a Declaração Anual do MEI (DASN-SIMEI)"
           >
             <FileCheck2 className="w-4 h-4 text-accent" />
