@@ -15,7 +15,7 @@ import { stagger, rise } from '@/lib/motion';
  * O usuário informa quanto pretende faturar por mês nos próximos meses e vê a projeção
  * do acumulado até o fim do ano contra o limite, com o mesmo código de cores do termômetro.
  */
-export function SimuladorPage() {
+export function SimuladorPage({ embedded = false }) {
   const { data, derived } = useStore();
   const { abrirLeadContador } = useUI();
 
@@ -63,7 +63,11 @@ export function SimuladorPage() {
     <motion.div variants={stagger(0.04)} initial="hidden" animate="show" className="space-y-6">
       <motion.div variants={rise} className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-page font-semibold text-ink mt-0.5">Simulador do limite anual</h1>
+          {embedded ? (
+            <h2 className="text-card font-semibold text-ink">Simulador do limite anual</h2>
+          ) : (
+            <h1 className="text-page font-semibold text-ink mt-0.5">Simulador do limite anual</h1>
+          )}
           <p className="text-body text-ink2 mt-0.5">
             Planeje quanto pretende faturar nos próximos meses e veja como ficará seu acumulado até dezembro de {ano}.
           </p>

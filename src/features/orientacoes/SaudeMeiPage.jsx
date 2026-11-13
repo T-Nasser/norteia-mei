@@ -10,7 +10,7 @@ import { useToast } from '@/components/Toast';
 import { fmtCompetencia } from '@/lib/dates';
 import { stagger, rise, listItem } from '@/lib/motion';
 
-export function SaudeMeiPage() {
+export function SaudeMeiPage({ embedded = false }) {
   const { data, derived, definirOrientacao, marcarChecklist } = useStore();
   const { abrirAssistente, abrirLeadContador, baixarCalendario, abrirRegistrar } = useUI();
   const { toast } = useToast();
@@ -41,7 +41,11 @@ export function SaudeMeiPage() {
     <motion.div variants={stagger(0.04)} initial="hidden" animate="show" className="space-y-6">
       <motion.div variants={rise} className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-page font-semibold text-ink mt-0.5">Saúde do MEI</h1>
+          {embedded ? (
+            <h2 className="text-card font-semibold text-ink">Saúde do MEI</h2>
+          ) : (
+            <h1 className="text-page font-semibold text-ink mt-0.5">Saúde do MEI</h1>
+          )}
           <p className="text-body text-ink2 mt-0.5">
             Boas práticas para manter o negócio organizado, sempre como sugestão e sem bloquear nada.
           </p>

@@ -17,7 +17,7 @@ import { copyText } from '@/lib/download';
 import { fmtDate, fmtDayMonth, todayISO } from '@/lib/dates';
 import { stagger, rise } from '@/lib/motion';
 
-export function DeclaracaoPage() {
+export function DeclaracaoPage({ embedded = false }) {
   const { data, derived, salvarDeclaracao } = useStore();
   const { baixarCalendario } = useUI();
   const { toast } = useToast();
@@ -86,7 +86,11 @@ export function DeclaracaoPage() {
     <motion.div variants={stagger(0.04)} initial="hidden" animate="show" className="space-y-6">
       <motion.div variants={rise} className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-page font-semibold text-ink mt-0.5">Declaração anual (DASN-SIMEI)</h1>
+          {embedded ? (
+            <h2 className="text-card font-semibold text-ink">Declaração anual (DASN-SIMEI)</h2>
+          ) : (
+            <h1 className="text-page font-semibold text-ink mt-0.5">Declaração anual (DASN-SIMEI)</h1>
+          )}
           <p className="text-body text-ink2 mt-0.5">
             Chegue a maio com todos os valores do ano consolidados e prontos para declarar.
           </p>
@@ -299,9 +303,11 @@ export function DeclaracaoPage() {
         )}
       </motion.section>
 
-      <motion.div variants={rise}>
-        <FixedOrientationBlock />
-      </motion.div>
+      {!embedded && (
+        <motion.div variants={rise}>
+          <FixedOrientationBlock />
+        </motion.div>
+      )}
     </motion.div>
   );
 }

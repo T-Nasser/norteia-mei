@@ -8,6 +8,7 @@ import { StatusChip, EmptyState, Field } from '@/components/ui';
 import { AnimatedNumber } from '@/components/AnimatedNumber';
 import { YearlyBarsChart } from '@/components/Charts';
 import { FixedOrientationBlock } from '@/components/FixedOrientationBlock';
+import { SimuladorPage } from '@/features/orientacoes/SimuladorPage';
 import { useStore } from '@/data/store';
 import { useUI } from '@/components/UIContext';
 import { useToast } from '@/components/Toast';
@@ -24,7 +25,7 @@ export function FinanceiroPage() {
   const { toast } = useToast();
   const location = useLocation();
 
-  const [aba, setAba] = useState('receitas'); // receitas | despesas | resumo
+  const [aba, setAba] = useState('receitas'); // receitas | despesas | resumo | simulador
   const [busca, setBusca] = useState('');
   const [periodo, setPeriodo] = useState('mes'); // mes | ano | todos
   const [mesRef, setMesRef] = useState(() => derived?.mk || '');
@@ -32,7 +33,7 @@ export function FinanceiroPage() {
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const a = params.get('aba');
-    if (a === 'receitas' || a === 'despesas' || a === 'resumo') setAba(a);
+    if (a === 'receitas' || a === 'despesas' || a === 'resumo' || a === 'simulador') setAba(a);
     if (params.get('importar') === '1') setImportarExtratoAberto(true);
     if (params.get('registrar')) {
       abrirRegistrar(params.get('registrar') === 'despesa' ? 'despesa' : 'receita');
@@ -117,56 +118,71 @@ export function FinanceiroPage() {
           </button>
           <button
             type="button"
-            onClick={() => abrirRegistrar(aba === 'despesas' ? 'despesa' : 'receita')}
+            onClick={() => abrirRegistrar('despesa')}
+            className="btn btn-secondary"
+          >
+            <Plus className="w-4 h-4 text-ink2" />
+            <span>Despesa</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => abrirRegistrar('receita')}
             className="btn btn-primary"
           >
             <Plus className="w-4 h-4" />
-            <span>Registrar</span>
+            <span>Registrar venda</span>
           </button>
         </div>
       </motion.div>
 
-      {/* Abas: Receitas | Despesas | Resumo do mês */}
+      {/* Abas: Receitas | Despesas | Resumo do mês | Simulador de limite */}
       <motion.div variants={rise} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="inline-flex p-1 rounded-ctl bg-sunken self-start" role="tablist">
-          {[
-            { id: 'receitas', label: 'Receitas (o que entrou)' },
-            { id: 'despesas', label: 'Despesas (o que saiu)' },
-            { id: 'resumo', label: 'Resumo do mês' },
-          ].map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={aba === t.id}
-              onClick={() => setAba(t.id)}
-              className={`px-3.5 py-2 rounded-ctl text-body font-medium transition-colors ${
-                aba === t.id ? 'bg-surface text-ink shadow-sm' : 'text-ink2 hover:text-ink'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
+        <div className="overflow-x-auto max-w-full pb-1 -mx-1 px-1">
+          <div className="inline-flex p-1 rounded-ctl bg-sunken min-w-max" role="tablist">
+            {[
+              { id: 'receitas', label: 'Receitas (o que entrou)' },
+              { id: 'despesas', label: 'Despesas (o que saiu)' },
+              { id: 'resumo', label: 'Resumo do mês' },
+              { id: 'simulador', label: 'Simulador de limite' },
+            ].map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={aba === t.id}
+                onClick={() => setAba(t.id)}
+                className={`px-3.5 py-2 rounded-ctl text-body font-medium transition-colors whitespace-nowrap ${
+                  aba === t.id ? 'bg-surface text-ink shadow-sm' : 'text-ink2 hover:text-ink'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <label htmlFor="fin-mes" className="text-aux text-ink3">Mês:</label>
-          <select
-            id="fin-mes"
-            value={mesEscolhido}
-            onChange={(e) => setMesRef(e.target.value)}
-            className="input w-44"
-          >
-            {[...mesesOpcoes].reverse().map((m) => (
-              <option key={m.key} value={m.key}>
-                {fmtCompetencia(m.key)}
-              </option>
-            ))}
-          </select>
-        </div>
+        {aba !== 'simulador' && (
+          <div className="flex items-center gap-2 shrink-0">
+            <label htmlFor="fin-mes" className="text-aux text-ink3">Mês:</label>
+            <select
+              id="fin-mes"
+              value={mesEscolhido}
+              onChange={(e) => setMesRef(e.target.value)}
+              className="input w-44"
+            >
+              {[...mesesOpcoes].reverse().map((m) => (
+                <option key={m.key} value={m.key}>
+                  {fmtCompetencia(m.key)}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </motion.div>
 
-      {aba === 'resumo' ? (
+      {aba === 'simulador' ? (
+        <SimuladorPage embedded />
+      ) : aba === 'resumo' ? (
         /* ===================================================================
            ABA: RESUMO DO MÊS (números grandes, gráfico de 12 meses e lista ordenada)
            =================================================================== */
@@ -293,6 +309,7 @@ export function FinanceiroPage() {
                         <th className="py-2.5 pr-4 font-medium">Data</th>
                         <th className="py-2.5 px-4 font-medium">Descrição</th>
                         <th className="py-2.5 px-4 font-medium">Cliente</th>
+                        <th className="py-2.5 px-4 font-medium">Pagamento</th>
                         <th className="py-2.5 px-4 font-medium">Conta</th>
                         <th className="py-2.5 px-4 font-medium">Situação</th>
                         <th className="py-2.5 px-4 font-medium text-right">Valor</th>
@@ -305,6 +322,7 @@ export function FinanceiroPage() {
                           <td className="py-3 pr-4 num text-ink2">{fmtDate(r.data)}</td>
                           <td className="py-3 px-4 font-medium text-ink">{r.descricao}</td>
                           <td className="py-3 px-4 text-ink2">{clienteById[r.clienteId]?.nome || '—'}</td>
+                          <td className="py-3 px-4 text-aux text-ink2 font-medium">{r.formaPagamento || 'PIX'}</td>
                           <td className="py-3 px-4 text-aux text-ink3">{labelOrigem(r.origem)}</td>
                           <td className="py-3 px-4">
                             {r.situacao === 'recebida' ? (
@@ -378,7 +396,7 @@ export function FinanceiroPage() {
                         <div>
                           <p className="text-body font-semibold text-ink">{r.descricao}</p>
                           <p className="text-aux text-ink3">
-                            {fmtDate(r.data)} · {clienteById[r.clienteId]?.nome || labelOrigem(r.origem)}
+                            {fmtDate(r.data)} · {r.formaPagamento || 'PIX'} · {clienteById[r.clienteId]?.nome || labelOrigem(r.origem)}
                           </p>
                         </div>
                         <span className="text-body font-semibold text-pos num">{money(r.valor)}</span>

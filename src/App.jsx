@@ -20,9 +20,6 @@ import { DasPage } from './features/das/DasPage';
 import { NotasPage } from './features/notas/NotasPage';
 import { FinanceiroPage } from './features/financeiro/FinanceiroPage';
 import { ClientesPage } from './features/clientes/ClientesPage';
-import { DeclaracaoPage } from './features/declaracao/DeclaracaoPage';
-import { SaudeMeiPage } from './features/orientacoes/SaudeMeiPage';
-import { SimuladorPage } from './features/orientacoes/SimuladorPage';
 import { ContadoresPage } from './features/contadores/ContadoresPage';
 import { ConfiguracoesPage } from './features/configuracoes/ConfiguracoesPage';
 import { pageVariants } from './lib/motion';
@@ -75,9 +72,9 @@ function AppRoutes() {
               <Route path="/notas/nova" element={<NotasPage forceFlow />} />
               <Route path="/financeiro" element={<FinanceiroPage />} />
               <Route path="/clientes" element={<ClientesPage />} />
-              <Route path="/declaracao" element={<DeclaracaoPage />} />
-              <Route path="/saude" element={<SaudeMeiPage />} />
-              <Route path="/simulador" element={<SimuladorPage />} />
+              <Route path="/declaracao" element={<DasPage abaInicial="declaracao" />} />
+              <Route path="/saude" element={<DasPage abaInicial="saude" />} />
+              <Route path="/simulador" element={<DasPage abaInicial="simulador" />} />
               <Route path="/contadores" element={<ContadoresPage />} />
               <Route path="/configuracoes" element={<ConfiguracoesPage />} />
               <Route path="/entrar" element={<Navigate to="/" replace />} />

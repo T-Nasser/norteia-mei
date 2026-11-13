@@ -1,12 +1,16 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   Copy, ExternalLink, CheckCircle2, Calendar, Paperclip, Eye, RotateCcw,
-  FileCheck2, ArrowRight,
+  FileCheck2, ArrowRight, HeartPulse, Gauge, ShieldCheck, BookOpen,
+  MessageSquare, Building2, CalendarCheck2,
 } from 'lucide-react';
 import { StatusChip, Banner, Modal, Field } from '@/components/ui';
 import { FixedOrientationBlock } from '@/components/FixedOrientationBlock';
+import { DeclaracaoPage } from '@/features/declaracao/DeclaracaoPage';
+import { SaudeMeiPage } from '@/features/orientacoes/SaudeMeiPage';
+import { SimuladorPage } from '@/features/orientacoes/SimuladorPage';
 import { useStore } from '@/data/store';
 import { useUI } from '@/components/UIContext';
 import { useToast } from '@/components/Toast';
@@ -19,10 +23,31 @@ import { copyText, downloadBlob } from '@/lib/download';
 import { fmtDate, fmtCompetencia, todayISO, yearOf } from '@/lib/dates';
 import { stagger, rise } from '@/lib/motion';
 
-export function DasPage() {
+export function DasPage({ abaInicial = null }) {
   const { data, derived, marcarDasPago, desmarcarDasPago } = useStore();
-  const { baixarCalendario } = useUI();
+  const { baixarCalendario, abrirAssistente, abrirLeadContador } = useUI();
   const { toast } = useToast();
+  const location = useLocation();
+
+  const [abaAtiva, setAbaAtiva] = useState(() => {
+    const params = new URLSearchParams(location.search);
+    const q = params.get('aba');
+    if (['guia', 'declaracao', 'saude', 'simulador', 'auxilio'].includes(q)) return q;
+    if (['guia', 'declaracao', 'saude', 'simulador', 'auxilio'].includes(abaInicial)) return abaInicial;
+    return 'guia';
+  });
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const q = params.get('aba');
+    if (['guia', 'declaracao', 'saude', 'simulador', 'auxilio'].includes(q)) {
+      setAbaAtiva(q);
+    } else if (['guia', 'declaracao', 'saude', 'simulador', 'auxilio'].includes(abaInicial)) {
+      setAbaAtiva(abaInicial);
+    } else if (location.pathname === '/das') {
+      setAbaAtiva('guia');
+    }
+  }, [abaInicial, location.search, location.pathname]);
 
   const hoje = derived?.hoje || todayISO();
   const anoAtual = yearOf(hoje);
@@ -96,21 +121,29 @@ export function DasPage() {
   };
 
   const statusInfo = guiaSelecionada ? DAS_STATUS[guiaSelecionada.status] || DAS_STATUS.aberta : DAS_STATUS.aberta;
-  const { dec, decEnviada, acumulado } = derived;
+  const { dec, decEnviada, acumulado, guiasAbertas = [], orientacoes = [] } = derived;
+
+  const ABAS_CENTRAL = [
+    { id: 'guia', label: 'Guia DAS Mensal', Icon: CalendarCheck2, badge: guiasAbertas.length },
+    { id: 'declaracao', label: 'Declaração Anual (DASN)', Icon: FileCheck2 },
+    { id: 'saude', label: 'Saúde do MEI', Icon: HeartPulse, badge: orientacoes.length },
+    { id: 'simulador', label: 'Simulador de Limite', Icon: Gauge },
+    { id: 'auxilio', label: 'Guias & Auxílio MEI', Icon: BookOpen },
+  ];
 
   return (
     <motion.div variants={stagger(0.04)} initial="hidden" animate="show" className="space-y-6">
-      {/* Cabeçalho e seletor de competência */}
+      {/* Cabeçalho unificado da Central DAS & MEI */}
       <motion.div variants={rise} className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-page font-semibold text-ink mt-0.5">DAS do MEI</h1>
+          <h1 className="text-page font-semibold text-ink mt-0.5">Faturamento, DAS & Central do MEI</h1>
           <p className="text-body text-ink2 mt-0.5">
-            O imposto mensal do MEI é devido todo mês, mesmo quando não há faturamento.
+            Suas guias mensais, declaração anual, saúde do negócio, simulador de limite e orientações em um único lugar.
           </p>
         </div>
 
-        <div className="flex flex-col items-start sm:items-end gap-2.5 shrink-0">
-          <div className="flex flex-wrap items-center justify-start sm:justify-end gap-2.5">
+        {abaAtiva === 'guia' && (
+          <div className="flex flex-wrap items-center justify-start sm:justify-end gap-2.5 shrink-0">
             <label htmlFor="das-ano" className="sr-only">Ano</label>
             <select
               id="das-ano"
@@ -143,18 +176,40 @@ export function DasPage() {
 
             {guiaSelecionada && <StatusChip tone={statusInfo.tone}>{statusInfo.label}</StatusChip>}
           </div>
+        )}
+      </motion.div>
 
-          <Link
-            to="/declaracao"
-            className="btn btn-secondary btn-sm self-start sm:self-end inline-flex items-center gap-1.5"
-            title="Preparar ou consultar a Declaração Anual do MEI (DASN-SIMEI)"
-          >
-            <FileCheck2 className="w-4 h-4 text-accent" />
-            <span>Declaração Anual (DASN)</span>
-          </Link>
+      {/* Navegação por abas internas (unifica DAS, DASN, Saúde do MEI, Simulador e Auxílio) */}
+      <motion.div variants={rise} className="overflow-x-auto pb-1 -mx-1 px-1">
+        <div className="inline-flex p-1 rounded-ctl bg-sunken gap-1 min-w-max" role="tablist" aria-label="Central do DAS e Apoio ao MEI">
+          {ABAS_CENTRAL.map(({ id, label, Icon, badge }) => {
+            const ativo = abaAtiva === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={ativo}
+                onClick={() => setAbaAtiva(id)}
+                className={`px-3.5 py-2 rounded-ctl text-body font-medium transition-colors inline-flex items-center gap-2 whitespace-nowrap ${
+                  ativo ? 'bg-surface text-ink shadow-sm font-semibold' : 'text-ink2 hover:text-ink'
+                }`}
+              >
+                <Icon className={`w-4 h-4 shrink-0 ${ativo ? 'text-accent' : 'text-ink3'}`} />
+                <span>{label}</span>
+                {badge > 0 && (
+                  <span className="num text-[11px] font-semibold px-1.5 py-0.5 rounded-full bg-[#E86A33]/15 text-[#E86A33] leading-none">
+                    {badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
       </motion.div>
 
+      {abaAtiva === 'guia' && (
+        <div className="space-y-6">
       {/* Banner de atenção quando a guia selecionada está atrasada */}
       {guiaSelecionada?.status === 'atrasada' && (
         <motion.div variants={rise}>
@@ -514,12 +569,136 @@ export function DasPage() {
         </div>
 
         <div className="flex items-center gap-2.5 shrink-0 self-end lg:self-center">
-          <Link to="/declaracao" className="btn btn-primary">
+          <button
+            type="button"
+            onClick={() => {
+              setAbaAtiva('declaracao');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            className="btn btn-primary"
+          >
             <span>{decEnviada ? 'Ver Declaração DASN' : 'Preparar Declaração DASN'}</span>
             <ArrowRight className="w-4 h-4" />
-          </Link>
+          </button>
         </div>
       </motion.section>
+        </div>
+      )}
+
+      {abaAtiva === 'declaracao' && <DeclaracaoPage embedded />}
+
+      {abaAtiva === 'saude' && <SaudeMeiPage embedded />}
+
+      {abaAtiva === 'simulador' && <SimuladorPage embedded />}
+
+      {abaAtiva === 'auxilio' && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+            {/* Benefícios INSS garantidos pelo DAS */}
+            <section className="card p-6 flex flex-col justify-between gap-4">
+              <div className="space-y-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="icon-tile w-9 h-9">
+                    <ShieldCheck className="w-4 h-4 text-pos" />
+                  </div>
+                  <div>
+                    <h2 className="text-card font-semibold text-ink">Seus direitos no INSS pelo DAS</h2>
+                    <p className="text-aux text-ink3">Manter o DAS em dia garante proteção previdenciária para você e sua família.</p>
+                  </div>
+                </div>
+                <ul className="space-y-2.5 text-body text-ink2">
+                  <li className="rounded-ctl bg-sunken/55 p-3">
+                    <strong className="text-ink">Aposentadoria por idade:</strong> 180 contribuições mensais (15 anos) e idade mínima legal.
+                  </li>
+                  <li className="rounded-ctl bg-sunken/55 p-3">
+                    <strong className="text-ink">Auxílio por incapacidade temporária (auxílio-doença):</strong> carência de 12 contribuições em dia.
+                  </li>
+                  <li className="rounded-ctl bg-sunken/55 p-3">
+                    <strong className="text-ink">Salário-maternidade:</strong> carência de 10 contribuições mensais anteriores ao parto/adoção.
+                  </li>
+                  <li className="rounded-ctl bg-sunken/55 p-3">
+                    <strong className="text-ink">Pensão por morte e auxílio-reclusão:</strong> proteção para dependentes sem exigência de carência longa (regras de duração conforme tempo de contribuição).
+                  </li>
+                </ul>
+              </div>
+              <button
+                type="button"
+                onClick={() => abrirAssistente('inss')}
+                className="btn btn-secondary btn-sm self-start"
+              >
+                <MessageSquare className="w-4 h-4 text-accent" /> Tirar dúvida no Assistente
+              </button>
+            </section>
+
+            {/* Calendário oficial e regularização de atrasos */}
+            <section className="card p-6 flex flex-col justify-between gap-4">
+              <div className="space-y-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="icon-tile w-9 h-9">
+                    <Calendar className="w-4 h-4 text-accent" />
+                  </div>
+                  <div>
+                    <h2 className="text-card font-semibold text-ink">Calendário de obrigações & Regularização</h2>
+                    <p className="text-aux text-ink3">Datas fixas que evitam multas e bloqueio do CNPJ.</p>
+                  </div>
+                </div>
+                <ul className="space-y-2.5 text-body text-ink2">
+                  <li className="rounded-ctl bg-sunken/55 p-3">
+                    <strong className="text-ink">Todo dia 20:</strong> vencimento do DAS mensal (mesmo sem vendas no mês).
+                  </li>
+                  <li className="rounded-ctl bg-sunken/55 p-3">
+                    <strong className="text-ink">Até 31 de maio:</strong> envio obrigatório da Declaração Anual (DASN-SIMEI) do ano anterior.
+                  </li>
+                  <li className="rounded-ctl bg-sunken/55 p-3">
+                    <strong className="text-ink">DAS em atraso ou acumulado?</strong> Você pode emitir as guias atualizadas com juros direto no PGMEI ou parcelar débitos em aberto no portal do Simples Nacional.
+                  </li>
+                </ul>
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button type="button" onClick={baixarCalendario} className="btn btn-primary btn-sm">
+                  <Calendar className="w-4 h-4" /> Baixar lembretes (.ics)
+                </button>
+                <a
+                  href={cfg.links.parcelamento}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn-secondary btn-sm"
+                >
+                  <span>Regularização oficial</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              </div>
+            </section>
+          </div>
+
+          {/* Apoio contábil e transição MEI -> ME */}
+          <section className="card p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start sm:items-center gap-3.5">
+              <div className="icon-tile w-10 h-10 shrink-0">
+                <Building2 className="w-5 h-5 text-accent" />
+              </div>
+              <div>
+                <h2 className="text-card font-semibold text-ink">Vai faturar perto do teto ou precisa de apoio contábil?</h2>
+                <p className="text-body text-ink2 mt-0.5">
+                  Consulte contadores parceiros ou simule seu faturamento antes de ultrapassar o limite anual do MEI.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => abrirLeadContador({ motivo: 'auxilio' })}
+                className="btn btn-secondary btn-sm"
+              >
+                Solicitar apoio
+              </button>
+              <Link to="/contadores" className="btn btn-primary btn-sm">
+                Ver contadores <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          </section>
+        </div>
+      )}
 
       <motion.div variants={rise}>
         <FixedOrientationBlock />
