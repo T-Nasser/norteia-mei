@@ -29,23 +29,23 @@ export default defineConfig({
         display: 'standalone',
         orientation: 'portrait-primary',
         theme_color: '#0F172A',
-        background_color: '#0B1220',
+        background_color: '#000000',
         categories: ['business', 'finance', 'productivity'],
         icons: [
           {
-            src: '/pwa-192x192.png',
+            src: '/pwa-192x192-v2.png',
             sizes: '192x192',
             type: 'image/png',
             purpose: 'any',
           },
           {
-            src: '/pwa-512x512.png',
+            src: '/pwa-512x512-v2.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'any',
           },
           {
-            src: '/pwa-512x512.png',
+            src: '/pwa-512x512-v2.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'maskable',
