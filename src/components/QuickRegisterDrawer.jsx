@@ -4,7 +4,7 @@ import { Drawer, Field } from './ui';
 import { useUI } from './UIContext';
 import { useStore } from '@/data/store';
 import { useToast } from './Toast';
-import { CATEGORIAS_DESPESA, ORIGENS, fiscalConfig as cfg } from '@/data/fiscalConfig';
+import { CATEGORIAS_DESPESA, FORMAS_PAGAMENTO_RECEITA, ORIGENS, fiscalConfig as cfg } from '@/data/fiscalConfig';
 import { repository } from '@/data/repository';
 import { maskMoneyInput, moneyInputFromNumber, parseBRNumber, uid } from '@/lib/format';
 import { todayISO } from '@/lib/dates';
@@ -30,6 +30,7 @@ export function QuickRegisterDrawer() {
   const [novoClienteNome, setNovoClienteNome] = useState('');
   const [categoria, setCategoria] = useState(CATEGORIAS_DESPESA[0]);
   const [situacao, setSituacao] = useState('recebida');
+  const [formaPagamento, setFormaPagamento] = useState('PIX');
   const [origem, setOrigem] = useState('cnpj');
   const [arquivo, setArquivo] = useState(null);
   const [dicaDispensada, setDicaDispensada] = useState(false);
@@ -46,6 +47,7 @@ export function QuickRegisterDrawer() {
       setClienteId(editItem.clienteId || '');
       setCategoria(editItem.categoria || CATEGORIAS_DESPESA[0]);
       setSituacao(editItem.situacao || (t === 'receita' ? 'recebida' : 'paga'));
+      setFormaPagamento(editItem.formaPagamento || 'PIX');
       setOrigem(editItem.origem || 'nao_sei');
     } else {
       setValorStr('');
@@ -55,6 +57,7 @@ export function QuickRegisterDrawer() {
       setNovoClienteNome('');
       setCategoria(CATEGORIAS_DESPESA[0]);
       setSituacao(t === 'receita' ? 'recebida' : 'paga');
+      setFormaPagamento('PIX');
       setOrigem('cnpj');
     }
     setArquivo(null);
@@ -110,10 +113,11 @@ export function QuickRegisterDrawer() {
         descricao: descricao.trim(),
         clienteId: cId,
         situacao,
+        formaPagamento,
         origem,
         comprovanteId,
       });
-      toast(editItem ? 'Receita atualizada.' : 'Receita registrada.');
+      toast(editItem ? 'Venda atualizada.' : 'Venda registrada.');
     } else {
       salvarDespesa({
         ...(editItem || {}),
@@ -134,7 +138,7 @@ export function QuickRegisterDrawer() {
     <Drawer
       open={open}
       onClose={fecharRegistrar}
-      title={editItem ? 'Editar lançamento' : 'Registrar movimentação'}
+      title={editItem ? 'Editar lançamento' : tipo === 'receita' ? 'Registrar venda (Receita)' : 'Registrar despesa'}
       subtitle="O que entrou ou o que saiu, em poucos toques."
     >
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -149,7 +153,7 @@ export function QuickRegisterDrawer() {
                 tipo === 'receita' ? 'bg-surface text-ink shadow-sm' : 'text-ink2 hover:text-ink'
               }`}
             >
-              O que entrou (Receita)
+              Venda / Receita (entrou)
             </button>
             <button
               type="button"
@@ -160,7 +164,7 @@ export function QuickRegisterDrawer() {
                 tipo === 'despesa' ? 'bg-surface text-ink shadow-sm' : 'text-ink2 hover:text-ink'
               }`}
             >
-              O que saiu (Despesa)
+              Despesa (saiu)
             </button>
           </div>
         )}
@@ -209,6 +213,30 @@ export function QuickRegisterDrawer() {
 
         {tipo === 'receita' ? (
           <>
+            <Field label="Forma de pagamento da venda" htmlFor="reg-forma-pgto">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" role="radiogroup" aria-label="Forma de pagamento">
+                {FORMAS_PAGAMENTO_RECEITA.map((fp) => {
+                  const ativo = formaPagamento === fp.id;
+                  return (
+                    <button
+                      key={fp.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={ativo}
+                      onClick={() => setFormaPagamento(fp.id)}
+                      className={`py-2.5 px-3 rounded-ctl text-body font-medium border transition-all flex items-center justify-center gap-1.5 ${
+                        ativo
+                          ? 'border-pos bg-pos-soft/70 text-ink font-semibold shadow-sm'
+                          : 'border-line bg-sunken/50 text-ink2 hover:text-ink hover:bg-sunken'
+                      }`}
+                    >
+                      <span>{fp.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </Field>
+
             <Field label="Cliente" htmlFor="reg-cliente" optional>
               <select
                 id="reg-cliente"
@@ -322,7 +350,7 @@ export function QuickRegisterDrawer() {
             Cancelar
           </button>
           <button type="submit" className="btn btn-primary">
-            {editItem ? 'Salvar alterações' : tipo === 'receita' ? 'Registrar receita' : 'Registrar despesa'}
+            {editItem ? 'Salvar alterações' : tipo === 'receita' ? 'Salvar venda' : 'Registrar despesa'}
           </button>
         </div>
       </form>

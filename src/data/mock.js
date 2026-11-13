@@ -96,7 +96,7 @@ export function createDemoData(company = DEMO_COMPANY, hoje = todayISO()) {
         notaId = `n${numeroNota}`;
         notas.push({ id: notaId, numero: String(numeroNota++), data, clienteId: cli.id, descricao: desc, valor, situacao: 'emitida', origemRegistro: 'importada', receitaId: id });
       }
-      receitas.push({ id, data, valor, descricao: desc, clienteId: cli.id, situacao: aReceber ? 'a_receber' : 'recebida', origem, notaId, comprovanteId: null });
+      receitas.push({ id, data, valor, descricao: desc, clienteId: cli.id, situacao: aReceber ? 'a_receber' : 'recebida', origem, formaPagamento: ['PIX', 'Dinheiro', 'Crédito', 'Débito'][p % 4], notaId, comprovanteId: null });
       if (m === mesAtual) {
         servicos.push({ id: `s-${id}`, titulo: desc, clienteId: cli.id, valor, prazo: data, situacao: 'concluido', dataConclusao: data });
       }

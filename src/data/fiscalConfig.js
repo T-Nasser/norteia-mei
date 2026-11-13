@@ -114,6 +114,13 @@ export const ORIGENS = [
   { id: 'nao_sei', label: 'Não sei' },
 ];
 
+export const FORMAS_PAGAMENTO_RECEITA = [
+  { id: 'PIX', label: 'PIX' },
+  { id: 'Dinheiro', label: 'Dinheiro' },
+  { id: 'Crédito', label: 'Crédito' },
+  { id: 'Débito', label: 'Débito' },
+];
+
 export const STATUS_SERVICO = {
   orcamento: { label: 'Orçamento enviado', tone: 'warn' },
   aguardando: { label: 'Aguardando aprovação', tone: 'warn' },

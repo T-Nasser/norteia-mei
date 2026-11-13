@@ -188,6 +188,14 @@ export function NotasPage({ forceFlow = false }) {
         setFormDescricao(rec.descricao || 'Serviços prestados');
         setFormValorStr(moneyInputFromNumber(rec.valor));
         setFormData(rec.data || todayISO());
+        const mapaForma = {
+          PIX: 'Pix',
+          Pix: 'Pix',
+          Dinheiro: 'Dinheiro',
+          Crédito: 'Cartão de crédito',
+          Débito: 'Cartão de débito',
+        };
+        setFormFormaPagamento(mapaForma[rec.formaPagamento] || 'Pix');
         setFormReceitaVinculadaId(rec.id);
         setFormRegistrarReceita(true);
         return;

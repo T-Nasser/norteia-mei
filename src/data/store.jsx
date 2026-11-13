@@ -140,7 +140,7 @@ export function StoreProvider({ children }) {
       upsert,
       remove,
       salvarReceita(r) {
-        const item = { comprovanteId: null, notaId: null, origem: 'nao_sei', situacao: 'recebida', ...r, id: r.id || uid('r') };
+        const item = { comprovanteId: null, notaId: null, origem: 'nao_sei', situacao: 'recebida', formaPagamento: 'PIX', ...r, id: r.id || uid('r') };
         upsert('receitas', item);
         if (!r.id) repository.registrarUso('lancamentos');
         return item;
@@ -198,6 +198,7 @@ export function StoreProvider({ children }) {
               clienteId: recibo.clienteId || null,
               situacao: 'recebida',
               origem: 'nao_sei',
+              formaPagamento: recibo.formaPagamento || 'PIX',
               reciboId: recibo.id || null,
               comprovanteId: null,
             };

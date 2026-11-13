@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   Plus, FileText, Wallet, ChevronRight, DollarSign, CheckSquare, Tag, CalendarCheck2,
@@ -23,7 +23,17 @@ export function InicioPage() {
   const { data, derived, sessao, dispensarPasso } = useStore();
   const { abrirRegistrar, setServicoModal, baixarCalendario } = useUI();
   const navigate = useNavigate();
+  const location = useLocation();
   const [modoTermometro, setModoTermometro] = useState('acumulado'); // acumulado | projecao
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const reg = params.get('registrar');
+    if (reg === 'receita' || reg === 'despesa') {
+      abrirRegistrar(reg);
+      navigate('/', { replace: true });
+    }
+  }, [location.search, abrirRegistrar, navigate]);
   const [bannerPrecoOculto, setBannerPrecoOculto] = useState(() => {
     const ocultoAte = repository.getPrecoCertoBannerOcultoAte();
     return Boolean(ocultoAte && Date.now() < Number(ocultoAte));
@@ -160,12 +170,20 @@ export function InicioPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-              <Link to="/notas?novo=1" className="btn btn-primary">
+              <button
+                type="button"
+                onClick={() => abrirRegistrar('receita')}
+                className="btn btn-primary"
+              >
                 <Plus className="w-4 h-4" aria-hidden="true" />
+                <span>Registrar venda</span>
+              </button>
+              <Link to="/notas?novo=1" className="btn btn-secondary">
+                <FileText className="w-4 h-4 text-accent" aria-hidden="true" />
                 <span>Novo recibo</span>
               </Link>
               <Link to="/das" className="btn btn-secondary">
-                <FileText className="w-4 h-4 text-ink3" aria-hidden="true" />
+                <CalendarCheck2 className="w-4 h-4 text-ink3" aria-hidden="true" />
                 <span>Ver guia do DAS</span>
               </Link>
             </div>
@@ -270,9 +288,10 @@ export function InicioPage() {
             <button
               type="button"
               onClick={() => abrirRegistrar('receita')}
-              className="btn btn-link text-aux"
+              className="btn btn-secondary btn-sm inline-flex items-center gap-1.5"
             >
-              Registrar movimentação
+              <Plus className="w-3.5 h-3.5 text-pos" />
+              <span>Registrar venda</span>
             </button>
           </div>
         </section>
@@ -353,11 +372,22 @@ export function InicioPage() {
       <motion.div variants={rise} className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6 items-stretch">
         {/* 1. Receita do mês */}
         <div className="card card-hover p-4 sm:p-5 flex flex-col justify-between gap-3.5 min-w-0">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="icon-tile">
-              <DollarSign className="w-4 h-4" />
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="icon-tile">
+                <DollarSign className="w-4 h-4" />
+              </div>
+              <span className="label-caps text-ink2 truncate">Receita em {MESES[dataHoje.getMonth()]}</span>
             </div>
-            <span className="label-caps text-ink2 truncate">Receita em {MESES[dataHoje.getMonth()]}</span>
+            <button
+              type="button"
+              onClick={() => abrirRegistrar('receita')}
+              title="Adicionar nova venda"
+              className="btn btn-secondary btn-sm shrink-0 inline-flex items-center gap-1 text-pos"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Venda</span>
+            </button>
           </div>
           <div className="flex items-center justify-between gap-2 min-w-0">
             <p className="text-[24px] leading-[30px] font-semibold text-ink num truncate">
