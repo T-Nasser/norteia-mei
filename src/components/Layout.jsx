@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  Search, Plus, MessageSquare, Bell, Copy, Check, Home, CalendarCheck2, FileText,
-  Wallet, Users, FileCheck2, HeartPulse, Gauge, Building2, Settings,
-  MoreHorizontal, LogOut, Download, Shield, User, ChevronDown, Calculator, Receipt,
+  Search, Plus, MessageSquare, Bell, Copy, Check, Home, CalendarCheck2,
+  Wallet, Users, Settings, MoreHorizontal, LogOut, Download, Shield, User,
+  ChevronDown, Calculator, Receipt, Smartphone,
 } from 'lucide-react';
 import { ThemeToggle, Drawer } from './ui';
 import { useStore } from '@/data/store';
@@ -33,8 +33,13 @@ export function Layout({ children }) {
   const [fabAberto, setFabAberto] = useState(false);
   const [cnpjCopiado, setCnpjCopiado] = useState(false);
   const [precoCertoNovoVisto, setPrecoCertoNovoVisto] = useState(() => repository.getPrecoCertoNovoVisto());
-  // Quantidade de itens movidos da pílula para "Orientação" quando falta largura (0 a 3: Clientes, Despesas, Declaração DASN)
+  // Quantidade de itens movidos da pílula para "Mais" quando falta largura (0 a 3: Despesas, Clientes, Recibos)
   const [itensMovidosCount, setItensMovidosCount] = useState(0);
+  const [deferredPrompt, setDeferredPrompt] = useState(null);
+  const [isStandalone, setIsStandalone] = useState(() =>
+    typeof window !== 'undefined' &&
+    (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true),
+  );
 
   const notifRef = useRef(null);
   const avatarRef = useRef(null);
@@ -46,6 +51,36 @@ export function Layout({ children }) {
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
+
+  useEffect(() => {
+    const onBeforeInstall = (e) => {
+      e.preventDefault();
+      setDeferredPrompt(e);
+    };
+    const onInstalled = () => {
+      setDeferredPrompt(null);
+      setIsStandalone(true);
+      toast('Norteia MEI instalado como aplicativo!');
+    };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, [toast]);
+
+  const instalarApp = async () => {
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+      if (outcome === 'accepted') {
+        setDeferredPrompt(null);
+      }
+      return;
+    }
+    toast('No menu do seu navegador, toque em "Adicionar à tela inicial" ou "Instalar app".', 'info');
+  };
 
   useEffect(() => {
     setNotifAberto(false);
@@ -165,7 +200,7 @@ export function Layout({ children }) {
       badge: guiasAbertasCount,
       badgeTone: 'warn',
       protegida: true,
-      match: (p) => p.startsWith('/das'),
+      match: (p) => ['/das', '/declaracao', '/saude', '/simulador'].some((prefix) => p.startsWith(prefix)),
     },
     {
       id: 'notas',
@@ -202,12 +237,9 @@ export function Layout({ children }) {
     (tab) => !tab.protegida && tab.ordemOverflow <= itensMovidosCount,
   );
 
-  const orientacaoTotalPendentes =
-    orientacoesCount + ABAS_MOVIDAS.reduce((acc, t) => acc + (t.badge || 0), 0);
+  const orientacaoTotalPendentes = ABAS_MOVIDAS.reduce((acc, t) => acc + (t.badge || 0), 0);
 
-  const emOrientacao =
-    ['/declaracao', '/saude', '/simulador', '/contadores'].some((p) => location.pathname.startsWith(p)) ||
-    ABAS_MOVIDAS.some((t) => t.match(location.pathname));
+  const emOrientacao = ABAS_MOVIDAS.some((t) => t.match(location.pathname));
 
   return (
     <div className="min-h-screen flex flex-col bg-page text-ink w-full max-w-full overflow-x-hidden">
@@ -335,88 +367,64 @@ export function Layout({ children }) {
               );
             })}
 
-            {/* Item extra "Orientação" dentro da pílula para Saúde do MEI, Simulador, Contadores e itens movidos por falta de espaço */}
-            <div className="relative" ref={orientacaoRef}>
-              <button
-                type="button"
-                onClick={() => setOrientacaoMenuAberto((v) => !v)}
-                aria-expanded={orientacaoMenuAberto}
-                className={`relative px-2.5 xl:px-3 py-1.5 xl:py-2 rounded-full text-[12px] xl:text-[13px] font-medium transition-colors flex items-center gap-1 xl:gap-1.5 whitespace-nowrap select-none ${
-                  emOrientacao ? 'text-ink dark:text-white font-semibold' : 'text-ink2 hover:text-ink'
-                }`}
-              >
-                {emOrientacao && (
-                  <motion.span
-                    layoutId="header-nav-pill"
-                    transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                    className="absolute inset-0 rounded-full bg-[#DFE5EC] border border-[#CBD4DF] dark:bg-[#22324C] dark:border-accent/35 shadow-sm"
-                    style={{ zIndex: 0 }}
-                  />
-                )}
-                <span className="relative z-10">Orientação</span>
-                {orientacaoTotalPendentes > 0 && (
-                  <span className="relative z-10 w-2 h-2 rounded-full bg-pos" />
-                )}
-                <ChevronDown className="relative z-10 w-3.5 h-3.5 opacity-75" />
-              </button>
+            {/* Submenu dinâmico "Mais" na pílula somente quando a tela reduzir e mover abas */}
+            {ABAS_MOVIDAS.length > 0 && (
+              <div className="relative" ref={orientacaoRef}>
+                <button
+                  type="button"
+                  onClick={() => setOrientacaoMenuAberto((v) => !v)}
+                  aria-expanded={orientacaoMenuAberto}
+                  className={`relative px-2.5 xl:px-3 py-1.5 xl:py-2 rounded-full text-[12px] xl:text-[13px] font-medium transition-colors flex items-center gap-1 xl:gap-1.5 whitespace-nowrap select-none ${
+                    emOrientacao ? 'text-ink dark:text-white font-semibold' : 'text-ink2 hover:text-ink'
+                  }`}
+                >
+                  {emOrientacao && (
+                    <motion.span
+                      layoutId="header-nav-pill"
+                      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                      className="absolute inset-0 rounded-full bg-[#DFE5EC] border border-[#CBD4DF] dark:bg-[#22324C] dark:border-accent/35 shadow-sm"
+                      style={{ zIndex: 0 }}
+                    />
+                  )}
+                  <span className="relative z-10">Mais</span>
+                  {orientacaoTotalPendentes > 0 && (
+                    <span className="relative z-10 w-2 h-2 rounded-full bg-pos" />
+                  )}
+                  <ChevronDown className="relative z-10 w-3.5 h-3.5 opacity-75" />
+                </button>
 
-              <AnimatePresence>
-                {orientacaoMenuAberto && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 6, scale: 0.98 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: 4, scale: 0.98 }}
-                    transition={{ duration: 0.14 }}
-                    className="absolute right-0 mt-2.5 w-64 glass rounded-card p-1.5 shadow-xl z-50"
-                    style={{ border: '1px solid var(--glass-border)' }}
-                  >
-                    {ABAS_MOVIDAS.length > 0 && (
-                      <div className="pb-1 mb-1 border-b border-line">
-                        {ABAS_MOVIDAS.map(({ to, label, Icon, badge }) => (
-                          <Link
-                            key={to}
-                            to={to}
-                            className="px-3 py-2.5 rounded-ctl text-body text-ink2 hover:text-ink hover:bg-sunken/70 flex items-center justify-between gap-2"
-                          >
-                            <span className="inline-flex items-center gap-2.5">
-                              {Icon && <Icon className="w-4 h-4 text-accent" />}
-                              <span>{label}</span>
-                            </span>
-                            {badge > 0 && (
-                              <span className="num text-[11px] font-semibold px-1.5 py-0.5 rounded-full bg-accent-soft text-accent">
-                                {badge}
-                              </span>
-                            )}
-                          </Link>
-                        ))}
-                      </div>
-                    )}
-                    {[
-                      { to: '/declaracao', label: 'Declaração DASN', Icon: FileCheck2 },
-                      { to: '/saude', label: 'Saúde do MEI', Icon: HeartPulse, badge: orientacoesCount },
-                      { to: '/simulador', label: 'Simulador de limite', Icon: Gauge },
-                      { to: '/contadores', label: 'Contadores', Icon: Building2 },
-                    ].map(({ to, label, Icon, badge }) => (
-                      <Link
-                        key={to}
-                        to={to}
-                        className="px-3 py-2.5 rounded-ctl text-body text-ink2 hover:text-ink hover:bg-sunken/70 flex items-center justify-between gap-2"
-                      >
-                        <span className="inline-flex items-center gap-2.5">
-                          <Icon className="w-4 h-4 text-accent" />
-                          <span>{label}</span>
-                        </span>
-                        {badge > 0 && (
-                          <span className="num text-[11px] font-semibold px-1.5 py-0.5 rounded-full bg-accent-soft text-accent">
-                            {badge}
+                <AnimatePresence>
+                  {orientacaoMenuAberto && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 6, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 4, scale: 0.98 }}
+                      transition={{ duration: 0.14 }}
+                      className="absolute right-0 mt-2.5 w-60 glass rounded-card p-1.5 shadow-xl z-50"
+                      style={{ border: '1px solid var(--glass-border)' }}
+                    >
+                      {ABAS_MOVIDAS.map(({ to, label, Icon, badge }) => (
+                        <Link
+                          key={to}
+                          to={to}
+                          className="px-3 py-2.5 rounded-ctl text-body text-ink2 hover:text-ink hover:bg-sunken/70 flex items-center justify-between gap-2"
+                        >
+                          <span className="inline-flex items-center gap-2.5">
+                            {Icon && <Icon className="w-4 h-4 text-accent" />}
+                            <span>{label}</span>
                           </span>
-                        )}
-                      </Link>
-                    ))}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
+                          {badge > 0 && (
+                            <span className="num text-[11px] font-semibold px-1.5 py-0.5 rounded-full bg-accent-soft text-accent">
+                              {badge}
+                            </span>
+                          )}
+                        </Link>
+                      ))}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            )}
           </nav>
 
           {/* Direita: Botões circulares (Sino com bolinha amarela + Avatar LS; busca/tema no mobile) */}
@@ -514,8 +522,8 @@ export function Layout({ children }) {
               </AnimatePresence>
             </div>
 
-            {/* Avatar circular LS (idêntico à imagem) */}
-            <div className="relative" ref={avatarRef}>
+            {/* Avatar circular LS (desktop; no mobile fica no menu "Mais") */}
+            <div className="hidden lg:block relative" ref={avatarRef}>
               <button
                 type="button"
                 onClick={() => setAvatarAberto((v) => !v)}
@@ -563,6 +571,15 @@ export function Layout({ children }) {
                       >
                         <Download className="w-4 h-4" /> Exportar meus dados
                       </button>
+                      {!isStandalone && (
+                        <button
+                          type="button"
+                          onClick={() => { setAvatarAberto(false); instalarApp(); }}
+                          className="w-full text-left px-3 py-2 rounded-ctl text-body text-accent hover:bg-accent-soft/50 flex items-center gap-2.5 font-medium"
+                        >
+                          <Smartphone className="w-4 h-4" /> Instalar aplicativo
+                        </button>
+                      )}
                     </div>
                     <div className="pt-1 border-t border-line">
                       <button
@@ -609,39 +626,6 @@ export function Layout({ children }) {
           >
             <Plus className="w-5 h-5" />
           </button>
-
-          <NavLink
-            to="/saude"
-            aria-label="Saúde do MEI"
-            title="Saúde do MEI"
-            className={({ isActive }) =>
-              `relative w-10 h-10 rounded-full flex items-center justify-center transition-colors ${
-                isActive
-                  ? 'bg-[#CFD7E3] text-ink dark:bg-white/20 dark:text-white'
-                  : 'text-ink2 hover:text-ink hover:bg-black/5 dark:text-white/75 dark:hover:text-white dark:hover:bg-white/10'
-              }`
-            }
-          >
-            <HeartPulse className="w-4 h-4" />
-            {orientacoesCount > 0 && (
-              <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-pos" />
-            )}
-          </NavLink>
-
-          <NavLink
-            to="/simulador"
-            aria-label="Simulador de limite anual"
-            title="Simulador de limite"
-            className={({ isActive }) =>
-              `w-10 h-10 rounded-full flex items-center justify-center transition-colors ${
-                isActive
-                  ? 'bg-[#CFD7E3] text-ink dark:bg-white/20 dark:text-white'
-                  : 'text-ink2 hover:text-ink hover:bg-black/5 dark:text-white/75 dark:hover:text-white dark:hover:bg-white/10'
-              }`
-            }
-          >
-            <Gauge className="w-4 h-4" />
-          </NavLink>
 
           <button
             type="button"
@@ -739,11 +723,19 @@ export function Layout({ children }) {
                   </button>
                   <button
                     type="button"
+                    onClick={() => { setFabAberto(false); navigate('/notas?novo=1'); }}
+                    className="glass rounded-full px-4 py-2.5 shadow-lg text-body font-medium text-ink flex items-center gap-2"
+                    style={{ border: '1px solid var(--glass-border)' }}
+                  >
+                    <Receipt className="w-4 h-4 text-accent" /> Novo recibo
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => { setFabAberto(false); abrirRegistrar('receita'); }}
                     className="glass rounded-full px-4 py-2.5 shadow-lg text-body font-medium text-ink flex items-center gap-2"
                     style={{ border: '1px solid var(--glass-border)' }}
                   >
-                    <Plus className="w-4 h-4 text-pos" /> Registrar movimentação
+                    <Plus className="w-4 h-4 text-pos" /> Registrar venda / movimentação
                   </button>
                 </motion.div>
               )}
@@ -751,7 +743,7 @@ export function Layout({ children }) {
             <button
               type="button"
               onClick={() => setFabAberto((v) => !v)}
-              aria-label="Ações rápidas: Registrar e Assistente"
+              aria-label="Ações rápidas: Registrar venda, Novo recibo e Assistente"
               aria-expanded={fabAberto}
               className="w-12 h-12 rounded-full bg-primary text-primary-ink shadow-lg flex items-center justify-center"
             >
@@ -769,18 +761,25 @@ export function Layout({ children }) {
         {[
           { to: '/', label: 'Início', Icon: Home, end: true },
           { to: '/preco-certo', label: 'Preço Certo', Icon: Calculator, isNovo: !precoCertoNovoVisto },
-          { to: '/das', label: 'DAS', Icon: CalendarCheck2, badge: guiasAbertasCount },
+          {
+            to: '/das',
+            label: 'DAS',
+            Icon: CalendarCheck2,
+            badge: guiasAbertasCount,
+            extraMatch: (p) => ['/das', '/declaracao', '/saude', '/simulador'].some((prefix) => p.startsWith(prefix)),
+          },
           { to: '/notas', label: 'Recibos', Icon: Receipt },
-        ].map(({ to, label, Icon, badge, isNovo, end }) => (
+        ].map(({ to, label, Icon, badge, isNovo, end, extraMatch }) => (
           <NavLink
             key={to}
             to={to}
             end={end}
-            className={({ isActive }) =>
-              `flex flex-col items-center justify-center gap-0.5 min-h-[44px] rounded-ctl text-[11px] font-medium transition-colors ${
-                isActive ? 'text-accent' : 'text-ink3 hover:text-ink'
-              }`
-            }
+            className={({ isActive }) => {
+              const ativo = isActive || (extraMatch ? extraMatch(location.pathname) : false);
+              return `flex flex-col items-center justify-center gap-0.5 min-h-[44px] rounded-ctl text-[11px] font-medium transition-colors ${
+                ativo ? 'text-accent' : 'text-ink3 hover:text-ink'
+              }`;
+            }}
           >
             <div className="relative inline-flex items-center justify-center">
               <Icon className="w-5 h-5" />
@@ -807,34 +806,108 @@ export function Layout({ children }) {
         </button>
       </nav>
 
-      {/* Gaveta "Mais" em telas menores */}
+      {/* Gaveta "Mais" em telas menores (perfil, ações rápidas e áreas complementares) */}
       <Drawer
         open={maisAberto}
         onClose={() => setMaisAberto(false)}
-        title="Mais áreas"
+        title="Menu e perfil"
         subtitle={`${data?.company?.nomeFantasia || 'Meu MEI'} · ${maskCNPJ(data?.company?.cnpj || '')}`}
       >
-        <div className="space-y-2">
-          {[
-            { to: '/preco-certo', label: 'Preço Certo', Icon: Calculator },
-            { to: '/financeiro', label: 'Despesas', Icon: Wallet },
-            { to: '/clientes', label: 'Clientes', Icon: Users },
-            { to: '/declaracao', label: 'Declaração DASN', Icon: FileCheck2 },
-            { to: '/saude', label: 'Saúde do MEI', Icon: HeartPulse },
-            { to: '/simulador', label: 'Simulador de limite', Icon: Gauge },
-            { to: '/contadores', label: 'Contadores', Icon: Building2 },
-            { to: '/configuracoes', label: 'Configurações e privacidade', Icon: Settings },
-          ].map(({ to, label, Icon }) => (
-            <Link
-              key={to}
-              to={to}
-              onClick={() => setMaisAberto(false)}
-              className="card p-3.5 flex items-center gap-3 text-body font-medium text-ink"
+        <div className="space-y-5">
+          {/* Ação rápida de venda no topo do menu */}
+          <button
+            type="button"
+            onClick={() => { setMaisAberto(false); abrirRegistrar('receita'); }}
+            className="btn btn-primary w-full justify-center py-3"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Registrar nova venda</span>
+          </button>
+
+          {/* Bloco de Perfil e Conta */}
+          <div className="card p-4 space-y-3">
+            <div className="flex items-center gap-3 pb-3 border-b border-line">
+              <div className="w-11 h-11 rounded-full bg-sunken dark:bg-[#1E2D45] text-ink text-body font-semibold flex items-center justify-center shrink-0">
+                {initials(data?.company?.nomeFantasia || data?.company?.nome || 'Lucas Silva')}
+              </div>
+              <div className="min-w-0">
+                <p className="text-body font-semibold text-ink truncate">
+                  {data?.company?.nome || 'Empreendedor'}
+                </p>
+                <p className="text-aux text-ink3 truncate">
+                  {data?.company?.email || sessao?.email}
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <Link
+                to="/configuracoes?secao=perfil"
+                onClick={() => setMaisAberto(false)}
+                className="px-2.5 py-2 rounded-ctl text-body font-medium text-ink2 hover:text-ink hover:bg-sunken/60 flex items-center gap-2.5"
+              >
+                <User className="w-4 h-4 text-accent" />
+                <span>Meu perfil e empresa</span>
+              </Link>
+              <Link
+                to="/configuracoes?secao=privacidade"
+                onClick={() => setMaisAberto(false)}
+                className="px-2.5 py-2 rounded-ctl text-body font-medium text-ink2 hover:text-ink hover:bg-sunken/60 flex items-center gap-2.5"
+              >
+                <Shield className="w-4 h-4 text-accent" />
+                <span>Configurações e privacidade</span>
+              </Link>
+            </div>
+          </div>
+
+          {/* Áreas complementares (sem duplicar as opções da tela principal) */}
+          <div className="space-y-2">
+            <p className="label-caps text-ink3 px-1">Outras áreas</p>
+            {[
+              { to: '/financeiro', label: 'Receitas e Despesas', Icon: Wallet },
+              { to: '/clientes', label: 'Clientes e Orçamentos', Icon: Users },
+            ].map(({ to, label, Icon }) => (
+              <Link
+                key={to}
+                to={to}
+                onClick={() => setMaisAberto(false)}
+                className="card p-3.5 flex items-center gap-3 text-body font-medium text-ink"
+              >
+                <Icon className="w-5 h-5 text-accent" />
+                <span>{label}</span>
+              </Link>
+            ))}
+          </div>
+
+          {/* Ações de aplicativo, exportação e saída */}
+          <div className="pt-3 border-t border-line space-y-2">
+            {!isStandalone && (
+              <button
+                type="button"
+                onClick={() => { setMaisAberto(false); instalarApp(); }}
+                className="card p-3.5 w-full flex items-center gap-3 text-body font-medium text-accent hover:bg-accent-soft/40"
+              >
+                <Smartphone className="w-5 h-5" />
+                <span>Instalar aplicativo (PWA)</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => { setMaisAberto(false); exportarPlanilha(); }}
+              className="card p-3.5 w-full flex items-center gap-3 text-body font-medium text-ink2 hover:text-ink"
             >
-              <Icon className="w-5 h-5 text-accent" />
-              <span>{label}</span>
-            </Link>
-          ))}
+              <Download className="w-5 h-5 text-accent" />
+              <span>Exportar meus dados (CSV)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => { setMaisAberto(false); sair(); navigate('/entrar'); }}
+              className="card p-3.5 w-full flex items-center gap-3 text-body font-medium text-risk hover:bg-risk-soft/40"
+            >
+              <LogOut className="w-5 h-5" />
+              <span>Sair da conta</span>
+            </button>
+          </div>
         </div>
       </Drawer>
     </div>
