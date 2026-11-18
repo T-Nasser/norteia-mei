@@ -205,3 +205,80 @@ html.theme-transition *::after {
   to { transform: scaleX(1); }
 }
 
+/* Efeito de bordas suaves (Neumorphism) na tela de Login — preserva cores e estrutura */
+.auth-neu-card {
+  border-radius: 24px !important;
+  border: 1px solid rgba(255, 255, 255, 0.55) !important;
+  box-shadow:
+    10px 10px 24px rgba(31, 45, 61, 0.10),
+    -10px -10px 24px rgba(255, 255, 255, 0.92),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
+}
+.dark .auth-neu-card {
+  border: 1px solid rgba(169, 190, 220, 0.12) !important;
+  box-shadow:
+    10px 10px 26px rgba(4, 9, 18, 0.65),
+    -8px -8px 20px rgba(38, 58, 90, 0.26),
+    inset 0 1px 0 rgba(232, 238, 246, 0.08) !important;
+}
+
+.auth-neu-inset {
+  border-color: transparent !important;
+  box-shadow:
+    inset 4px 4px 10px rgba(31, 45, 61, 0.11),
+    inset -4px -4px 10px rgba(255, 255, 255, 0.95) !important;
+}
+.dark .auth-neu-inset {
+  border-color: transparent !important;
+  box-shadow:
+    inset 4px 4px 10px rgba(4, 9, 18, 0.68),
+    inset -3px -3px 8px rgba(42, 63, 96, 0.24) !important;
+}
+.auth-neu-inset:focus {
+  box-shadow:
+    inset 4px 4px 10px rgba(31, 45, 61, 0.11),
+    inset -4px -4px 10px rgba(255, 255, 255, 0.95),
+    0 0 0 2px rgb(var(--accent) / 0.45) !important;
+}
+.dark .auth-neu-inset:focus {
+  box-shadow:
+    inset 4px 4px 10px rgba(4, 9, 18, 0.68),
+    inset -3px -3px 8px rgba(42, 63, 96, 0.24),
+    0 0 0 2px rgb(var(--accent) / 0.5) !important;
+}
+.auth-neu-inset[aria-invalid='true'] {
+  box-shadow:
+    inset 4px 4px 10px rgba(31, 45, 61, 0.11),
+    inset -4px -4px 10px rgba(255, 255, 255, 0.95),
+    0 0 0 1.5px rgb(var(--risk)) !important;
+}
+.dark .auth-neu-inset[aria-invalid='true'] {
+  box-shadow:
+    inset 4px 4px 10px rgba(4, 9, 18, 0.68),
+    inset -3px -3px 8px rgba(42, 63, 96, 0.24),
+    0 0 0 1.5px rgb(var(--risk)) !important;
+}
+
+.auth-neu-btn {
+  border: 1px solid rgba(255, 255, 255, 0.55) !important;
+  box-shadow:
+    5px 5px 12px rgba(31, 45, 61, 0.11),
+    -5px -5px 12px rgba(255, 255, 255, 0.92) !important;
+}
+.dark .auth-neu-btn {
+  border: 1px solid rgba(169, 190, 220, 0.12) !important;
+  box-shadow:
+    5px 5px 14px rgba(4, 9, 18, 0.62),
+    -4px -4px 10px rgba(38, 58, 90, 0.24) !important;
+}
+.auth-neu-btn:active:not(:disabled) {
+  box-shadow:
+    inset 3px 3px 7px rgba(31, 45, 61, 0.14),
+    inset -3px -3px 7px rgba(255, 255, 255, 0.9) !important;
+}
+.dark .auth-neu-btn:active:not(:disabled) {
+  box-shadow:
+    inset 3px 3px 7px rgba(4, 9, 18, 0.72),
+    inset -3px -3px 7px rgba(38, 58, 90, 0.22) !important;
+}
+

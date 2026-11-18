@@ -584,7 +584,7 @@ export function Layout({ children }) {
                     <div className="pt-1 border-t border-line">
                       <button
                         type="button"
-                        onClick={() => { setAvatarAberto(false); sair(); navigate('/entrar'); }}
+                        onClick={() => { setAvatarAberto(false); sair(); navigate('/'); }}
                         className="w-full text-left px-3 py-2 rounded-ctl text-body text-risk hover:bg-risk-soft/60 flex items-center gap-2.5"
                       >
                         <LogOut className="w-4 h-4" /> Sair

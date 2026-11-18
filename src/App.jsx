@@ -14,6 +14,7 @@ import { ImportStatementModal } from './components/ImportStatementModal';
 import { AccountantConsentModal } from './components/AccountantConsentModal';
 import { ServiceModal } from './components/ServiceModal';
 import { AuthPage } from './features/auth/AuthPage';
+import { LandingPage } from './features/landing/LandingPage';
 import { InicioPage } from './features/inicio/InicioPage';
 import { PrecoCertoPage } from './features/precoCerto/PrecoCertoPage';
 import { DasPage } from './features/das/DasPage';
@@ -49,49 +50,65 @@ function PageFrame({ children }) {
 function AppRoutes() {
   const { sessao, status, erro, recarregar } = useStore();
   const autenticado = sessao?.logado && sessao?.onboardingConcluido;
+  const emOnboarding = sessao?.logado && !sessao?.onboardingConcluido;
 
   if (!autenticado) {
     return (
       <Routes>
+        <Route
+          path="/"
+          element={emOnboarding ? <Navigate to="/entrar" replace /> : <LandingPage />}
+        />
         <Route path="/entrar" element={<AuthPage />} />
-        <Route path="*" element={<Navigate to="/entrar" replace />} />
+        <Route path="/apresentacao" element={<LandingPage />} />
+        <Route path="*" element={<Navigate to={emOnboarding ? '/entrar' : '/'} replace />} />
       </Routes>
     );
   }
 
   return (
-    <UIProvider>
-      <Layout>
-        <ScreenStatus loading={status === 'loading' || status === 'idle'} error={status === 'error' ? erro : null} onRetry={recarregar}>
-          <PageFrame>
-            <Routes>
-              <Route path="/" element={<InicioPage />} />
-              <Route path="/preco-certo" element={<PrecoCertoPage />} />
-              <Route path="/das" element={<DasPage />} />
-              <Route path="/notas" element={<NotasPage />} />
-              <Route path="/notas/nova" element={<NotasPage forceFlow />} />
-              <Route path="/financeiro" element={<FinanceiroPage />} />
-              <Route path="/clientes" element={<ClientesPage />} />
-              <Route path="/declaracao" element={<DasPage abaInicial="declaracao" />} />
-              <Route path="/saude" element={<DasPage abaInicial="saude" />} />
-              <Route path="/simulador" element={<DasPage abaInicial="simulador" />} />
-              <Route path="/contadores" element={<ContadoresPage />} />
-              <Route path="/configuracoes" element={<ConfiguracoesPage />} />
-              <Route path="/entrar" element={<Navigate to="/" replace />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </PageFrame>
-        </ScreenStatus>
-      </Layout>
+    <Routes>
+      <Route path="/apresentacao" element={<LandingPage />} />
+      <Route
+        path="/*"
+        element={
+          <>
+            <UIProvider>
+              <Layout>
+                <ScreenStatus loading={status === 'loading' || status === 'idle'} error={status === 'error' ? erro : null} onRetry={recarregar}>
+                  <PageFrame>
+                    <Routes>
+                      <Route path="/" element={<InicioPage />} />
+                      <Route path="/preco-certo" element={<PrecoCertoPage />} />
+                      <Route path="/das" element={<DasPage />} />
+                      <Route path="/notas" element={<NotasPage />} />
+                      <Route path="/notas/nova" element={<NotasPage forceFlow />} />
+                      <Route path="/financeiro" element={<FinanceiroPage />} />
+                      <Route path="/clientes" element={<ClientesPage />} />
+                      <Route path="/declaracao" element={<DasPage abaInicial="declaracao" />} />
+                      <Route path="/saude" element={<DasPage abaInicial="saude" />} />
+                      <Route path="/simulador" element={<DasPage abaInicial="simulador" />} />
+                      <Route path="/contadores" element={<ContadoresPage />} />
+                      <Route path="/configuracoes" element={<ConfiguracoesPage />} />
+                      <Route path="/entrar" element={<Navigate to="/" replace />} />
+                      <Route path="*" element={<Navigate to="/" replace />} />
+                    </Routes>
+                  </PageFrame>
+                </ScreenStatus>
+              </Layout>
 
-      {/* Painéis e janelas globais */}
-      <SearchDialog />
-      <QuickRegisterDrawer />
-      <AssistantDrawer />
-      <ImportStatementModal />
-      <AccountantConsentModal />
-      <ServiceModal />
-    </UIProvider>
+              {/* Painéis e janelas globais */}
+              <SearchDialog />
+              <QuickRegisterDrawer />
+              <AssistantDrawer />
+              <ImportStatementModal />
+              <AccountantConsentModal />
+              <ServiceModal />
+            </UIProvider>
+          </>
+        }
+      />
+    </Routes>
   );
 }
 
