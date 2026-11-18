@@ -1,39 +1,37 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import {
   AnimatePresence,
   motion,
   useReducedMotion,
   useScroll,
+  useSpring,
   useTransform,
-} from 'framer-motion';
+} from "framer-motion";
 import {
   ArrowDown,
-  ArrowRight,
   Calculator,
   CalendarCheck2,
   CheckCircle2,
   Compass,
-  FileText,
   Gauge,
   LogIn,
-  ShieldCheck,
-  Smartphone,
   Sparkles,
   TrendingUp,
   UserPlus,
   Wallet,
-} from 'lucide-react';
-import { StatusChip, ThemeToggle } from '@/components/ui';
-import { useStore } from '@/data/store';
-import { useToast } from '@/components/Toast';
-import { fiscalConfig } from '@/data/fiscalConfig';
+} from "lucide-react";
+import { StatusChip, ThemeToggle } from "@/components/ui";
+import { useStore } from "@/data/store";
+import { useToast } from "@/components/Toast";
+import { fiscalConfig } from "@/data/fiscalConfig";
 import {
   EXEMPLOS_PRECO_CERTO,
   calcularPrecoCerto,
-} from '@/features/precoCerto/calcPrecoCerto';
-import { money } from '@/lib/format';
-import { dur, ease } from '@/lib/motion';
+} from "@/features/precoCerto/calcPrecoCerto";
+import { money } from "@/lib/format";
+import { dur, ease } from "@/lib/motion";
+import { LandingDetails } from "./LandingDetails";
 
 const EXEMPLO_SLIDE_PRECO = calcularPrecoCerto(EXEMPLOS_PRECO_CERTO.A);
 const VALOR_DAS_SERVICOS =
@@ -49,129 +47,67 @@ const PCT_ZONA_ATENCAO = Math.round(fiscalConfig.zonas.atencao * 100);
 const PCT_INSS = Math.round(fiscalConfig.aliquotaINSS * 100);
 const RITMO_SEGURO_EXEMPLO = Math.round(LIVRE_EXEMPLO / 6);
 
-const TEMPO_TROCA_CARDEAL_MS = 7500;
+const TEMPO_INTRO_MS = 7500;
+const TEMPO_TROCA_CARDEAL_MS = 11000;
 
-const CARDINAL_ORDER = ['north', 'east', 'south', 'west'];
+const COMPASS_DIAL_TICKS = Array.from({ length: 24 }, (_, idx) => idx * 15);
+
+const CARDINAL_ORDER = ["north", "east", "south", "west"];
 
 const CARDINAL_CONFIGS = {
   north: {
-    id: 'limite',
-    sigla: 'N',
-    nome: 'Norte (N)',
-    titulo: 'Termômetro do Teto Anual',
+    id: "limite",
+    sigla: "N",
+    nome: "Norte (N)",
+    titulo: "Termômetro do Teto Anual",
     rotateX: 18,
     rotateY: 0,
     rotateZ: 0,
-    glowVar: 'rgb(var(--pos) / 0.16)',
-    accentTone: 'pos',
+    glowVar: "rgb(var(--pos) / 0.16)",
+    accentTone: "pos",
   },
   east: {
-    id: 'das',
-    sigla: 'L',
-    nome: 'Leste (L)',
-    titulo: 'Guia DAS do mês',
+    id: "das",
+    sigla: "L",
+    nome: "Leste (L)",
+    titulo: "Guia DAS do mês",
     rotateX: 0,
     rotateY: 18,
     rotateZ: 3,
-    glowVar: 'rgb(var(--accent) / 0.16)',
-    accentTone: 'accent',
+    glowVar: "rgb(var(--accent) / 0.16)",
+    accentTone: "accent",
   },
   south: {
-    id: 'preco-certo',
-    sigla: 'S',
-    nome: 'Sul (S)',
-    titulo: 'Preço certo, sem prejuízo',
+    id: "preco-certo",
+    sigla: "S",
+    nome: "Sul (S)",
+    titulo: "Preço certo, sem prejuízo",
     rotateX: -18,
     rotateY: 0,
     rotateZ: 0,
-    glowVar: 'rgb(var(--pos) / 0.15)',
-    accentTone: 'pos',
+    glowVar: "rgb(var(--pos) / 0.15)",
+    accentTone: "pos",
   },
   west: {
-    id: 'caixa',
-    sigla: 'O',
-    nome: 'Oeste (O)',
-    titulo: 'Resultado do mês',
+    id: "caixa",
+    sigla: "O",
+    nome: "Oeste (O)",
+    titulo: "Resultado do mês",
     rotateX: 0,
     rotateY: -18,
     rotateZ: -3,
-    glowVar: 'rgb(var(--accent) / 0.16)',
-    accentTone: 'accent',
+    glowVar: "rgb(var(--accent) / 0.16)",
+    accentTone: "accent",
   },
 };
 
 const SERIES_CAIXA_EXEMPLO = [
-  { mes: 'Mai', h: 42 },
-  { mes: 'Jun', h: 65 },
-  { mes: 'Jul', h: 52 },
-  { mes: 'Ago', h: 78 },
-  { mes: 'Set', h: 64 },
-  { mes: 'Out', h: 92 },
-];
-
-const MODULOS_SISTEMA = [
-  {
-    id: 'central-das',
-    Icon: CalendarCheck2,
-    titulo: 'Central do DAS & Apoio ao MEI',
-    subtitulo: 'Obrigações e tranquilidade em um só lugar',
-    descricao:
-      'Acompanhe a guia mensal com vencimento no dia 20, prepare a Declaração Anual (DASN-SIMEI até 31 de maio), simule o teto anual e siga o checklist de Saúde do MEI.',
-    cta: 'Explorar Central do DAS',
-    rota: '/das',
-  },
-  {
-    id: 'preco-certo',
-    Icon: Calculator,
-    titulo: 'Calculadora Preço Certo',
-    badge: 'Novo',
-    subtitulo: 'Formação de preço em 4 passos',
-    descricao:
-      'Some materiais, mão de obra e custos do mês para descobrir o preço mínimo sem prejuízo e quanto realmente sobra de lucro por serviço ou produto.',
-    cta: 'Testar Preço Certo',
-    rota: '/preco-certo',
-  },
-  {
-    id: 'recibos-nfse',
-    Icon: FileText,
-    titulo: 'Recibos em PDF & Guia de NFS-e',
-    subtitulo: 'Documente vendas com rapidez',
-    descricao:
-      'Gere recibos completos ("RECEBI" ou "RECEBEMOS") com envio fácil para WhatsApp e e-mail, além do passo a passo para emitir NFS-e gratuita no Emissor Nacional.',
-    cta: 'Ver Recibos e Notas',
-    rota: '/notas',
-  },
-  {
-    id: 'caixa-diario',
-    Icon: Wallet,
-    titulo: 'Caixa Diário & Importação Local',
-    subtitulo: 'Entradas e saídas sem termos contábeis',
-    descricao:
-      'Registre vendas em PIX, dinheiro, débito ou crédito em poucos toques e importe extratos (OFX/CSV) ou notas (XML/PDF) direto no seu navegador.',
-    cta: 'Ver Faturamento',
-    rota: '/financeiro',
-  },
-];
-
-const PILARES_PRODUTO = [
-  {
-    Icon: Compass,
-    titulo: 'Orienta sem nunca obrigar',
-    texto:
-      'Traduzimos termos como DAS, DASN-SIMEI, NFS-e e CNAE para a linguagem do dia a dia, avisando o próximo passo com clareza e sem bloqueios.',
-  },
-  {
-    Icon: Smartphone,
-    titulo: 'Agilidade no celular e computador',
-    texto:
-      'Instalável como aplicativo (PWA) para registrar vendas entre atendimentos, com processamento local que mantém seus arquivos e dados no navegador.',
-  },
-  {
-    Icon: ShieldCheck,
-    titulo: 'Regras centralizadas e transparência',
-    texto:
-      'Limites, alíquotas e prazos fiscais atualizados em uma fonte única, acompanhados de diretório opcional caso queira consultar um contador.',
-  },
+  { mes: "Mai", h: 42 },
+  { mes: "Jun", h: 65 },
+  { mes: "Jul", h: 52 },
+  { mes: "Ago", h: 78 },
+  { mes: "Set", h: 64 },
+  { mes: "Out", h: 92 },
 ];
 
 /** Cartão de um dos 4 pontos cardeais migrado da antiga vitrine de login. */
@@ -181,45 +117,36 @@ function CardinalPillarCard({
   onActivate,
   onTestarPrecoCerto,
   compact = false,
+  showProgress = false,
+  isPaused = false,
+  onProgressEnd,
 }) {
   const cfg = CARDINAL_CONFIGS[direction];
-  const isAccent = cfg.accentTone === 'accent';
+  const isAccent = cfg.accentTone === "accent";
 
   const cardHighlightStyle = active
     ? {
         borderColor: isAccent
-          ? 'rgb(var(--accent) / 0.6)'
-          : 'rgb(var(--pos) / 0.6)',
-        boxShadow: isAccent
-          ? 'var(--card-highlight), 0 0 0 1px rgb(var(--accent) / 0.25), 0 14px 30px -14px rgb(var(--accent) / 0.35)'
-          : 'var(--card-highlight), 0 0 0 1px rgb(var(--pos) / 0.25), 0 14px 30px -14px rgb(var(--pos) / 0.35)',
+          ? "rgb(var(--accent) / 0.5)"
+          : "rgb(var(--pos) / 0.5)",
+        boxShadow: "var(--card-highlight), var(--card-glow)",
       }
     : undefined;
 
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      aria-pressed={active}
+    <article
       onMouseEnter={() => onActivate(direction)}
-      onFocus={() => onActivate(direction)}
       onClick={() => onActivate(direction)}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onActivate(direction);
-        }
-      }}
       style={cardHighlightStyle}
-      className={`card overflow-hidden text-left transition-all duration-300 cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-        compact ? 'p-3.5 sm:p-4' : 'p-3.5 xl:p-4'
+      className={`card relative overflow-hidden text-left transition-all duration-300 select-none ${
+        compact ? "p-3.5 sm:p-4" : "p-3.5 xl:p-4"
       } ${
         active
-          ? '-translate-y-0.5'
-          : 'hover:border-accent/40 hover:-translate-y-0.5 opacity-95 hover:opacity-100'
+          ? "-translate-y-0.5"
+          : "hover:border-accent/40 hover:-translate-y-0.5 opacity-95 hover:opacity-100"
       }`}
     >
-      {direction === 'north' && (
+      {direction === "north" && (
         <div className="space-y-2">
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -231,9 +158,9 @@ function CardinalPillarCard({
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-pos">
                     {cfg.nome}
                   </span>
-                  <h3 className="text-body font-semibold text-ink truncate">
+                  <h2 className="text-body font-semibold text-ink truncate">
                     {cfg.titulo}
-                  </h3>
+                  </h2>
                 </div>
                 <p className="text-aux text-ink3 num">
                   Limite legal: {money(fiscalConfig.limiteAnual)} / ano
@@ -254,8 +181,16 @@ function CardinalPillarCard({
             </span>
           </div>
 
-          <div className="h-2 w-full rounded-full bg-sunken overflow-hidden relative">
+          <div
+            role="progressbar"
+            aria-label="Progresso ilustrativo do faturamento em relação ao teto anual"
+            aria-valuenow={Math.round(PCT_EXEMPLO_LIMITE * 100)}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            className="h-2 w-full rounded-full bg-sunken overflow-hidden relative"
+          >
             <span
+              aria-hidden="true"
               className="absolute top-0 bottom-0 w-0.5 bg-surface z-10"
               style={{ left: `${PCT_ZONA_ATENCAO}%` }}
             />
@@ -267,7 +202,10 @@ function CardinalPillarCard({
 
           <div className="pt-1.5 border-t border-line flex items-center justify-between gap-2 text-aux text-ink2">
             <span className="inline-flex items-center gap-1.5 min-w-0">
-              <Gauge className="w-3.5 h-3.5 text-pos shrink-0" aria-hidden="true" />
+              <Gauge
+                className="w-3.5 h-3.5 text-pos shrink-0"
+                aria-hidden="true"
+              />
               <span className="truncate">
                 Simule vendas até dezembro sem estourar o teto
               </span>
@@ -279,7 +217,7 @@ function CardinalPillarCard({
         </div>
       )}
 
-      {direction === 'east' && (
+      {direction === "east" && (
         <div className="space-y-2">
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -290,9 +228,9 @@ function CardinalPillarCard({
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-accent block leading-none mb-0.5">
                   {cfg.nome}
                 </span>
-                <h3 className="text-body font-semibold text-ink truncate">
+                <h2 className="text-body font-semibold text-ink truncate">
                   {cfg.titulo}
-                </h3>
+                </h2>
               </div>
             </div>
             <StatusChip tone="warn" className="shrink-0">
@@ -301,7 +239,8 @@ function CardinalPillarCard({
           </div>
 
           <p className="text-aux text-ink3 num leading-snug">
-            Aposentadoria (INSS de {PCT_INSS}%) + imposto da atividade (ISS/ICMS)
+            Aposentadoria (INSS de {PCT_INSS}%) + imposto da atividade
+            (ISS/ICMS)
           </p>
 
           <div className="rounded-ctl bg-sunken/70 p-2.5 flex items-center justify-between gap-2 flex-wrap">
@@ -312,18 +251,22 @@ function CardinalPillarCard({
               </p>
             </div>
             <span className="inline-flex items-center gap-1.5 rounded-ctl bg-surface px-2.5 py-1 text-aux font-medium text-ink border border-line">
-              <CheckCircle2 className="w-3.5 h-3.5 text-pos" aria-hidden="true" />
+              <CheckCircle2
+                className="w-3.5 h-3.5 text-pos"
+                aria-hidden="true"
+              />
               Passo a passo oficial
             </span>
           </div>
 
           <p className="text-aux text-ink2 leading-relaxed">
-            Copie seu CNPJ com um toque e siga o passo a passo oficial sem sustos.
+            Copie seu CNPJ com um toque e siga o passo a passo oficial sem
+            sustos.
           </p>
         </div>
       )}
 
-      {direction === 'south' && (
+      {direction === "south" && (
         <div className="space-y-2">
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -338,9 +281,9 @@ function CardinalPillarCard({
                   <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-accent-soft text-accent leading-none">
                     Novo
                   </span>
-                  <h3 className="text-body font-semibold text-ink truncate">
+                  <h2 className="text-body font-semibold text-ink truncate">
                     {cfg.titulo}
-                  </h3>
+                  </h2>
                 </div>
                 <p className="text-aux text-ink3 truncate">
                   {EXEMPLOS_PRECO_CERTO.A.nome} · Material + mão de obra + lucro
@@ -367,18 +310,22 @@ function CardinalPillarCard({
               }}
               className="btn btn-secondary btn-sm shrink-0"
             >
-              <Sparkles className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
+              <Sparkles
+                className="w-3.5 h-3.5 text-accent"
+                aria-hidden="true"
+              />
               <span>Testar o Preço Certo</span>
             </button>
           </div>
 
           <p className="text-aux text-ink2 num leading-relaxed">
-            Preço mínimo {money(EXEMPLO_SLIDE_PRECO.precoMinimo)}: descubra em 4 passos quanto cobrar sem prejuízo.
+            Preço mínimo {money(EXEMPLO_SLIDE_PRECO.precoMinimo)}: descubra em 4
+            passos quanto cobrar sem prejuízo.
           </p>
         </div>
       )}
 
-      {direction === 'west' && (
+      {direction === "west" && (
         <div className="space-y-2.5">
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -389,13 +336,13 @@ function CardinalPillarCard({
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-accent block leading-none mb-0.5">
                   {cfg.nome}
                 </span>
-                <h3 className="text-body font-semibold text-ink truncate">
+                <h2 className="text-body font-semibold text-ink truncate">
                   {cfg.titulo}
-                </h3>
+                </h2>
               </div>
             </div>
             <StatusChip tone="pos" className="num shrink-0">
-              +R$ 3.620,00
+              +{money(3620)}
             </StatusChip>
           </div>
 
@@ -403,7 +350,10 @@ function CardinalPillarCard({
             O que entrou e saiu, sem termos contábeis
           </p>
 
-          <div className="rounded-ctl bg-sunken/60 px-2.5 py-2 space-y-1">
+          <div
+            aria-hidden="true"
+            className="rounded-ctl bg-sunken/60 px-2.5 py-2 space-y-1"
+          >
             <div className="flex items-end justify-between gap-1.5 h-12 pt-1">
               {SERIES_CAIXA_EXEMPLO.map(({ mes, h }) => (
                 <div
@@ -431,11 +381,31 @@ function CardinalPillarCard({
           </div>
 
           <p className="text-aux text-ink2 leading-relaxed">
-            Vendas (PIX, dinheiro ou cartão), recibos em PDF e extratos direto no navegador.
+            Vendas (PIX, dinheiro ou cartão), recibos em PDF e extratos direto
+            no navegador.
           </p>
         </div>
       )}
-    </div>
+
+      {active && showProgress && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 bg-sunken/70 overflow-hidden"
+        >
+          <span
+            key={direction}
+            onAnimationEnd={onProgressEnd}
+            className={`block h-full w-full origin-left ${
+              isAccent ? "bg-accent/70" : "bg-pos/70"
+            }`}
+            style={{
+              animation: `pilarProgress ${TEMPO_TROCA_CARDEAL_MS}ms linear forwards`,
+              animationPlayState: isPaused ? "paused" : "running",
+            }}
+          />
+        </div>
+      )}
+    </article>
   );
 }
 
@@ -454,81 +424,132 @@ export function LandingPage() {
   const touchGestureRef = useRef(null);
   const continuousHeadingRef = useRef(null);
   const lastCardinalHeadingRef = useRef(null);
+  const tiltRafRef = useRef(null);
+  const gyroRafRef = useRef(null);
+  const scrollAnimRafRef = useRef(null);
 
-  const [direcaoAtiva, setDirecaoAtiva] = useState('north');
+  useEffect(() => {
+    return () => {
+      if (tiltRafRef.current) cancelAnimationFrame(tiltRafRef.current);
+      if (gyroRafRef.current) cancelAnimationFrame(gyroRafRef.current);
+      if (scrollAnimRafRef.current) {
+        cancelAnimationFrame(scrollAnimRafRef.current);
+        document.documentElement.style.scrollSnapType = "";
+      }
+    };
+  }, []);
+
+  const [faseHero, setFaseHero] = useState("intro");
+  const [direcaoAtiva, setDirecaoAtiva] = useState("north");
   const [pausado, setPausado] = useState(false);
+
+  const mostrarBussola = useCallback(() => {
+    setFaseHero("bussola");
+  }, []);
+
+  useEffect(() => {
+    if (faseHero !== "intro") return undefined;
+
+    if (typeof window !== "undefined" && window.scrollY > 40) {
+      setFaseHero("bussola");
+      return undefined;
+    }
+
+    const timer = window.setTimeout(() => {
+      setFaseHero("bussola");
+    }, TEMPO_INTRO_MS);
+
+    const handleScrollPastIntro = () => {
+      if (window.scrollY > 40) {
+        setFaseHero("bussola");
+      }
+    };
+
+    window.addEventListener("scroll", handleScrollPastIntro, { passive: true });
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("scroll", handleScrollPastIntro);
+    };
+  }, [faseHero]);
   const [hoveringCompass, setHoveringCompass] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== "undefined"
+      ? window.matchMedia("(min-width: 1024px)").matches
+      : true,
+  );
   const [tiltOverride, setTiltOverride] = useState(null);
   const [escutarGyro, setEscutarGyro] = useState(false);
   const [gyroAtivo, setGyroAtivo] = useState(false);
   const [gyroTilt, setGyroTilt] = useState(null);
   const [precisaPermissaoGyro, setPrecisaPermissaoGyro] = useState(
     () =>
-      typeof window !== 'undefined' &&
-      typeof DeviceOrientationEvent !== 'undefined' &&
-      typeof DeviceOrientationEvent.requestPermission === 'function',
+      typeof window !== "undefined" &&
+      typeof DeviceOrientationEvent !== "undefined" &&
+      typeof DeviceOrientationEvent.requestPermission === "function",
   );
 
-  // Parallax no scroll para revelar o restante do site sobre a dobra da bússola
+  // Parallax bidirecional com inércia suave (descida e subida) na Dobra 1
   const { scrollYProgress } = useScroll({
     target: heroRef,
-    offset: ['start start', 'end start'],
+    offset: ["start start", "end start"],
   });
 
-  const bgParallaxY = useTransform(
-    scrollYProgress,
-    [0, 1],
-    prefersReducedMotion ? [0, 0] : [0, 120],
-  );
+  const smoothHeroScroll = useSpring(scrollYProgress, {
+    stiffness: 100,
+    damping: 24,
+    mass: 0.3,
+  });
+
   const compassParallaxY = useTransform(
-    scrollYProgress,
+    smoothHeroScroll,
     [0, 1],
     prefersReducedMotion ? [0, 0] : [0, 68],
   );
   const compassParallaxScale = useTransform(
-    scrollYProgress,
+    smoothHeroScroll,
     [0, 1],
     prefersReducedMotion ? [1, 1] : [1, 0.92],
   );
   const compassParallaxOpacity = useTransform(
-    scrollYProgress,
+    smoothHeroScroll,
     [0, 0.85, 1],
     prefersReducedMotion ? [1, 1, 1] : [1, 0.72, 0.35],
   );
   const cardsParallaxY = useTransform(
-    scrollYProgress,
+    smoothHeroScroll,
     [0, 1],
     prefersReducedMotion ? [0, 0] : [0, 26],
   );
-  const featureBarParallaxY = useTransform(
-    scrollYProgress,
-    [0, 1],
-    prefersReducedMotion ? [0, 0] : [14, -14],
-  );
 
-  // Rotação automática suave entre os pontos cardeais quando o usuário não está interagindo
   useEffect(() => {
-    if (pausado || hoveringCompass || gyroAtivo || prefersReducedMotion)
-      return undefined;
-    const t = setInterval(() => {
-      setDirecaoAtiva((prev) => {
-        const idx = CARDINAL_ORDER.indexOf(prev);
-        return CARDINAL_ORDER[(idx + 1) % CARDINAL_ORDER.length];
-      });
-    }, TEMPO_TROCA_CARDEAL_MS);
-    return () => clearInterval(t);
-  }, [pausado, hoveringCompass, gyroAtivo, prefersReducedMotion]);
+    if (typeof window === "undefined") return undefined;
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const onChange = (e) => setIsDesktop(e.matches);
+    setIsDesktop(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
+  const rotacaoPausada =
+    pausado || hoveringCompass || gyroAtivo || prefersReducedMotion;
+
+  const avancarDirecao = useCallback(() => {
+    setDirecaoAtiva((prev) => {
+      const idx = CARDINAL_ORDER.indexOf(prev);
+      return CARDINAL_ORDER[(idx + 1) % CARDINAL_ORDER.length];
+    });
+  }, []);
 
   const processarOrientacao = useCallback(
     (e) => {
       if (prefersReducedMotion) return;
       let heading = null;
       if (
-        typeof e.webkitCompassHeading === 'number' &&
+        typeof e.webkitCompassHeading === "number" &&
         !Number.isNaN(e.webkitCompassHeading)
       ) {
         heading = e.webkitCompassHeading;
-      } else if (typeof e.alpha === 'number' && !Number.isNaN(e.alpha)) {
+      } else if (typeof e.alpha === "number" && !Number.isNaN(e.alpha)) {
         heading = (360 - e.alpha) % 360;
       }
       if (heading === null) return;
@@ -543,17 +564,23 @@ export function LandingPage() {
         continuousHeadingRef.current += delta;
       }
 
-      const beta = typeof e.beta === 'number' ? e.beta : 45;
-      const gamma = typeof e.gamma === 'number' ? e.gamma : 0;
+      const beta = typeof e.beta === "number" ? e.beta : 45;
+      const gamma = typeof e.gamma === "number" ? e.gamma : 0;
       const rotateX = Math.max(-16, Math.min(16, (beta - 45) * -0.35));
       const rotateY = Math.max(-16, Math.min(16, gamma * 0.4));
 
-      setGyroTilt({
+      const nextTilt = {
         rotateX: Number(rotateX.toFixed(2)),
         rotateY: Number(rotateY.toFixed(2)),
         rotateZ: Number((-continuousHeadingRef.current).toFixed(2)),
         scale: 1.03,
-      });
+      };
+      if (!gyroRafRef.current) {
+        gyroRafRef.current = requestAnimationFrame(() => {
+          gyroRafRef.current = null;
+          setGyroTilt(nextTilt);
+        });
+      }
 
       if (lastCardinalHeadingRef.current === null) {
         lastCardinalHeadingRef.current = heading;
@@ -563,10 +590,10 @@ export function LandingPage() {
         );
         if (diffFromLast >= 18) {
           lastCardinalHeadingRef.current = heading;
-          if (heading >= 315 || heading < 45) setDirecaoAtiva('north');
-          else if (heading >= 45 && heading < 135) setDirecaoAtiva('east');
-          else if (heading >= 135 && heading < 225) setDirecaoAtiva('south');
-          else setDirecaoAtiva('west');
+          if (heading >= 315 || heading < 45) setDirecaoAtiva("north");
+          else if (heading >= 45 && heading < 135) setDirecaoAtiva("east");
+          else if (heading >= 135 && heading < 225) setDirecaoAtiva("south");
+          else setDirecaoAtiva("west");
         }
       }
     },
@@ -576,42 +603,49 @@ export function LandingPage() {
   // Ativa o giroscópio automaticamente em dispositivos móveis que não exigem permissão explícita (ex.: Android)
   useEffect(() => {
     if (
-      typeof window === 'undefined' ||
-      typeof DeviceOrientationEvent === 'undefined'
+      typeof window === "undefined" ||
+      typeof DeviceOrientationEvent === "undefined"
     )
       return;
     const isTouchDevice =
-      window.matchMedia?.('(pointer: coarse)').matches ||
-      'ontouchstart' in window;
+      window.matchMedia?.("(pointer: coarse)").matches ||
+      "ontouchstart" in window;
     if (!isTouchDevice) return;
-    if (typeof DeviceOrientationEvent.requestPermission !== 'function') {
+    if (typeof DeviceOrientationEvent.requestPermission !== "function") {
       setEscutarGyro(true);
     }
   }, []);
 
   useEffect(() => {
     if (!escutarGyro || prefersReducedMotion) return undefined;
-    const hasAbsolute = 'ondeviceorientationabsolute' in window;
+    const hasAbsolute = "ondeviceorientationabsolute" in window;
     const eventName = hasAbsolute
-      ? 'deviceorientationabsolute'
-      : 'deviceorientation';
+      ? "deviceorientationabsolute"
+      : "deviceorientation";
     window.addEventListener(eventName, processarOrientacao, true);
-    return () => window.removeEventListener(eventName, processarOrientacao, true);
+    return () =>
+      window.removeEventListener(eventName, processarOrientacao, true);
   }, [escutarGyro, prefersReducedMotion, processarOrientacao]);
 
   const ativarGiroscopio = async () => {
-    if (typeof DeviceOrientationEvent === 'undefined') return;
-    if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+    if (typeof DeviceOrientationEvent === "undefined") return;
+    if (typeof DeviceOrientationEvent.requestPermission === "function") {
       try {
         const res = await DeviceOrientationEvent.requestPermission();
-        if (res === 'granted') {
+        if (res === "granted") {
           setPrecisaPermissaoGyro(false);
           setEscutarGyro(true);
         } else {
-          toast('Permissão do sensor de movimento recusada no navegador.', 'info');
+          toast(
+            "Permissão do sensor de movimento recusada no navegador.",
+            "info",
+          );
         }
       } catch {
-        toast('Não foi possível acessar o giroscópio neste dispositivo.', 'info');
+        toast(
+          "Não foi possível acessar o giroscópio neste dispositivo.",
+          "info",
+        );
       }
     } else {
       setEscutarGyro(true);
@@ -639,20 +673,27 @@ export function LandingPage() {
     );
 
     const maxTilt = 20;
-    setTiltOverride({
+    const nextTilt = {
       rotateX: Number((-deltaY * maxTilt).toFixed(2)),
       rotateY: Number((deltaX * maxTilt).toFixed(2)),
       rotateZ: Number((deltaX * 3).toFixed(2)),
       scale: 1.05,
-    });
+    };
+
+    if (!tiltRafRef.current) {
+      tiltRafRef.current = requestAnimationFrame(() => {
+        tiltRafRef.current = null;
+        setTiltOverride(nextTilt);
+      });
+    }
 
     if (Math.abs(deltaY) > Math.abs(deltaX)) {
-      if (deltaY < -0.25) ativarDirecao('north');
-      else if (deltaY > 0.25) ativarDirecao('south');
+      if (deltaY < -0.25) ativarDirecao("north");
+      else if (deltaY > 0.25) ativarDirecao("south");
     } else if (deltaX > 0.25) {
-      ativarDirecao('east');
+      ativarDirecao("east");
     } else if (deltaX < -0.25) {
-      ativarDirecao('west');
+      ativarDirecao("west");
     }
   };
 
@@ -692,7 +733,9 @@ export function LandingPage() {
         const idx = CARDINAL_ORDER.indexOf(prev);
         return dx < 0
           ? CARDINAL_ORDER[(idx + 1) % CARDINAL_ORDER.length]
-          : CARDINAL_ORDER[(idx - 1 + CARDINAL_ORDER.length) % CARDINAL_ORDER.length];
+          : CARDINAL_ORDER[
+              (idx - 1 + CARDINAL_ORDER.length) % CARDINAL_ORDER.length
+            ];
       });
     }
     setPausado(false);
@@ -703,21 +746,84 @@ export function LandingPage() {
     setPausado(false);
   };
 
-  const abrirDemo = (destino = '/') => {
+  const abrirDemo = (destino = "/") => {
     verDemonstracao();
     toast(
-      destino === '/preco-certo'
-        ? 'Você está explorando o Preço Certo com dados de exemplo.'
-        : 'Você está explorando o painel com dados de exemplo.',
+      destino === "/preco-certo"
+        ? "Você está explorando o Preço Certo com dados de exemplo."
+        : "Você está explorando o painel com dados de exemplo.",
     );
     navigate(destino);
   };
 
   const rolarParaConteudo = (e) => {
     e.preventDefault();
-    document.getElementById('conteudo-principal')?.scrollIntoView({
-      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+    setFaseHero("bussola");
+    const targetEl = document.getElementById("conteudo-principal");
+    if (!targetEl) return;
+
+    if (prefersReducedMotion) {
+      targetEl.scrollIntoView({ behavior: "auto" });
+      return;
+    }
+
+    if (scrollAnimRafRef.current) {
+      cancelAnimationFrame(scrollAnimRafRef.current);
+      scrollAnimRafRef.current = null;
+    }
+
+    const root = document.documentElement;
+    root.style.scrollSnapType = "none";
+
+    const startY = window.scrollY || window.pageYOffset;
+    const targetY = targetEl.getBoundingClientRect().top + startY;
+    const distance = targetY - startY;
+    const duration = 720;
+    let startTime = null;
+
+    const cleanup = () => {
+      if (scrollAnimRafRef.current) {
+        cancelAnimationFrame(scrollAnimRafRef.current);
+        scrollAnimRafRef.current = null;
+      }
+      root.style.scrollSnapType = "";
+      window.removeEventListener("wheel", cancelOnUserInput);
+      window.removeEventListener("touchstart", cancelOnUserInput);
+    };
+
+    const cancelOnUserInput = () => {
+      cleanup();
+    };
+
+    window.addEventListener("wheel", cancelOnUserInput, {
+      passive: true,
+      once: true,
     });
+    window.addEventListener("touchstart", cancelOnUserInput, {
+      passive: true,
+      once: true,
+    });
+
+    const step = (timestamp) => {
+      if (startTime === null) startTime = timestamp;
+      const elapsed = timestamp - startTime;
+      const progress = Math.min(1, elapsed / duration);
+      // Curva easeInOutCubic para exibir cada quadro do paralaxe na descida
+      const eased =
+        progress < 0.5
+          ? 4 * progress * progress * progress
+          : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+
+      window.scrollTo(0, startY + distance * eased);
+
+      if (progress < 1) {
+        scrollAnimRafRef.current = requestAnimationFrame(step);
+      } else {
+        cleanup();
+      }
+    };
+
+    scrollAnimRafRef.current = requestAnimationFrame(step);
   };
 
   const activeConfig = CARDINAL_CONFIGS[direcaoAtiva] || CARDINAL_CONFIGS.north;
@@ -743,605 +849,683 @@ export function LandingPage() {
         id="hero-compass-stage"
         onMouseEnter={() => setPausado(true)}
         onMouseLeave={() => setPausado(false)}
-        className="relative w-full min-h-[100dvh] lg:h-[100dvh] lg:min-h-[640px] lg:max-h-[1040px] flex flex-col justify-between items-center overflow-hidden px-4 sm:px-6 lg:px-8 pt-[max(0.5rem,env(safe-area-inset-top))] pb-3"
+        className="mobile-snap-section relative w-full min-h-[100dvh] lg:h-[100dvh] lg:min-h-[640px] lg:max-h-[1040px] flex flex-col justify-between items-center overflow-hidden px-4 sm:px-6 lg:px-8 pt-[max(0.5rem,env(safe-area-inset-top))] pb-3"
       >
-        {/* Luzes atmosféricas sutis com paralaxe no scroll */}
-        <motion.div
+        {/* Luzes atmosféricas sutis (estáticas para evitar repintura de blur no scroll) */}
+        <div
           aria-hidden="true"
-          style={{ y: bgParallaxY }}
           className="pointer-events-none fixed inset-0 overflow-hidden z-0"
         >
           <div
-            className="absolute -top-32 left-1/2 -translate-x-1/2 w-[680px] h-[380px] rounded-full opacity-55 dark:opacity-35 blur-[130px]"
+            className="absolute -top-32 left-1/2 -translate-x-1/2 w-[640px] h-[360px] rounded-full opacity-35 dark:opacity-20 blur-3xl"
             style={{
               background:
-                'radial-gradient(circle, rgb(var(--pos) / 0.18), transparent 70%)',
+                "radial-gradient(circle, rgb(var(--pos) / 0.14), transparent 70%)",
             }}
           />
           <div
-            className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-[520px] rounded-full opacity-40 dark:opacity-25 blur-[120px]"
+            className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[480px] h-[480px] rounded-full opacity-25 dark:opacity-15 blur-3xl"
             style={{
               background:
-                'radial-gradient(circle, rgb(var(--accent) / 0.14), transparent 70%)',
+                "radial-gradient(circle, rgb(var(--accent) / 0.12), transparent 70%)",
             }}
           />
           <div
-            className="absolute bottom-0 right-1/4 w-[420px] h-[300px] rounded-full opacity-45 dark:opacity-25 blur-[120px]"
+            className="absolute bottom-0 right-1/4 w-[400px] h-[280px] rounded-full opacity-30 dark:opacity-15 blur-3xl"
             style={{
               background:
-                'radial-gradient(circle, rgb(var(--accent) / 0.14), transparent 70%)',
+                "radial-gradient(circle, rgb(var(--accent) / 0.12), transparent 70%)",
             }}
           />
-        </motion.div>
-
-        {/* Header superior com a mesma logo da Visão Geral + acesso ao Login / Demonstração */}
-        <header className="relative z-30 w-full max-w-7xl mx-auto flex items-center justify-between gap-3 py-1">
-          <Link
-            to="/"
-            aria-label="Norteia MEI — Início"
-            className="inline-flex items-center select-none shrink-0"
-          >
-            <img
-              src="/brand/logo-full-light.png"
-              alt="Norteia MEI"
-              className="block dark:hidden h-10 sm:h-[58px] md:h-[66px] w-auto max-w-[135px] sm:max-w-none object-contain opacity-90"
-            />
-            <img
-              src="/brand/logo-full-dark.png"
-              alt="Norteia MEI"
-              className="hidden dark:block h-10 sm:h-[58px] md:h-[66px] w-auto max-w-[135px] sm:max-w-none object-contain opacity-95"
-            />
-          </Link>
-
-          <nav
-            aria-label="Acesso e exploração"
-            className="flex items-center gap-2 sm:gap-2.5"
-          >
-            {/* <a
-              href="#conteudo-principal"
-              onClick={rolarParaConteudo}
-              className="hidden md:inline-flex items-center gap-1.5 px-3 py-2 rounded-ctl text-aux font-medium text-ink2 hover:text-ink transition-colors"
-            >
-              <span>Explorar</span>
-              <ArrowDown className="w-3.5 h-3.5 text-pos" aria-hidden="true" />
-            </a> */}
-
-            <button
-              type="button"
-              onClick={() => abrirDemo('/')}
-              className="btn btn-ghost btn-sm hidden sm:inline-flex items-center gap-1.5"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
-              <span>Testar exemplo</span>
-            </button>
-
-            <Link
-              to="/entrar?aba=criar"
-              className="btn btn-secondary btn-sm hidden xs:inline-flex items-center gap-1.5"
-            >
-              <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Criar conta</span>
-            </Link>
-
-            <Link
-              to="/entrar"
-              className="btn btn-primary btn-sm inline-flex items-center gap-1.5"
-            >
-              <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Entrar</span>
-            </Link>
-
-            <div
-              className="w-9 h-9 rounded-full bg-surface flex items-center justify-center overflow-hidden shrink-0"
-              style={{
-                border: '1px solid var(--card-border)',
-                boxShadow: 'var(--card-highlight)',
-              }}
-            >
-              <ThemeToggle className="!min-w-0 !min-h-0 w-9 h-9 !rounded-full" />
-            </div>
-          </nav>
-        </header>
-
-        {/* Palco Central: Cruz Cardinal (Desktop lg+) + Grade Empilhada (< lg) */}
-        <div className="relative z-20 w-full max-w-7xl mx-auto flex-1 flex flex-col items-center justify-start pt-6 pb-3 lg:justify-center lg:py-1 min-h-0">
-          {/* Desktop (lg+): Cruz Cardeal simétrica em torno da Bússola */}
-          <div className="hidden lg:flex flex-col items-center justify-center gap-2.5 xl:gap-5 w-full">
-            {/* NORTE (N) */}
-            <motion.div
-              style={{ y: cardsParallaxY }}
-              className="w-full max-w-[420px] z-30"
-            >
-              <CardinalPillarCard
-                direction="north"
-                active={direcaoAtiva === 'north'}
-                onActivate={ativarDirecao}
-                onTestarPrecoCerto={() => abrirDemo('/preco-certo')}
-              />
-            </motion.div>
-
-            {/* LINHA CENTRAL: OESTE (O) — BÚSSOLA 3D — LESTE (L) */}
-            <div className="flex items-center justify-center gap-5 xl:gap-12 w-full">
-              <motion.div
-                style={{ y: cardsParallaxY }}
-                className="flex-1 min-w-0 z-30"
-              >
-                <CardinalPillarCard
-                  direction="west"
-                  active={direcaoAtiva === 'west'}
-                  onActivate={ativarDirecao}
-                  onTestarPrecoCerto={() => abrirDemo('/preco-certo')}
-                />
-              </motion.div>
-
-              {/* Bússola 3D Tátil (Desktop) */}
-              <motion.div
-                style={{
-                  y: compassParallaxY,
-                  scale: compassParallaxScale,
-                  opacity: compassParallaxOpacity,
-                }}
-                className="shrink-0 z-10"
-              >
-                <CompassStage
-                  wrapperRef={compassWrapperRef}
-                  direcaoAtiva={direcaoAtiva}
-                  activeConfig={activeConfig}
-                  activeTilt={activeTilt}
-                  isInteracting={Boolean(tiltOverride)}
-                  onActivate={ativarDirecao}
-                  onMouseEnter={() => setHoveringCompass(true)}
-                  onMouseMove={handleCompassMouseMove}
-                  onMouseLeave={handleCompassMouseLeave}
-                  sizeClass="w-[clamp(250px,36dvh,390px)] h-[clamp(250px,36dvh,390px)]"
-                />
-              </motion.div>
-
-              <motion.div
-                style={{ y: cardsParallaxY }}
-                className="flex-1 min-w-0 z-30"
-              >
-                <CardinalPillarCard
-                  direction="east"
-                  active={direcaoAtiva === 'east'}
-                  onActivate={ativarDirecao}
-                  onTestarPrecoCerto={() => abrirDemo('/preco-certo')}
-                />
-              </motion.div>
-            </div>
-
-            {/* SUL (S) */}
-            <motion.div
-              style={{ y: cardsParallaxY }}
-              className="w-full max-w-[420px] z-30"
-            >
-              <CardinalPillarCard
-                direction="south"
-                active={direcaoAtiva === 'south'}
-                onActivate={ativarDirecao}
-                onTestarPrecoCerto={() => abrirDemo('/preco-certo')}
-              />
-            </motion.div>
-          </div>
-
-          {/* Mobile & Tablet (< lg): Introdução clara no topo + distância até a bússola + seletor cardeal + card ativo */}
-          <div className="flex lg:hidden flex-col items-center gap-2.5 w-full max-w-lg mx-auto">
-            <div className="text-center space-y-1.5 px-1 mb-12 sm:mb-5">
-              <h2 className="text-[21px] sm:text-[25px] leading-tight font-semibold text-ink tracking-tight">
-                Painel diário e guia fiscal do seu MEI
-              </h2>
-              <p className="text-aux sm:text-body text-ink2 max-w-md mx-auto leading-relaxed">
-                Organize vendas, recibos, preços e obrigações do CNPJ em um só lugar, sem termos contábeis.
-              </p>
-            </div>
-
-            <CompassStage
-              direcaoAtiva={direcaoAtiva}
-              activeConfig={activeConfig}
-              activeTilt={activeTilt}
-              isInteracting={gyroAtivo}
-              onActivate={ativarDirecao}
-              sizeClass="w-[270px] h-[270px] sm:w-[320px] sm:h-[320px]"
-            />
-
-            {precisaPermissaoGyro && !gyroAtivo && (
-              <button
-                type="button"
-                onClick={ativarGiroscopio}
-                className="btn btn-secondary btn-sm inline-flex items-center gap-1.5 mt-2"
-              >
-                <Compass className="w-3.5 h-3.5 text-pos" aria-hidden="true" />
-                <span>Ativar bússola do aparelho</span>
-              </button>
-            )}
-
-            {/* Seletor rápido dos 4 pontos cardeais */}
-            <div
-              role="tablist"
-              aria-label="Pontos cardeais do Norteia MEI"
-              className="grid grid-cols-4 gap-1.5 w-full mt-4 sm:mt-5"
-            >
-              {[
-                { dir: 'north', sigla: 'N', label: 'Teto' },
-                { dir: 'east', sigla: 'L', label: 'DAS' },
-                { dir: 'south', sigla: 'S', label: 'Preço' },
-                { dir: 'west', sigla: 'O', label: 'Caixa' },
-              ].map(({ dir, sigla, label }) => {
-                const ativo = direcaoAtiva === dir;
-                const isAccent = CARDINAL_CONFIGS[dir].accentTone === 'accent';
-                return (
-                  <button
-                    key={dir}
-                    type="button"
-                    role="tab"
-                    aria-selected={ativo}
-                    onClick={() => ativarDirecao(dir)}
-                    className={`min-h-[40px] px-2 py-1.5 rounded-ctl border text-aux font-medium transition-all flex items-center justify-center gap-1.5 ${
-                      ativo
-                        ? isAccent
-                          ? 'bg-accent-soft border-accent/50 text-accent font-semibold'
-                          : 'bg-pos-soft border-pos/50 text-pos font-semibold'
-                        : 'bg-surface/75 border-line text-ink2 hover:text-ink'
-                    }`}
-                  >
-                    <span className="font-bold">{sigla}</span>
-                    <span className="truncate">{label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Card ativo sincronizado com a bússola (suporta deslize lateral no toque) */}
-            <div
-              className="w-full touch-pan-y"
-              onTouchStart={handleMobileTouchStart}
-              onTouchEnd={handleMobileTouchEnd}
-              onTouchCancel={handleMobileTouchCancel}
-            >
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.div
-                  key={direcaoAtiva}
-                  initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
-                  transition={{ duration: dur.fast, ease }}
-                >
-                  <CardinalPillarCard
-                    direction={direcaoAtiva}
-                    active
-                    onActivate={ativarDirecao}
-                    onTestarPrecoCerto={() => abrirDemo('/preco-certo')}
-                    compact
-                  />
-                </motion.div>
-              </AnimatePresence>
-            </div>
-          </div>
         </div>
 
-        {/* Indicador de rolagem "Role para explorar mais" */}
-        <a
-          href="#conteudo-principal"
-          onClick={rolarParaConteudo}
-          className="relative z-30 group inline-flex flex-col items-center gap-1 pt-2 text-ink3 hover:text-pos transition-colors"
+        {/* Header superior — oculto na introdução, surge com movimento ao virar para a bússola */}
+        <AnimatePresence>
+          {faseHero === "bussola" && (
+            <motion.header
+              key="hero-header"
+              initial={
+                prefersReducedMotion
+                  ? { opacity: 0 }
+                  : { opacity: 0, y: -44, scale: 0.97 }
+              }
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={
+                prefersReducedMotion
+                  ? { opacity: 0, transition: { duration: 0.16 } }
+                  : {
+                      opacity: 0,
+                      y: -24,
+                      transition: { duration: 0.24, ease },
+                    }
+              }
+              transition={{
+                duration: prefersReducedMotion ? 0.2 : 0.72,
+                delay: prefersReducedMotion ? 0 : 0.45,
+                ease: [0.16, 1, 0.3, 1],
+              }}
+              className="relative z-30 w-full max-w-7xl mx-auto flex items-center justify-between gap-3 py-0.5 shrink-0"
+            >
+              <Link
+                to="/"
+                onClick={(e) => {
+                  if (faseHero === "bussola" && window.scrollY < 40) {
+                    e.preventDefault();
+                    setFaseHero("intro");
+                  }
+                }}
+                aria-label="Norteia MEI — Início"
+                className="inline-flex items-center select-none shrink-0"
+              >
+                <img
+                  src="/brand/logo-full-light.png"
+                  alt="Norteia MEI"
+                  className="block dark:hidden h-10 sm:h-12 md:h-[52px] w-auto max-w-[135px] sm:max-w-none object-contain opacity-90"
+                />
+                <img
+                  src="/brand/logo-full-dark.png"
+                  alt="Norteia MEI"
+                  className="hidden dark:block h-10 sm:h-12 md:h-[52px] w-auto max-w-[135px] sm:max-w-none object-contain opacity-95"
+                />
+              </Link>
+
+              <nav
+                aria-label="Acesso e exploração"
+                className="flex items-center gap-2 sm:gap-2.5"
+              >
+                <button
+                  type="button"
+                  onClick={() => abrirDemo("/")}
+                  className="btn btn-ghost btn-sm hidden sm:inline-flex items-center gap-1.5"
+                >
+                  <Sparkles
+                    className="w-3.5 h-3.5 text-accent"
+                    aria-hidden="true"
+                  />
+                  <span>Testar exemplo</span>
+                </button>
+
+                <Link
+                  to="/entrar?aba=criar"
+                  className="btn btn-secondary btn-sm hidden sm:inline-flex items-center gap-1.5"
+                >
+                  <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Criar conta</span>
+                </Link>
+
+                <Link
+                  to="/entrar"
+                  className="btn btn-primary btn-sm inline-flex items-center gap-1.5"
+                >
+                  <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Entrar</span>
+                </Link>
+
+                <div
+                  className="w-10 h-10 rounded-full bg-surface flex items-center justify-center overflow-hidden shrink-0"
+                  style={{
+                    border: "1px solid var(--card-border)",
+                    boxShadow: "var(--card-highlight)",
+                  }}
+                >
+                  <ThemeToggle className="!min-w-0 !min-h-0 w-10 h-10 !rounded-full" />
+                </div>
+              </nav>
+            </motion.header>
+          )}
+        </AnimatePresence>
+
+        {/* Silhuetas discretas no canto inferior durante a introdução, antecipando a bússola e os cards do verso */}
+        <AnimatePresence>
+          {faseHero === "intro" && (
+            <motion.div
+              key="intro-bottom-silhouette"
+              aria-hidden="true"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.35, ease }}
+              className="pointer-events-none absolute inset-0 overflow-hidden z-10"
+            >
+              {/* Silhueta monumental de rosa dos ventos no canto inferior direito */}
+              <svg
+                viewBox="0 0 400 400"
+                className="absolute -right-24 -bottom-28 sm:-right-14 sm:-bottom-32 w-[310px] h-[310px] sm:w-[460px] sm:h-[460px] text-ink opacity-[0.06] dark:opacity-[0.08]"
+                fill="none"
+                stroke="currentColor"
+              >
+                <circle cx="200" cy="200" r="184" strokeWidth="1.2" />
+                <circle
+                  cx="200"
+                  cy="200"
+                  r="152"
+                  strokeWidth="1"
+                  strokeDasharray="4 6"
+                />
+                <circle cx="200" cy="200" r="106" strokeWidth="1" />
+                {COMPASS_DIAL_TICKS.map((deg) => {
+                  const isMajor = deg % 90 === 0;
+                  const isMid = deg % 45 === 0;
+                  return (
+                    <line
+                      key={deg}
+                      x1="200"
+                      y1={isMajor ? "12" : isMid ? "18" : "22"}
+                      x2="200"
+                      y2="30"
+                      strokeWidth={isMajor ? "2" : "1"}
+                      transform={`rotate(${deg} 200 200)`}
+                    />
+                  );
+                })}
+                <line x1="200" y1="36" x2="200" y2="364" strokeWidth="1" />
+                <line x1="36" y1="200" x2="364" y2="200" strokeWidth="1" />
+                <polygon
+                  points="200,48 218,182 352,200 218,218 200,352 182,218 48,200 182,182"
+                  strokeWidth="1.2"
+                  fill="currentColor"
+                  fillOpacity="0.08"
+                />
+                <polygon
+                  points="200,98 210,190 302,200 210,210 200,302 190,210 98,200 190,190"
+                  strokeWidth="1"
+                  transform="rotate(45 200 200)"
+                />
+              </svg>
+
+              {/* Silhuetas sutis de cards no canto inferior esquerdo remetendo aos pilares cardeais */}
+              <div className="hidden sm:flex items-end gap-3 absolute left-6 lg:left-10 -bottom-6 opacity-[0.055] dark:opacity-[0.075]">
+                <div className="w-44 h-24 rounded-card border border-ink bg-surface/40 p-3.5 space-y-2.5">
+                  <div className="flex items-center gap-2">
+                    <span className="w-5 h-5 rounded-ctl bg-ink/35" />
+                    <span className="h-2.5 w-20 rounded-full bg-ink/35" />
+                  </div>
+                  <span className="block h-2 w-full rounded-full bg-ink/25" />
+                  <span className="block h-2 w-2/3 rounded-full bg-ink/20" />
+                </div>
+                <div className="w-36 h-16 rounded-card border border-ink bg-surface/35 p-3 space-y-2">
+                  <span className="block h-2.5 w-16 rounded-full bg-ink/30" />
+                  <span className="block h-2 w-full rounded-full bg-ink/20" />
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Palco Central em 2 fases com giro 3D: Introdução -> Bússola em destaque total */}
+        <div
+          className="relative z-20 w-full max-w-7xl mx-auto flex-1 flex flex-col items-center justify-center min-h-0 py-2"
+          style={{ perspective: "1600px" }}
         >
-          <span className="text-[11px] font-medium tracking-widest uppercase">
-            Role para explorar mais
-          </span>
-          <ArrowDown
-            className="w-4 h-4 text-pos transition-transform group-hover:translate-y-0.5"
-            aria-hidden="true"
-          />
-        </a>
+          <AnimatePresence mode="wait" initial={false}>
+            {faseHero === "intro" ? (
+              <motion.div
+                key="hero-intro"
+                initial={
+                  prefersReducedMotion
+                    ? { opacity: 0 }
+                    : { opacity: 0, scale: 0.98 }
+                }
+                animate={{ opacity: 1, scale: 1, rotateY: 0 }}
+                exit={
+                  prefersReducedMotion
+                    ? { opacity: 0, transition: { duration: 0.2 } }
+                    : {
+                        rotateY: -90,
+                        scale: 0.94,
+                        opacity: 0,
+                        transition: { duration: 0.34, ease: [0.4, 0, 1, 1] },
+                      }
+                }
+                transition={{ duration: 0.38, ease }}
+                className="w-full max-w-3xl mx-auto flex flex-col items-center justify-center text-center px-2 sm:px-6 space-y-6 sm:space-y-8"
+              >
+                {/* Emblema com silhueta de bússola graduada e pontos cardeais */}
+                <div
+                  aria-hidden="true"
+                  className="relative w-36 h-36 sm:w-40 sm:h-40 flex items-center justify-center select-none"
+                >
+                  {/* Halo sutil atrás do mostrador */}
+                  <div
+                    className="absolute inset-2 rounded-full blur-xl opacity-60"
+                    style={{
+                      background:
+                        "radial-gradient(circle, rgb(var(--accent) / 0.18), transparent 70%)",
+                    }}
+                  />
+
+                  {/* Mostrador graduado com rosa dos ventos em silhueta */}
+                  <svg
+                    viewBox="0 0 160 160"
+                    className="absolute inset-0 w-full h-full text-ink"
+                    fill="none"
+                  >
+                    <circle
+                      cx="80"
+                      cy="80"
+                      r="74"
+                      className="stroke-accent/25"
+                      strokeWidth="1"
+                    />
+                    <circle
+                      cx="80"
+                      cy="80"
+                      r="56"
+                      className="stroke-ink/10"
+                      strokeWidth="1"
+                    />
+                    {COMPASS_DIAL_TICKS.map((deg) => {
+                      const isCardinal = deg % 90 === 0;
+                      const isDiagonal = deg % 45 === 0;
+                      return (
+                        <line
+                          key={deg}
+                          x1="80"
+                          y1={isCardinal ? "6" : isDiagonal ? "8" : "10"}
+                          x2="80"
+                          y2="14"
+                          className={
+                            isCardinal
+                              ? "stroke-accent/70"
+                              : isDiagonal
+                                ? "stroke-ink3/55"
+                                : "stroke-ink3/30"
+                          }
+                          strokeWidth={isCardinal ? "1.6" : "1"}
+                          transform={`rotate(${deg} 80 80)`}
+                        />
+                      );
+                    })}
+                    {/* Estrela de 4 pontas da bússola atrás do medalhão */}
+                    <polygon
+                      points="80,22 86,74 138,80 86,86 80,138 74,86 22,80 74,74"
+                      className="fill-accent/10 stroke-accent/35"
+                      strokeWidth="1"
+                    />
+                  </svg>
+
+                  {/* Marcadores cardeais N · L · S · O no aro */}
+                  <span className="absolute -top-1 left-1/2 -translate-x-1/2 text-[10px] font-bold tracking-wider text-pos bg-page px-1 leading-none">
+                    N
+                  </span>
+                  <span className="absolute top-1/2 -right-1 -translate-y-1/2 text-[10px] font-bold tracking-wider text-accent/80 bg-page py-0.5 leading-none">
+                    L
+                  </span>
+                  <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 text-[10px] font-bold tracking-wider text-pos/80 bg-page px-1 leading-none">
+                    S
+                  </span>
+                  <span className="absolute top-1/2 -left-1 -translate-y-1/2 text-[10px] font-bold tracking-wider text-accent/80 bg-page py-0.5 leading-none">
+                    O
+                  </span>
+
+                  {/* Medalhão central com a marca */}
+                  <div
+                    className="relative z-10 w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-surface/95 flex items-center justify-center"
+                    style={{
+                      border: "1px solid var(--card-border)",
+                      boxShadow:
+                        "var(--card-highlight), 0 10px 28px rgba(0, 0, 0, 0.22)",
+                    }}
+                  >
+                    <img
+                      src="/brand/logo-icon-light.png"
+                      alt=""
+                      decoding="async"
+                      className="block dark:hidden w-14 h-14 sm:w-16 sm:h-16 object-contain opacity-95"
+                    />
+                    <img
+                      src="/brand/logo-icon-dark.png"
+                      alt=""
+                      decoding="async"
+                      className="hidden dark:block w-14 h-14 sm:w-16 sm:h-16 object-contain"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-3 sm:space-y-4">
+                  <h1 className="text-[32px] sm:text-[46px] lg:text-[54px] leading-[1.08] font-semibold text-ink tracking-[-0.025em] max-w-[16ch] mx-auto">
+                    Seu MEI com rumo, sem complicação.
+                  </h1>
+                  <p className="text-[15px] sm:text-[18px] leading-relaxed text-ink2 max-w-[44ch] mx-auto">
+                    Vendas no balcão, preço certo, recibos e obrigações do CNPJ —
+                    tudo guiado em linguagem simples.
+                  </p>
+                </div>
+
+                <div className="flex flex-col items-center gap-3.5 pt-1">
+                  {!prefersReducedMotion && (
+                    <div
+                      aria-hidden="true"
+                      className="w-44 sm:w-56 h-[2px] rounded-full bg-sunken overflow-hidden"
+                    >
+                      <span
+                        className="block h-full w-full origin-left bg-accent"
+                        style={{
+                          animation: `pilarProgress ${TEMPO_INTRO_MS}ms linear forwards`,
+                        }}
+                      />
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={mostrarBussola}
+                    className="btn btn-secondary btn-sm inline-flex items-center gap-2"
+                  >
+                    <Compass
+                      className="w-4 h-4 text-accent"
+                      aria-hidden="true"
+                    />
+                    <span>Explorar a bússola agora</span>
+                  </button>
+                </div>
+              </motion.div>
+            ) : (
+              <motion.div
+                key="hero-compass"
+                initial={
+                  prefersReducedMotion
+                    ? { opacity: 0 }
+                    : { rotateY: 90, scale: 0.94, opacity: 0 }
+                }
+                animate={{ rotateY: 0, scale: 1, opacity: 1 }}
+                exit={
+                  prefersReducedMotion
+                    ? { opacity: 0 }
+                    : { rotateY: -90, scale: 0.94, opacity: 0 }
+                }
+                transition={
+                  prefersReducedMotion
+                    ? { duration: 0.2 }
+                    : { duration: 0.48, ease: [0.16, 1, 0.3, 1] }
+                }
+                className="w-full flex flex-col items-center justify-center min-h-0"
+              >
+                <h1 className="sr-only">
+                  Norteia MEI — Seu MEI com rumo, sem complicação
+                </h1>
+
+                {/* Desktop (lg+): Cruz Cardeal simétrica em torno da Bússola */}
+                <div className="hidden lg:flex flex-col items-center justify-center gap-2.5 xl:gap-4 w-full">
+                  {/* NORTE (N) */}
+                  <motion.div
+                    style={{ y: cardsParallaxY }}
+                    className="w-full max-w-[420px] z-30"
+                  >
+                    <CardinalPillarCard
+                      direction="north"
+                      active={direcaoAtiva === "north"}
+                      onActivate={ativarDirecao}
+                      onTestarPrecoCerto={() => abrirDemo("/preco-certo")}
+                      showProgress={
+                        !prefersReducedMotion && faseHero === "bussola"
+                      }
+                      isPaused={rotacaoPausada}
+                      onProgressEnd={isDesktop ? avancarDirecao : undefined}
+                    />
+                  </motion.div>
+
+                  {/* LINHA CENTRAL: OESTE (O) — BÚSSOLA 3D — LESTE (L) */}
+                  <div className="flex items-center justify-center gap-5 xl:gap-12 w-full">
+                    <motion.div
+                      style={{ y: cardsParallaxY }}
+                      className="flex-1 min-w-0 z-30"
+                    >
+                      <CardinalPillarCard
+                        direction="west"
+                        active={direcaoAtiva === "west"}
+                        onActivate={ativarDirecao}
+                        onTestarPrecoCerto={() => abrirDemo("/preco-certo")}
+                        showProgress={
+                          !prefersReducedMotion && faseHero === "bussola"
+                        }
+                        isPaused={rotacaoPausada}
+                        onProgressEnd={isDesktop ? avancarDirecao : undefined}
+                      />
+                    </motion.div>
+
+                    {/* Bússola 3D Tátil (Desktop) */}
+                    <motion.div
+                      style={{
+                        y: compassParallaxY,
+                        scale: compassParallaxScale,
+                        opacity: compassParallaxOpacity,
+                      }}
+                      className="shrink-0 z-10"
+                    >
+                      <CompassStage
+                        wrapperRef={compassWrapperRef}
+                        direcaoAtiva={direcaoAtiva}
+                        activeConfig={activeConfig}
+                        activeTilt={activeTilt}
+                        isInteracting={Boolean(tiltOverride)}
+                        onActivate={ativarDirecao}
+                        onMouseEnter={() => setHoveringCompass(true)}
+                        onMouseMove={handleCompassMouseMove}
+                        onMouseLeave={handleCompassMouseLeave}
+                        sizeClass="w-[clamp(250px,35dvh,390px)] h-[clamp(250px,35dvh,390px)]"
+                      />
+                    </motion.div>
+
+                    <motion.div
+                      style={{ y: cardsParallaxY }}
+                      className="flex-1 min-w-0 z-30"
+                    >
+                      <CardinalPillarCard
+                        direction="east"
+                        active={direcaoAtiva === "east"}
+                        onActivate={ativarDirecao}
+                        onTestarPrecoCerto={() => abrirDemo("/preco-certo")}
+                        showProgress={
+                          !prefersReducedMotion && faseHero === "bussola"
+                        }
+                        isPaused={rotacaoPausada}
+                        onProgressEnd={isDesktop ? avancarDirecao : undefined}
+                      />
+                    </motion.div>
+                  </div>
+
+                  {/* SUL (S) */}
+                  <motion.div
+                    style={{ y: cardsParallaxY }}
+                    className="w-full max-w-[420px] z-30"
+                  >
+                    <CardinalPillarCard
+                      direction="south"
+                      active={direcaoAtiva === "south"}
+                      onActivate={ativarDirecao}
+                      onTestarPrecoCerto={() => abrirDemo("/preco-certo")}
+                      showProgress={
+                        !prefersReducedMotion && faseHero === "bussola"
+                      }
+                      isPaused={rotacaoPausada}
+                      onProgressEnd={isDesktop ? avancarDirecao : undefined}
+                    />
+                  </motion.div>
+                </div>
+
+                {/* Mobile & Tablet (< lg): Bússola sempre visível + seletor cardeal + card ativo */}
+                <div className="flex lg:hidden flex-col items-center gap-3  w-full max-w-lg mx-auto">
+                  <CompassStage
+                    direcaoAtiva={direcaoAtiva}
+                    activeConfig={activeConfig}
+                    activeTilt={activeTilt}
+                    isInteracting={gyroAtivo}
+                    onActivate={ativarDirecao}
+                    sizeClass="w-[280px] h-[280px] sm:w-[330px] sm:h-[330px]"
+                  />
+
+                  {precisaPermissaoGyro && !gyroAtivo && (
+                    <button
+                      type="button"
+                      onClick={ativarGiroscopio}
+                      className="btn btn-secondary btn-sm inline-flex items-center gap-1.5 mt-1"
+                    >
+                      <Compass
+                        className="w-3.5 h-3.5 text-accent"
+                        aria-hidden="true"
+                      />
+                      <span>Ativar bússola do aparelho</span>
+                    </button>
+                  )}
+
+                  {/* Seletor rápido dos 4 pontos cardeais */}
+                  <div
+                    role="tablist"
+                    aria-label="Pontos cardeais do Norteia MEI"
+                    className="grid grid-cols-4 gap-1.5 w-full mt-2 sm:mt-3"
+                  >
+                    {[
+                      { dir: "north", sigla: "N", label: "Teto" },
+                      { dir: "east", sigla: "L", label: "DAS" },
+                      { dir: "south", sigla: "S", label: "Preço" },
+                      { dir: "west", sigla: "O", label: "Caixa" },
+                    ].map(({ dir, sigla, label }, idx) => {
+                      const ativo = direcaoAtiva === dir;
+                      const isAccent =
+                        CARDINAL_CONFIGS[dir].accentTone === "accent";
+                      return (
+                        <button
+                          key={dir}
+                          id={`tab-cardeal-${dir}`}
+                          type="button"
+                          role="tab"
+                          aria-selected={ativo}
+                          aria-controls="painel-cardeal-ativo"
+                          tabIndex={ativo ? 0 : -1}
+                          onClick={() => ativarDirecao(dir)}
+                          onKeyDown={(e) => {
+                            let next = null;
+                            if (e.key === "ArrowRight")
+                              next =
+                                CARDINAL_ORDER[
+                                  (idx + 1) % CARDINAL_ORDER.length
+                                ];
+                            else if (e.key === "ArrowLeft")
+                              next =
+                                CARDINAL_ORDER[
+                                  (idx - 1 + CARDINAL_ORDER.length) %
+                                    CARDINAL_ORDER.length
+                                ];
+                            else if (e.key === "Home") next = CARDINAL_ORDER[0];
+                            else if (e.key === "End")
+                              next = CARDINAL_ORDER[CARDINAL_ORDER.length - 1];
+                            if (next) {
+                              e.preventDefault();
+                              ativarDirecao(next);
+                              document
+                                .getElementById(`tab-cardeal-${next}`)
+                                ?.focus();
+                            }
+                          }}
+                          className={`min-h-[40px] px-2 py-1.5 rounded-ctl border text-aux font-medium transition-all flex items-center justify-center gap-1.5 ${
+                            ativo
+                              ? isAccent
+                                ? "bg-accent-soft border-accent/50 text-accent font-semibold"
+                                : "bg-pos-soft border-pos/50 text-pos font-semibold"
+                              : "bg-surface/75 border-line text-ink2 hover:text-ink"
+                          }`}
+                        >
+                          <span className="font-bold">{sigla}</span>
+                          <span className="truncate">{label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Card ativo sincronizado com a bússola (suporta deslize lateral no toque) */}
+                  <div
+                    id="painel-cardeal-ativo"
+                    role="tabpanel"
+                    aria-labelledby={`tab-cardeal-${direcaoAtiva}`}
+                    className="w-full min-h-[220px] sm:min-h-[224px] touch-pan-y"
+                    onTouchStart={handleMobileTouchStart}
+                    onTouchEnd={handleMobileTouchEnd}
+                    onTouchCancel={handleMobileTouchCancel}
+                  >
+                    <AnimatePresence mode="wait" initial={false}>
+                      <motion.div
+                        key={direcaoAtiva}
+                        initial={
+                          prefersReducedMotion ? false : { opacity: 0, y: 6 }
+                        }
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={
+                          prefersReducedMotion
+                            ? undefined
+                            : { opacity: 0, y: -4 }
+                        }
+                        transition={{ duration: dur.fast, ease }}
+                      >
+                        <CardinalPillarCard
+                          direction={direcaoAtiva}
+                          active
+                          onActivate={ativarDirecao}
+                          onTestarPrecoCerto={() => abrirDemo("/preco-certo")}
+                          compact
+                          showProgress={
+                            !prefersReducedMotion && faseHero === "bussola"
+                          }
+                          isPaused={rotacaoPausada}
+                          onProgressEnd={!isDesktop ? avancarDirecao : undefined}
+                        />
+                      </motion.div>
+                    </AnimatePresence>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+
+        {/* Indicador de rolagem "Role para explorar mais" — oculto na introdução, surge ao virar para a bússola */}
+        <AnimatePresence>
+          {faseHero === "bussola" && (
+            <motion.a
+              key="hero-scroll-cue"
+              href="#conteudo-principal"
+              onClick={rolarParaConteudo}
+              initial={
+                prefersReducedMotion
+                  ? { opacity: 0 }
+                  : { opacity: 0, y: 36, scale: 0.94 }
+              }
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={
+                prefersReducedMotion
+                  ? { opacity: 0, transition: { duration: 0.16 } }
+                  : {
+                      opacity: 0,
+                      y: 20,
+                      transition: { duration: 0.24, ease },
+                    }
+              }
+              transition={{
+                duration: prefersReducedMotion ? 0.2 : 0.72,
+                delay: prefersReducedMotion ? 0 : 0.62,
+                ease: [0.16, 1, 0.3, 1],
+              }}
+              className="relative z-30 group inline-flex flex-col items-center gap-1 pt-2 text-ink3 hover:text-accent transition-colors shrink-0"
+            >
+              <span className="text-[11px] font-medium tracking-widest uppercase">
+                Role para explorar mais
+              </span>
+              <ArrowDown
+                className="w-4 h-4 text-accent transition-transform group-hover:translate-y-0.5"
+                aria-hidden="true"
+              />
+            </motion.a>
+          )}
+        </AnimatePresence>
       </section>
 
       {/* =====================================================================
-          DOBRA 2: INTRODUÇÃO DINÂMICA COM PARALAXE E ANIMAÇÕES AO ROLAR
+          DOBRA 2: CONTEÚDO EDITORIAL, BANCADA AO VIVO E CADÊNCIAS DO MEI
          ===================================================================== */}
-      <section
-        id="conteudo-principal"
-        className="relative z-20 w-full bg-page border-t border-line py-20 lg:py-28 px-4 sm:px-6 lg:px-10 shadow-[0_-24px_60px_rgba(0,0,0,0.18)]"
-      >
-        <div className="max-w-5xl mx-auto space-y-20">
-          {/* Cabeçalho de abertura */}
-          <motion.div
-            initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.25 }}
-            transition={{ duration: dur.slow, ease }}
-            className="space-y-4 max-w-2xl"
-          >
-            <h1 className="text-[28px] sm:text-[36px] leading-tight font-semibold text-ink tracking-tight">
-              Seu MEI com rumo, sem complicação.
-            </h1>
-            <p className="text-body sm:text-[16px] sm:leading-relaxed text-ink2">
-              O Norteia MEI conecta o controle comercial do dia a dia com a tranquilidade fiscal do seu CNPJ — em linguagem simples, sem termos contábeis e sem bloqueios.
-            </p>
-          </motion.div>
-
-          {/* Vitrine Expandida em Paralaxe: Termômetro do Teto Anual & Simulador */}
-          <motion.div
-            style={{ y: featureBarParallaxY }}
-            initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.2 }}
-            transition={{ duration: dur.slow, ease }}
-            className="card overflow-hidden p-5 sm:p-7 space-y-5"
-          >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-3.5 min-w-0">
-                <div className="icon-tile w-10 h-10 shrink-0 bg-pos-soft text-pos">
-                  <TrendingUp className="w-5 h-5" aria-hidden="true" />
-                </div>
-                <div className="min-w-0">
-                  <h2 className="text-card sm:text-[18px] font-semibold text-ink">
-                    Termômetro do Teto Anual & Simulador de Ritmo
-                  </h2>
-                  <p className="text-aux text-ink3 num">
-                    Limite legal padrão: {money(fiscalConfig.limiteAnual)} / ano (com ajuste automático no ano de abertura)
-                  </p>
-                </div>
-              </div>
-              <StatusChip tone="pos" className="self-start sm:self-auto shrink-0">
-                Zona segura
-              </StatusChip>
-            </div>
-
-            <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1 num">
-              <span className="text-stat sm:text-[32px] sm:leading-[38px] font-semibold text-ink">
-                {money(FATURADO_EXEMPLO)}
-              </span>
-              <span className="text-body font-medium text-pos">
-                {PCT_LIVRE_EXEMPLO}% livre ({money(LIVRE_EXEMPLO)})
-              </span>
-            </div>
-
-            <div className="relative h-3 w-full rounded-full bg-sunken overflow-hidden">
-              <span
-                aria-hidden="true"
-                title="80% — início da faixa de atenção"
-                className="absolute top-0 bottom-0 w-0.5 bg-surface z-10"
-                style={{ left: `${PCT_ZONA_ATENCAO}%` }}
-              />
-              <motion.div
-                initial={prefersReducedMotion ? false : { width: 0 }}
-                whileInView={{ width: `${Math.round(PCT_EXEMPLO_LIMITE * 100)}%` }}
-                viewport={{ once: true, amount: 0.5 }}
-                transition={{ duration: 0.75, ease }}
-                className="h-full rounded-full bg-pos"
-              />
-            </div>
-
-            <div className="pt-4 border-t border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-aux text-ink2">
-              <span className="inline-flex items-center gap-2 num">
-                <Gauge className="w-4 h-4 text-pos shrink-0" aria-hidden="true" />
-                <span>
-                  Ritmo sugerido até dezembro:{' '}
-                  <strong className="text-ink font-semibold">
-                    até {money(RITMO_SEGURO_EXEMPLO)}/mês
-                  </strong>
-                </span>
-              </span>
-              <button
-                type="button"
-                onClick={() => abrirDemo('/simulador')}
-                className="btn btn-secondary btn-sm self-start sm:self-auto"
-              >
-                <span>Simular vendas com exemplo</span>
-                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
-            </div>
-          </motion.div>
-
-          {/* Os 4 Módulos Reais do Norteia MEI */}
-          <div className="space-y-6">
-            <motion.div
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.25 }}
-              transition={{ duration: dur.slow, ease }}
-              className="max-w-2xl space-y-2"
-            >
-              <h2 className="text-[22px] sm:text-[26px] font-semibold text-ink tracking-tight">
-                Da venda no dia a dia à entrega anual do MEI
-              </h2>
-              <p className="text-body text-ink2">
-                Cada ferramenta resolve uma tarefa real sem exigir conhecimento contábil.
-              </p>
-            </motion.div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              {MODULOS_SISTEMA.map((mod, idx) => {
-                const Icon = mod.Icon;
-                return (
-                  <motion.article
-                    key={mod.id}
-                    initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true, amount: 0.2 }}
-                    transition={{
-                      duration: dur.slow,
-                      delay: prefersReducedMotion ? 0 : idx * 0.06,
-                      ease,
-                    }}
-                    className="card card-hover overflow-hidden p-5 sm:p-6 flex flex-col justify-between gap-4"
-                  >
-                    <div className="space-y-3">
-                      <div className="flex items-start gap-3">
-                        <div className="icon-tile w-10 h-10 shrink-0">
-                          <Icon className="w-5 h-5" aria-hidden="true" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <h3 className="text-card font-semibold text-ink">
-                              {mod.titulo}
-                            </h3>
-                            {mod.badge && (
-                              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-accent-soft text-accent leading-none">
-                                {mod.badge}
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-aux text-ink3">{mod.subtitulo}</p>
-                        </div>
-                      </div>
-
-                      <p className="text-body text-ink2 leading-relaxed">
-                        {mod.descricao}
-                      </p>
-                    </div>
-
-                    <div className="pt-2 border-t border-line flex justify-end">
-                      <button
-                        type="button"
-                        onClick={() => abrirDemo(mod.rota)}
-                        className="btn btn-link text-aux inline-flex items-center gap-1"
-                      >
-                        <span>{mod.cta}</span>
-                        <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                      </button>
-                    </div>
-                  </motion.article>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* 3 Pilares de Produto (PRODUCT.md) */}
-          <div className="pt-12 border-t border-line space-y-8">
-            <motion.div
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.25 }}
-              transition={{ duration: dur.slow, ease }}
-              className="max-w-2xl space-y-2"
-            >
-              <h2 className="text-[22px] sm:text-[26px] font-semibold text-ink tracking-tight">
-                Criado para quem empreende sozinho
-              </h2>
-              <p className="text-body text-ink2">
-                Feito para prestadores de serviços, comércio e produção artesanal manterem o negócio organizado em minutos.
-              </p>
-            </motion.div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              {PILARES_PRODUTO.map(({ Icon, titulo, texto }, idx) => (
-                <motion.div
-                  key={titulo}
-                  initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.2 }}
-                  transition={{
-                    duration: dur.slow,
-                    delay: prefersReducedMotion ? 0 : idx * 0.06,
-                    ease,
-                  }}
-                  className="card p-5 space-y-3"
-                >
-                  <div className="icon-tile w-9 h-9">
-                    <Icon className="w-4 h-4" aria-hidden="true" />
-                  </div>
-                  <h3 className="text-card font-semibold text-ink">{titulo}</h3>
-                  <p className="text-body text-ink2 leading-relaxed">{texto}</p>
-                </motion.div>
-              ))}
-            </div>
-          </div>
-
-          {/* CTA Final para Login / Criação de Conta / Demonstração */}
-          <motion.div
-            initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.25 }}
-            transition={{ duration: dur.slow, ease }}
-            className="card overflow-hidden p-6 sm:p-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6 bg-accent-soft/45 border-accent/25"
-          >
-            <div className="max-w-xl space-y-2">
-              <h2 className="text-[22px] sm:text-[26px] font-semibold text-ink tracking-tight">
-                Pronto para dar rumo ao seu MEI?
-              </h2>
-              <p className="text-body text-ink2 leading-relaxed">
-                Crie sua conta gratuita para registrar seus próprios lançamentos ou teste agora o painel completo com dados de exemplo.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3 shrink-0">
-              <Link to="/entrar?aba=criar" className="btn btn-primary">
-                <UserPlus className="w-4 h-4" aria-hidden="true" />
-                <span>Criar conta gratuita</span>
-              </Link>
-              <Link to="/entrar" className="btn btn-secondary">
-                <LogIn className="w-4 h-4" aria-hidden="true" />
-                <span>Entrar</span>
-              </Link>
-              <button
-                type="button"
-                onClick={() => abrirDemo('/')}
-                className="btn btn-ghost inline-flex items-center gap-1.5"
-              >
-                <Sparkles className="w-4 h-4 text-accent" aria-hidden="true" />
-                <span>Explorar exemplo</span>
-              </button>
-            </div>
-          </motion.div>
-        </div>
-      </section>
-
-      {/* Rodapé transparente alinhado ao PRODUCT.md */}
-      <footer className="relative z-20 w-full bg-surface/60 border-t border-line">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-10 py-8 space-y-6">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-6 border-b border-line">
-            <div className="inline-flex items-center select-none">
-              <img
-                src="/brand/logo-full-light.png"
-                alt="Norteia MEI"
-                className="block dark:hidden h-9 w-auto object-contain opacity-90"
-              />
-              <img
-                src="/brand/logo-full-dark.png"
-                alt="Norteia MEI"
-                className="hidden dark:block h-9 w-auto object-contain opacity-95"
-              />
-            </div>
-
-            <div className="flex flex-wrap items-center gap-5 text-aux text-ink2">
-              <button
-                type="button"
-                onClick={() => abrirDemo('/das')}
-                className="hover:text-ink transition-colors"
-              >
-                Central do DAS
-              </button>
-              <button
-                type="button"
-                onClick={() => abrirDemo('/preco-certo')}
-                className="hover:text-ink transition-colors"
-              >
-                Preço Certo
-              </button>
-              <button
-                type="button"
-                onClick={() => abrirDemo('/notas')}
-                className="hover:text-ink transition-colors"
-              >
-                Recibos e Notas
-              </button>
-              <Link to="/entrar" className="hover:text-ink transition-colors font-medium text-accent">
-                Acessar conta
-              </Link>
-            </div>
-          </div>
-
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-aux text-ink3">
-            <p>
-              Norteia MEI — Seu MEI com rumo, sem complicação. Ferramenta independente de organização e orientação.
-            </p>
-            <p>
-              Sem vínculo governamental · Não substitui contabilidade.
-            </p>
-          </div>
-        </div>
-      </footer>
+      <LandingDetails
+        onAbrirDemo={abrirDemo}
+        prefersReducedMotion={prefersReducedMotion}
+      />
     </div>
   );
 }
@@ -1357,7 +1541,7 @@ function CompassStage({
   onMouseEnter,
   onMouseMove,
   onMouseLeave,
-  sizeClass = 'w-[520px] h-[320px] xl:w-[370px] xl:h-[370px]',
+  sizeClass = "w-[320px] h-[320px] xl:w-[370px] xl:h-[370px]",
 }) {
   return (
     <div
@@ -1366,11 +1550,11 @@ function CompassStage({
       onMouseMove={onMouseMove}
       onMouseLeave={onMouseLeave}
       className={`relative flex items-center justify-center select-none ${sizeClass} ${
-        onMouseMove ? 'cursor-grab active:cursor-grabbing' : ''
+        onMouseMove ? "cursor-grab active:cursor-grabbing" : ""
       }`}
       style={{
-        perspective: '1400px',
-        transformStyle: 'preserve-3d',
+        perspective: "1400px",
+        transformStyle: "preserve-3d",
       }}
     >
       {/* Aura radial suave ao redor da bússola */}
@@ -1385,7 +1569,7 @@ function CompassStage({
       {/* Anel externo e retículos concêntricos */}
       <div
         aria-hidden="true"
-        className="absolute inset-0 rounded-full border border-pos/25 pointer-events-none"
+        className="absolute inset-0 rounded-full border border-accent/25 pointer-events-none"
       />
       <div
         aria-hidden="true"
@@ -1409,23 +1593,25 @@ function CompassStage({
       {/* Marcador NORTE (N) */}
       <button
         type="button"
-        onMouseEnter={() => onActivate('north')}
-        onClick={() => onActivate('north')}
+        onMouseEnter={() => onActivate("north")}
+        onClick={() => onActivate("north")}
         aria-label="Focar Norte: Termômetro do Teto Anual"
-        className="absolute top-1 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center group cursor-pointer transition-transform hover:scale-125 focus:outline-none focus-visible:ring-2 focus-visible:ring-pos rounded"
+        className="absolute -top-1 left-1/2 -translate-x-1/2 z-30 min-w-[40px] min-h-[40px] flex flex-col items-center justify-center group cursor-pointer transition-transform hover:scale-125 focus:outline-none focus-visible:ring-2 focus-visible:ring-pos rounded"
       >
         <span
           className={`text-sm sm:text-base font-bold transition-colors ${
-            direcaoAtiva === 'north' ? 'text-pos' : 'text-ink3 group-hover:text-pos'
+            direcaoAtiva === "north"
+              ? "text-pos"
+              : "text-ink3 group-hover:text-pos"
           }`}
         >
           N
         </span>
         <span
           className={`w-1.5 h-1.5 rounded-full mt-0.5 transition-all ${
-            direcaoAtiva === 'north'
-              ? 'bg-pos shadow-[0_0_8px_rgb(var(--pos))]'
-              : 'bg-pos/40'
+            direcaoAtiva === "north"
+              ? "bg-pos shadow-[0_0_8px_rgb(var(--pos))]"
+              : "bg-pos/40"
           }`}
         />
       </button>
@@ -1433,23 +1619,23 @@ function CompassStage({
       {/* Marcador LESTE (L) */}
       <button
         type="button"
-        onMouseEnter={() => onActivate('east')}
-        onClick={() => onActivate('east')}
+        onMouseEnter={() => onActivate("east")}
+        onClick={() => onActivate("east")}
         aria-label="Focar Leste: Guia DAS do mês"
-        className="absolute right-1.5 top-1/2 -translate-y-1/2 z-30 flex items-center gap-1 group cursor-pointer transition-transform hover:scale-125 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"
+        className="absolute -right-1 top-1/2 -translate-y-1/2 z-30 min-w-[40px] min-h-[40px] flex items-center justify-center gap-1 group cursor-pointer transition-transform hover:scale-125 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"
       >
         <span
           className={`w-1.5 h-1.5 rounded-full transition-all ${
-            direcaoAtiva === 'east'
-              ? 'bg-accent shadow-[0_0_8px_rgb(var(--accent))]'
-              : 'bg-accent/40'
+            direcaoAtiva === "east"
+              ? "bg-accent shadow-[0_0_8px_rgb(var(--accent))]"
+              : "bg-accent/40"
           }`}
         />
         <span
           className={`text-sm sm:text-base font-bold transition-colors ${
-            direcaoAtiva === 'east'
-              ? 'text-accent'
-              : 'text-ink3 group-hover:text-accent'
+            direcaoAtiva === "east"
+              ? "text-accent"
+              : "text-ink3 group-hover:text-accent"
           }`}
         >
           L
@@ -1459,21 +1645,23 @@ function CompassStage({
       {/* Marcador SUL (S) */}
       <button
         type="button"
-        onMouseEnter={() => onActivate('south')}
-        onClick={() => onActivate('south')}
+        onMouseEnter={() => onActivate("south")}
+        onClick={() => onActivate("south")}
         aria-label="Focar Sul: Preço certo, sem prejuízo"
-        className="absolute bottom-1 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center group cursor-pointer transition-transform hover:scale-125 focus:outline-none focus-visible:ring-2 focus-visible:ring-pos rounded"
+        className="absolute -bottom-1 left-1/2 -translate-x-1/2 z-30 min-w-[40px] min-h-[40px] flex flex-col items-center justify-center group cursor-pointer transition-transform hover:scale-125 focus:outline-none focus-visible:ring-2 focus-visible:ring-pos rounded"
       >
         <span
           className={`w-1.5 h-1.5 rounded-full mb-0.5 transition-all ${
-            direcaoAtiva === 'south'
-              ? 'bg-pos shadow-[0_0_8px_rgb(var(--pos))]'
-              : 'bg-pos/40'
+            direcaoAtiva === "south"
+              ? "bg-pos shadow-[0_0_8px_rgb(var(--pos))]"
+              : "bg-pos/40"
           }`}
         />
         <span
           className={`text-sm sm:text-base font-bold transition-colors ${
-            direcaoAtiva === 'south' ? 'text-pos' : 'text-ink3 group-hover:text-pos'
+            direcaoAtiva === "south"
+              ? "text-pos"
+              : "text-ink3 group-hover:text-pos"
           }`}
         >
           S
@@ -1483,38 +1671,38 @@ function CompassStage({
       {/* Marcador OESTE (O) */}
       <button
         type="button"
-        onMouseEnter={() => onActivate('west')}
-        onClick={() => onActivate('west')}
+        onMouseEnter={() => onActivate("west")}
+        onClick={() => onActivate("west")}
         aria-label="Focar Oeste: Resultado do mês"
-        className="absolute left-1.5 top-1/2 -translate-y-1/2 z-30 flex items-center gap-1 group cursor-pointer transition-transform hover:scale-125 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"
+        className="absolute -left-1 top-1/2 -translate-y-1/2 z-30 min-w-[40px] min-h-[40px] flex items-center justify-center gap-1 group cursor-pointer transition-transform hover:scale-125 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"
       >
         <span
           className={`text-sm sm:text-base font-bold transition-colors ${
-            direcaoAtiva === 'west'
-              ? 'text-accent'
-              : 'text-ink3 group-hover:text-accent'
+            direcaoAtiva === "west"
+              ? "text-accent"
+              : "text-ink3 group-hover:text-accent"
           }`}
         >
           O
         </span>
         <span
           className={`w-1.5 h-1.5 rounded-full transition-all ${
-            direcaoAtiva === 'west'
-              ? 'bg-accent shadow-[0_0_8px_rgb(var(--accent))]'
-              : 'bg-accent/40'
+            direcaoAtiva === "west"
+              ? "bg-accent shadow-[0_0_8px_rgb(var(--accent))]"
+              : "bg-accent/40"
           }`}
         />
       </button>
 
       {/* Prato 3D Tátil da Bússola (Alvo de inclinação) */}
       <div
-        className="relative z-20 w-[78%] h-[78%] rounded-full flex items-center justify-center bg-surface/85 backdrop-blur-sm will-change-transform"
+        className="relative z-20 w-[78%] h-[78%] rounded-full flex items-center justify-center bg-surface/95 will-change-transform"
         style={{
-          border: '1px solid var(--card-border)',
+          border: "1px solid var(--card-border)",
           boxShadow: `var(--card-highlight), 0 12px 36px rgba(0, 0, 0, 0.35), 0 0 24px ${activeConfig.glowVar}`,
           transition: isInteracting
-            ? 'transform 0.12s ease-out, box-shadow 0.3s ease'
-            : 'transform 0.5s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.5s ease',
+            ? "transform 0.12s ease-out, box-shadow 0.3s ease"
+            : "transform 0.5s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.5s ease",
           transform: `perspective(1400px) rotateX(${activeTilt.rotateX}deg) rotateY(${activeTilt.rotateY}deg) rotateZ(${activeTilt.rotateZ}deg) scale(${activeTilt.scale})`,
         }}
       >
@@ -1534,11 +1722,13 @@ function CompassStage({
         <img
           src="/brand/logo-icon-light.png"
           alt="Bússola Norteia MEI"
+          decoding="async"
           className="block dark:hidden w-[86%] h-[86%] object-contain relative z-10 pointer-events-none select-none opacity-95"
         />
         <img
           src="/brand/logo-icon-dark.png"
           alt="Bússola Norteia MEI"
+          decoding="async"
           className="hidden dark:block w-[86%] h-[86%] object-contain relative z-10 pointer-events-none select-none drop-shadow-[0_2px_18px_rgb(var(--pos)/0.25)]"
         />
       </div>

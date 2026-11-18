@@ -194,7 +194,11 @@ html.theme-transition *::after {
   .glass { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { scroll-behavior: auto !important; }
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }
 
 /* Barra de rolagem discreta */
@@ -281,4 +285,90 @@ html.theme-transition *::after {
     inset 3px 3px 7px rgba(4, 9, 18, 0.72),
     inset -3px -3px 7px rgba(38, 58, 90, 0.22) !important;
 }
+
+/* Controle deslizante tátil para simuladores da landing — usa apenas tokens do sistema */
+.norteia-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  min-height: 44px;
+  background: transparent;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.norteia-range:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+.norteia-range::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 9999px;
+  background: rgb(var(--sunken));
+  border: 1px solid var(--card-border);
+}
+.norteia-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -7px;
+  border-radius: 9999px;
+  background: rgb(var(--accent));
+  border: 2px solid rgb(var(--surface));
+  box-shadow: 0 2px 6px rgba(14, 23, 38, 0.28);
+  transition: transform 150ms cubic-bezier(0.2, 0, 0, 1), background-color 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+.norteia-range:hover::-webkit-slider-thumb {
+  background: rgb(var(--accent-hover));
+  transform: scale(1.08);
+}
+.norteia-range::-moz-range-track {
+  height: 8px;
+  border-radius: 9999px;
+  background: rgb(var(--sunken));
+  border: 1px solid var(--card-border);
+}
+.norteia-range::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background: rgb(var(--accent));
+  border: 2px solid rgb(var(--surface));
+  box-shadow: 0 2px 6px rgba(14, 23, 38, 0.28);
+  transition: transform 150ms cubic-bezier(0.2, 0, 0, 1), background-color 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+.norteia-range:hover::-moz-range-thumb {
+  background: rgb(var(--accent-hover));
+  transform: scale(1.08);
+}
+@media (pointer: coarse) {
+  .norteia-range::-webkit-slider-thumb {
+    width: 24px;
+    height: 24px;
+    margin-top: -9px;
+  }
+  .norteia-range::-moz-range-thumb {
+    width: 24px;
+    height: 24px;
+  }
+}
+
+/* Encaixe por seções no deslizar mobile da Landing Page */
+@media (max-width: 1023px) {
+  html.landing-mobile-snap {
+    scroll-snap-type: y proximity;
+    scroll-padding-top: 0.5rem;
+  }
+  html.landing-mobile-snap .mobile-snap-section {
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.landing-mobile-snap {
+    scroll-snap-type: none;
+  }
+}
+
 

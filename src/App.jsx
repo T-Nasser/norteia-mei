@@ -1,29 +1,39 @@
-import { useEffect } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { ThemeProvider } from './components/ThemeProvider';
 import { ToastProvider } from './components/Toast';
 import { StoreProvider, useStore } from './data/store';
 import { UIProvider } from './components/UIContext';
-import { Layout } from './components/Layout';
 import { ScreenStatus } from './components/ui';
-import { SearchDialog } from './components/SearchDialog';
-import { QuickRegisterDrawer } from './components/QuickRegisterDrawer';
-import { AssistantDrawer } from './components/AssistantDrawer';
-import { ImportStatementModal } from './components/ImportStatementModal';
-import { AccountantConsentModal } from './components/AccountantConsentModal';
-import { ServiceModal } from './components/ServiceModal';
-import { AuthPage } from './features/auth/AuthPage';
 import { LandingPage } from './features/landing/LandingPage';
-import { InicioPage } from './features/inicio/InicioPage';
-import { PrecoCertoPage } from './features/precoCerto/PrecoCertoPage';
-import { DasPage } from './features/das/DasPage';
-import { NotasPage } from './features/notas/NotasPage';
-import { FinanceiroPage } from './features/financeiro/FinanceiroPage';
-import { ClientesPage } from './features/clientes/ClientesPage';
-import { ContadoresPage } from './features/contadores/ContadoresPage';
-import { ConfiguracoesPage } from './features/configuracoes/ConfiguracoesPage';
 import { pageVariants } from './lib/motion';
+
+const Layout = lazy(() => import('./components/Layout').then((m) => ({ default: m.Layout })));
+const SearchDialog = lazy(() => import('./components/SearchDialog').then((m) => ({ default: m.SearchDialog })));
+const QuickRegisterDrawer = lazy(() => import('./components/QuickRegisterDrawer').then((m) => ({ default: m.QuickRegisterDrawer })));
+const AssistantDrawer = lazy(() => import('./components/AssistantDrawer').then((m) => ({ default: m.AssistantDrawer })));
+const ImportStatementModal = lazy(() => import('./components/ImportStatementModal').then((m) => ({ default: m.ImportStatementModal })));
+const AccountantConsentModal = lazy(() => import('./components/AccountantConsentModal').then((m) => ({ default: m.AccountantConsentModal })));
+const ServiceModal = lazy(() => import('./components/ServiceModal').then((m) => ({ default: m.ServiceModal })));
+
+const AuthPage = lazy(() => import('./features/auth/AuthPage').then((m) => ({ default: m.AuthPage })));
+const InicioPage = lazy(() => import('./features/inicio/InicioPage').then((m) => ({ default: m.InicioPage })));
+const PrecoCertoPage = lazy(() => import('./features/precoCerto/PrecoCertoPage').then((m) => ({ default: m.PrecoCertoPage })));
+const DasPage = lazy(() => import('./features/das/DasPage').then((m) => ({ default: m.DasPage })));
+const NotasPage = lazy(() => import('./features/notas/NotasPage').then((m) => ({ default: m.NotasPage })));
+const FinanceiroPage = lazy(() => import('./features/financeiro/FinanceiroPage').then((m) => ({ default: m.FinanceiroPage })));
+const ClientesPage = lazy(() => import('./features/clientes/ClientesPage').then((m) => ({ default: m.ClientesPage })));
+const ContadoresPage = lazy(() => import('./features/contadores/ContadoresPage').then((m) => ({ default: m.ContadoresPage })));
+const ConfiguracoesPage = lazy(() => import('./features/configuracoes/ConfiguracoesPage').then((m) => ({ default: m.ConfiguracoesPage })));
+
+function RouteFallback() {
+  return (
+    <div className="min-h-screen bg-page text-ink3 flex items-center justify-center text-aux">
+      Carregando...
+    </div>
+  );
+}
 
 function PageFrame({ children }) {
   const location = useLocation();
@@ -54,20 +64,23 @@ function AppRoutes() {
 
   if (!autenticado) {
     return (
-      <Routes>
-        <Route
-          path="/"
-          element={emOnboarding ? <Navigate to="/entrar" replace /> : <LandingPage />}
-        />
-        <Route path="/entrar" element={<AuthPage />} />
-        <Route path="/apresentacao" element={<LandingPage />} />
-        <Route path="*" element={<Navigate to={emOnboarding ? '/entrar' : '/'} replace />} />
-      </Routes>
+      <Suspense fallback={<RouteFallback />}>
+        <Routes>
+          <Route
+            path="/"
+            element={emOnboarding ? <Navigate to="/entrar" replace /> : <LandingPage />}
+          />
+          <Route path="/entrar" element={<AuthPage />} />
+          <Route path="/apresentacao" element={<LandingPage />} />
+          <Route path="*" element={<Navigate to={emOnboarding ? '/entrar' : '/'} replace />} />
+        </Routes>
+      </Suspense>
     );
   }
 
   return (
-    <Routes>
+    <Suspense fallback={<RouteFallback />}>
+      <Routes>
       <Route path="/apresentacao" element={<LandingPage />} />
       <Route
         path="/*"
@@ -109,6 +122,7 @@ function AppRoutes() {
         }
       />
     </Routes>
+    </Suspense>
   );
 }
 
