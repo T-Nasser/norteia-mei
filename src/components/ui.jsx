@@ -96,6 +96,7 @@ export function StatusChip({ tone = 'neutral', children, icon: CustomIcon, class
 
 /** Campo de formulário: rótulo acima, ajuda abaixo em texto auxiliar, erro em vermelho com ícone. */
 export function Field({ label, htmlFor, help, error, optional, children, className = '' }) {
+  const feedbackId = htmlFor ? `${htmlFor}-feedback` : undefined;
   return (
     <div className={`flex flex-col gap-1.5 ${className}`}>
       {label && (
@@ -106,12 +107,12 @@ export function Field({ label, htmlFor, help, error, optional, children, classNa
       )}
       {children}
       {error ? (
-        <p role="alert" className="text-aux text-risk inline-flex items-center gap-1.5 mt-0.5">
+        <p id={feedbackId} role="alert" className="text-aux text-risk inline-flex items-center gap-1.5 mt-0.5">
           <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           <span>{error}</span>
         </p>
       ) : (
-        help && <p className="text-aux text-ink3">{help}</p>
+        help && <p id={feedbackId} className="text-aux text-ink3">{help}</p>
       )}
     </div>
   );

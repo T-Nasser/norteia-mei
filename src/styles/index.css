@@ -14,7 +14,7 @@
   --line: 226 231 238;          /* #E2E7EE */
   --ink: 31 45 61;              /* #1F2D3D */
   --ink-2: 68 86 107;           /* #44566B */
-  --ink-3: 102 120 140;         /* #66788C */
+  --ink-3: 82 99 119;           /* #526377 — >= 4.5:1 sobre --page e --sunken */
   --accent: 29 78 137;          /* #1D4E89 */
   --accent-hover: 22 61 108;    /* #163D6C */
   --accent-soft: 232 240 250;   /* #E8F0FA */
@@ -168,7 +168,7 @@ html.theme-transition *::after {
   .btn-dashed:hover { border-color: rgb(var(--accent) / 0.6); background: rgb(var(--accent) / 0.04); }
 
   .input {
-    @apply w-full rounded-ctl bg-surface text-ink placeholder:text-ink3 text-body;
+    @apply w-full rounded-ctl bg-surface text-ink placeholder:text-ink3 text-[16px] sm:text-body;
     min-height: 44px;
     padding: 0 12px;
     border: 1px solid var(--card-border);
@@ -176,7 +176,7 @@ html.theme-transition *::after {
     transition: box-shadow 150ms, border-color 150ms;
   }
   .input:hover { border-color: rgb(var(--accent) / 0.35); }
-  .input:focus { outline: none; border-color: rgb(var(--accent) / 0.8); box-shadow: 0 0 0 3px rgb(var(--accent) / 0.16); }
+  .input:focus { outline: 2px solid transparent; outline-offset: 2px; border-color: rgb(var(--accent) / 0.8); box-shadow: 0 0 0 3px rgb(var(--accent) / 0.16); }
   .input[aria-invalid='true'] { border-color: rgb(var(--risk)); }
   textarea.input { padding: 10px 12px; min-height: 88px; }
 
@@ -199,4 +199,9 @@ html.theme-transition *::after {
 
 /* Barra de rolagem discreta */
 .scroll-thin { scrollbar-width: thin; scrollbar-color: rgb(var(--ink-3) / 0.35) transparent; }
+
+@keyframes pilarProgress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
 
