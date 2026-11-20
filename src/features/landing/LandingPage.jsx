@@ -849,7 +849,7 @@ export function LandingPage() {
         id="hero-compass-stage"
         onMouseEnter={() => setPausado(true)}
         onMouseLeave={() => setPausado(false)}
-        className="mobile-snap-section relative w-full min-h-[100dvh] lg:h-[100dvh] lg:min-h-[640px] lg:max-h-[1040px] flex flex-col justify-between items-center overflow-hidden px-4 sm:px-6 lg:px-8 pt-[max(0.5rem,env(safe-area-inset-top))] pb-3"
+        className="mobile-snap-section relative w-full min-h-[100dvh] lg:h-[100dvh] lg:min-h-[640px] lg:max-h-[1040px] flex flex-col justify-between items-center overflow-hidden px-4 sm:px-6 lg:px-8 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
       >
         {/* Luzes atmosféricas sutis (estáticas para evitar repintura de blur no scroll) */}
         <div

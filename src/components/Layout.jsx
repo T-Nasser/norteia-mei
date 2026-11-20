@@ -248,11 +248,16 @@ export function Layout({ children }) {
          ===================================================================== */}
       <header
         className={`sticky top-0 z-40 transition-all duration-200 ${
-          rolou ? 'glass py-2.5 shadow-sm' : 'bg-transparent py-3 sm:py-4'
+          rolou
+            ? 'glass pt-[calc(0.625rem+env(safe-area-inset-top))] pb-2.5 shadow-sm'
+            : 'bg-transparent pt-[calc(0.75rem+env(safe-area-inset-top))] pb-3 sm:pt-[calc(1rem+env(safe-area-inset-top))] sm:pb-4'
         }`}
         style={rolou ? { borderBottom: '1px solid var(--glass-border)' } : undefined}
       >
-        <div ref={headerContainerRef} className="w-full max-w-7xl mx-auto px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3 min-w-0">
+        <div
+          ref={headerContainerRef}
+          className="w-full max-w-7xl mx-auto pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:px-6 flex items-center justify-between gap-2 sm:gap-3 min-w-0"
+        >
           {/* Esquerda: Logo com texto ao lado + selo Exemplo ao lado da logo + dados do usuário abaixo */}
           <div className="flex items-center gap-2 shrink-0">
             <div className="inline-grid items-start shrink-0">
@@ -701,7 +706,9 @@ export function Layout({ children }) {
         return (
           <div
             className={`lg:hidden fixed right-4 z-30 flex flex-col items-end gap-2 transition-all duration-200 ${
-              temBarraPrecoCerto ? 'bottom-[130px]' : 'bottom-20'
+              temBarraPrecoCerto
+                ? 'bottom-[calc(130px+env(safe-area-inset-bottom))]'
+                : 'bottom-[calc(5rem+env(safe-area-inset-bottom))]'
             }`}
           >
             <AnimatePresence>
@@ -755,7 +762,7 @@ export function Layout({ children }) {
 
       <nav
         aria-label="Navegação inferior"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-16 glass grid grid-cols-5 items-center px-1"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 min-h-[4rem] h-[calc(4rem+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)] glass grid grid-cols-5 items-center px-1"
         style={{ borderTop: '1px solid var(--glass-border)' }}
       >
         {[
@@ -901,7 +908,7 @@ export function Layout({ children }) {
             </button>
             <button
               type="button"
-              onClick={() => { setMaisAberto(false); sair(); navigate('/entrar'); }}
+              onClick={() => { setMaisAberto(false); sair(); navigate('/'); }}
               className="card p-3.5 w-full flex items-center gap-3 text-body font-medium text-risk hover:bg-risk-soft/40"
             >
               <LogOut className="w-5 h-5" />
