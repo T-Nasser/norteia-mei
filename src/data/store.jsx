@@ -443,6 +443,12 @@ export function StoreProvider({ children }) {
       dispensarPasso(id) {
         update((d) => ({ ...d, proximosPassosDispensados: [...(d.proximosPassosDispensados || []), id] }));
       },
+      restaurarPasso(id) {
+        update((d) => ({
+          ...d,
+          proximosPassosDispensados: (d.proximosPassosDispensados || []).filter((item) => item !== id),
+        }));
+      },
       salvarPreferencias(p) {
         update((d) => ({ ...d, preferencias: { ...d.preferencias, ...p, avisos: { ...d.preferencias?.avisos, ...(p.avisos || {}) } } }));
       },

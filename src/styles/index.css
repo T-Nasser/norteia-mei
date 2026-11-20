@@ -97,12 +97,15 @@
   }
   ::selection { background: rgb(var(--accent) / 0.22); }
   /* Foco por teclado: anel luminoso de 2 px na cor de destaque */
+  :focus:not(:focus-visible) {
+    outline: none;
+  }
   :focus-visible {
     outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
     border-radius: 10px;
   }
-  button { -webkit-tap-highlight-color: transparent; }
+  a, button { -webkit-tap-highlight-color: transparent; }
   /* Oculta o ícone nativo duplicado de mostrar senha do Edge / Windows */
   input::-ms-reveal,
   input::-ms-clear {
@@ -146,7 +149,12 @@ html.theme-transition *::after {
     @apply inline-flex items-center justify-center gap-2 rounded-ctl text-body font-medium select-none whitespace-nowrap;
     min-height: 40px;
     padding: 0 16px;
-    transition: background-color 150ms, border-color 150ms, box-shadow 150ms, color 150ms, transform 150ms;
+    transition:
+      background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
   }
   .btn:disabled { @apply opacity-50 cursor-not-allowed; }
   .btn-primary { @apply bg-primary text-primary-ink hover:bg-primary-hover active:bg-primary-pressed; }
@@ -264,26 +272,43 @@ html.theme-transition *::after {
 }
 
 .auth-neu-btn {
-  border: 1px solid rgba(255, 255, 255, 0.55) !important;
+  border: 1px solid rgba(31, 45, 61, 0.08) !important;
   box-shadow:
-    5px 5px 12px rgba(31, 45, 61, 0.11),
-    -5px -5px 12px rgba(255, 255, 255, 0.92) !important;
+    4px 4px 10px rgba(31, 45, 61, 0.10),
+    -4px -4px 10px rgba(255, 255, 255, 0.85) !important;
 }
 .dark .auth-neu-btn {
-  border: 1px solid rgba(169, 190, 220, 0.12) !important;
+  border: 1px solid rgba(169, 190, 220, 0.14) !important;
   box-shadow:
-    5px 5px 14px rgba(4, 9, 18, 0.62),
-    -4px -4px 10px rgba(38, 58, 90, 0.24) !important;
+    4px 4px 12px rgba(4, 9, 18, 0.58),
+    -3px -3px 8px rgba(38, 58, 90, 0.22) !important;
+}
+.auth-neu-btn:not(:disabled):hover {
+  transform: translateY(-1px);
+  box-shadow:
+    6px 6px 14px rgba(31, 45, 61, 0.12),
+    -5px -5px 12px rgba(255, 255, 255, 0.9) !important;
+}
+.dark .auth-neu-btn:not(:disabled):hover {
+  border-color: rgba(169, 190, 220, 0.24) !important;
+  box-shadow:
+    6px 6px 16px rgba(4, 9, 18, 0.66),
+    -4px -4px 10px rgba(45, 68, 105, 0.28) !important;
 }
 .auth-neu-btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.985);
   box-shadow:
-    inset 3px 3px 7px rgba(31, 45, 61, 0.14),
-    inset -3px -3px 7px rgba(255, 255, 255, 0.9) !important;
+    1px 1px 3px rgba(31, 45, 61, 0.12),
+    -1px -1px 3px rgba(255, 255, 255, 0.6) !important;
 }
 .dark .auth-neu-btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.985);
   box-shadow:
-    inset 3px 3px 7px rgba(4, 9, 18, 0.72),
-    inset -3px -3px 7px rgba(38, 58, 90, 0.22) !important;
+    1px 1px 4px rgba(4, 9, 18, 0.72),
+    -1px -1px 3px rgba(38, 58, 90, 0.18) !important;
+}
+.auth-neu-btn:focus:not(:focus-visible) {
+  outline: none;
 }
 
 /* Controle deslizante tátil para simuladores da landing — usa apenas tokens do sistema */

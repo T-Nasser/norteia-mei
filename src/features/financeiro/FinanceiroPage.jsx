@@ -25,20 +25,48 @@ export function FinanceiroPage() {
   const { toast } = useToast();
   const location = useLocation();
 
-  const [aba, setAba] = useState('receitas'); // receitas | despesas | resumo | simulador
+  const [aba, setAba] = useState(() => {
+    const a = new URLSearchParams(location.search).get('aba');
+    return a === 'receitas' || a === 'despesas' || a === 'resumo' || a === 'simulador'
+      ? a
+      : 'receitas';
+  }); // receitas | despesas | resumo | simulador
   const [busca, setBusca] = useState('');
   const [periodo, setPeriodo] = useState('mes'); // mes | ano | todos
-  const [mesRef, setMesRef] = useState(() => derived?.mk || '');
+  const [mesRef, setMesRef] = useState(() => {
+    const m = new URLSearchParams(location.search).get('mes');
+    if (m && /^\d{4}-\d{2}$/.test(m)) return m;
+    return derived?.mk || '';
+  });
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const a = params.get('aba');
     if (a === 'receitas' || a === 'despesas' || a === 'resumo' || a === 'simulador') setAba(a);
+    const m = params.get('mes');
+    if (m && /^\d{4}-\d{2}$/.test(m)) setMesRef(m);
     if (params.get('importar') === '1') setImportarExtratoAberto(true);
     if (params.get('registrar')) {
       abrirRegistrar(params.get('registrar') === 'despesa' ? 'despesa' : 'receita');
     }
   }, [location.search, abrirRegistrar, setImportarExtratoAberto]);
+
+  const mesEscolhidoHook = mesRef || derived?.mk || '';
+  const despesasList = data?.despesas;
+  const despesasPorCategoria = useMemo(() => {
+    if (!despesasList || !mesEscolhidoHook) return [];
+    const despMes = doMes(despesasList, mesEscolhidoHook);
+    const map = {};
+    let total = 0;
+    for (const d of despMes) {
+      const cat = d.categoria || 'Outros';
+      map[cat] = (map[cat] || 0) + (Number(d.valor) || 0);
+      total += Number(d.valor) || 0;
+    }
+    return Object.entries(map)
+      .map(([categoria, valor]) => ({ categoria, valor, parte: total ? valor / total : 0 }))
+      .sort((a, b) => b.valor - a.valor);
+  }, [despesasList, mesEscolhidoHook]);
 
   if (!data || !derived) return null;
 
@@ -62,26 +90,12 @@ export function FinanceiroPage() {
     .filter((d) => !term || normalize(`${d.descricao} ${d.categoria || ''}`).includes(term))
     .sort((a, b) => (a.data < b.data ? 1 : -1));
 
-  // Resumo do mês selecionado + série de 12 meses + despesas por categoria em lista ordenada
+  // Resumo do mês selecionado + série de 12 meses
   const resMes = resultadoMes(data.receitas, data.despesas, mesEscolhido);
   const serie12 = mesesOpcoes.map((m) => ({
     ...m,
     ...resultadoMes(data.receitas, data.despesas, m.key),
   }));
-
-  const despesasPorCategoria = useMemo(() => {
-    const despMes = doMes(data.despesas, mesEscolhido);
-    const map = {};
-    let total = 0;
-    for (const d of despMes) {
-      const cat = d.categoria || 'Outros';
-      map[cat] = (map[cat] || 0) + (Number(d.valor) || 0);
-      total += Number(d.valor) || 0;
-    }
-    return Object.entries(map)
-      .map(([categoria, valor]) => ({ categoria, valor, parte: total ? valor / total : 0 }))
-      .sort((a, b) => b.valor - a.valor);
-  }, [data.despesas, mesEscolhido]);
 
   const abrirComprovante = async (id) => {
     const arq = await repository.obterArquivo(id);
@@ -97,9 +111,9 @@ export function FinanceiroPage() {
   const labelOrigem = (id) => ORIGENS.find((o) => o.id === id)?.label || 'Não informada';
 
   return (
-    <motion.div variants={stagger(0.04)} initial="hidden" animate="show" className="space-y-6">
+    <div className="space-y-6">
       {/* Cabeçalho e ações principais ("Importar extrato" ao lado de "Registrar") */}
-      <motion.div variants={rise} className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <h1 className="text-page font-semibold text-ink mt-0.5">Receitas e despesas</h1>
           <p className="text-body text-ink2 mt-0.5">
@@ -133,10 +147,10 @@ export function FinanceiroPage() {
             <span>Registrar venda</span>
           </button>
         </div>
-      </motion.div>
+      </div>
 
       {/* Abas: Receitas | Despesas | Resumo do mês | Simulador de limite */}
-      <motion.div variants={rise} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="overflow-x-auto max-w-full pb-1 -mx-1 px-1">
           <div className="inline-flex p-1 rounded-ctl bg-sunken min-w-max" role="tablist">
             {[
@@ -178,7 +192,7 @@ export function FinanceiroPage() {
             </select>
           </div>
         )}
-      </motion.div>
+      </div>
 
       {aba === 'simulador' ? (
         <SimuladorPage embedded />
@@ -186,7 +200,7 @@ export function FinanceiroPage() {
         /* ===================================================================
            ABA: RESUMO DO MÊS (números grandes, gráfico de 12 meses e lista ordenada)
            =================================================================== */
-        <motion.div variants={rise} className="space-y-6">
+        <div key="tab-resumo" className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="card p-6 space-y-1">
               <p className="label-caps">O que entrou ({fmtCompetencia(mesEscolhido)})</p>
@@ -255,12 +269,12 @@ export function FinanceiroPage() {
               )}
             </section>
           </div>
-        </motion.div>
+        </div>
       ) : (
         /* ===================================================================
            ABAS: RECEITAS E DESPESAS (busca, filtro por período e lista)
            =================================================================== */
-        <motion.div variants={rise} className="space-y-4">
+        <div key="tab-lista" className="space-y-4">
           <div className="card p-4 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
             <div className="sm:col-span-8">
               <Field label="Buscar lançamento" htmlFor="fin-busca">
@@ -541,13 +555,11 @@ export function FinanceiroPage() {
               </div>
             </div>
           )}
-        </motion.div>
+        </div>
       )}
 
-      <motion.div variants={rise}>
-        <FixedOrientationBlock />
-      </motion.div>
-    </motion.div>
+      <FixedOrientationBlock />
+    </div>
   );
 }
 
