@@ -195,7 +195,13 @@ const PARALLAX_SPRING = { stiffness: 92, damping: 24, mass: 0.32 };
 function useBidirectionalLayer(
   smoothProgress,
   prefersReducedMotion,
-  { enterY = 60, exitY = -40, enterScale = 1, exitScale = 1, minOpacity = 0.28 } = {},
+  {
+    enterY = 60,
+    exitY = -40,
+    enterScale = 1,
+    exitScale = 1,
+    minOpacity = 0.28,
+  } = {},
 ) {
   const y = useTransform(
     smoothProgress,
@@ -432,7 +438,8 @@ export function LandingDetails({ onAbrirDemo, prefersReducedMotion }) {
     SIGLAS_TRADUZIDAS[0];
 
   // Cálculos reais da Calculadora Preço Certo
-  const exemploBase = EXEMPLOS_PRECO_CERTO[exemploKey] || EXEMPLOS_PRECO_CERTO.A;
+  const exemploBase =
+    EXEMPLOS_PRECO_CERTO[exemploKey] || EXEMPLOS_PRECO_CERTO.A;
   const entradaPreco = useMemo(
     () => ({ ...exemploBase, lucro: lucroDesejado }),
     [exemploBase, lucroDesejado],
@@ -571,7 +578,8 @@ export function LandingDetails({ onAbrirDemo, prefersReducedMotion }) {
                   id="titulo-manifesto"
                   className="text-[26px] sm:text-[36px] lg:text-[42px] leading-[1.15] sm:leading-[1.12] font-semibold text-ink tracking-tight max-w-[20ch]"
                 >
-                  Você abriu o MEI para trabalhar no que sabe — não para decifrar siglas.
+                  Você abriu o MEI para trabalhar no que sabe — não para
+                  decifrar siglas.
                 </h2>
 
                 <p className="text-[15px] sm:text-[16px] leading-relaxed text-ink2 max-w-[60ch]">
@@ -716,7 +724,10 @@ export function LandingDetails({ onAbrirDemo, prefersReducedMotion }) {
                             {siglaAtiva.termoClaro}
                           </h4>
                         </div>
-                        <StatusChip tone={siglaAtiva.quandoTone} className="num">
+                        <StatusChip
+                          tone={siglaAtiva.quandoTone}
+                          className="num"
+                        >
                           {siglaAtiva.quandoLabel}
                         </StatusChip>
                       </div>
@@ -830,7 +841,9 @@ export function LandingDetails({ onAbrirDemo, prefersReducedMotion }) {
                 {abaBancada === "preco" && (
                   <motion.div
                     key="preco"
-                    initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+                    initial={
+                      prefersReducedMotion ? false : { opacity: 0, y: 6 }
+                    }
                     animate={{ opacity: 1, y: 0 }}
                     exit={
                       prefersReducedMotion ? undefined : { opacity: 0, y: -4 }
@@ -904,7 +917,8 @@ export function LandingDetails({ onAbrirDemo, prefersReducedMotion }) {
                             }
                             className="w-full min-h-[38px] px-3 py-1.5 rounded-ctl bg-sunken/70 hover:bg-sunken border border-line text-aux font-medium text-accent transition-colors num"
                           >
-                            Aplicar preço sugerido ({money(calcPreco.precoSugerido)})
+                            Aplicar preço sugerido (
+                            {money(calcPreco.precoSugerido)})
                           </button>
                         </div>
                       </div>
@@ -1090,7 +1104,8 @@ export function LandingDetails({ onAbrirDemo, prefersReducedMotion }) {
                             {calcPreco.composicao.taxasPct > 0 && (
                               <span className="inline-flex items-center gap-1.5">
                                 <span className="w-2 h-2 rounded-full bg-warn" />
-                                Taxas {Math.round(calcPreco.composicao.taxasPct)}%
+                                Taxas{" "}
+                                {Math.round(calcPreco.composicao.taxasPct)}%
                               </span>
                             )}
                             <span className="inline-flex items-center gap-1.5">
@@ -1113,7 +1128,10 @@ export function LandingDetails({ onAbrirDemo, prefersReducedMotion }) {
                           onClick={() => onAbrirDemo("/preco-certo")}
                           className="btn btn-primary btn-sm self-start sm:self-auto"
                         >
-                          <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                          <Sparkles
+                            className="w-3.5 h-3.5"
+                            aria-hidden="true"
+                          />
                           <span>Calcular com meus custos</span>
                         </button>
                       </div>
@@ -1124,7 +1142,9 @@ export function LandingDetails({ onAbrirDemo, prefersReducedMotion }) {
                 {abaBancada === "das" && (
                   <motion.div
                     key="das"
-                    initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+                    initial={
+                      prefersReducedMotion ? false : { opacity: 0, y: 6 }
+                    }
                     animate={{ opacity: 1, y: 0 }}
                     exit={
                       prefersReducedMotion ? undefined : { opacity: 0, y: -4 }
@@ -1302,10 +1322,7 @@ export function LandingDetails({ onAbrirDemo, prefersReducedMotion }) {
                               {regimeDas.detalhe}
                             </p>
                           </div>
-                          <StatusChip
-                            tone="warn"
-                            className="shrink-0 num"
-                          >
+                          <StatusChip tone="warn" className="shrink-0 num">
                             Vence dia {fiscalConfig.diaVencimentoDAS}
                           </StatusChip>
                         </div>
@@ -1394,7 +1411,9 @@ export function LandingDetails({ onAbrirDemo, prefersReducedMotion }) {
                 {abaBancada === "balcao" && (
                   <motion.div
                     key="balcao"
-                    initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+                    initial={
+                      prefersReducedMotion ? false : { opacity: 0, y: 6 }
+                    }
                     animate={{ opacity: 1, y: 0 }}
                     exit={
                       prefersReducedMotion ? undefined : { opacity: 0, y: -4 }
@@ -1589,7 +1608,8 @@ export function LandingDetails({ onAbrirDemo, prefersReducedMotion }) {
 
                             <div className="pt-3 border-t border-line flex flex-wrap items-center justify-between gap-2 text-aux text-ink3">
                               <span>
-                                Saídas prontas: PDF formatado · WhatsApp · E-mail
+                                Saídas prontas: PDF formatado · WhatsApp ·
+                                E-mail
                               </span>
                               <span className="num">Emitido no celular</span>
                             </div>
@@ -1654,7 +1674,9 @@ export function LandingDetails({ onAbrirDemo, prefersReducedMotion }) {
                                   </p>
                                 </div>
                                 <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
-                                  <StatusChip tone="pos">Identificado</StatusChip>
+                                  <StatusChip tone="pos">
+                                    Identificado
+                                  </StatusChip>
                                   <span
                                     className={`text-body font-semibold num ${
                                       formatoSelecionado.valorExemplo >= 0
@@ -1735,8 +1757,8 @@ export function LandingDetails({ onAbrirDemo, prefersReducedMotion }) {
                 Cada rotina no seu tempo, sem acúmulo no fim do ano
               </h2>
               <p className="text-body text-ink2">
-                O Norteia acompanha o ritmo natural de quem empreende sozinho: do
-                balcão diário ao calendário anual do CNPJ.
+                O Norteia acompanha o ritmo natural de quem empreende sozinho:
+                do balcão diário ao calendário anual do CNPJ.
               </p>
             </motion.div>
 
@@ -1852,51 +1874,51 @@ export function LandingDetails({ onAbrirDemo, prefersReducedMotion }) {
                 style={compromissosLayer}
                 className="rounded-card bg-sunken/45 border border-line p-4 sm:p-6 grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 will-change-transform"
               >
-              <div className="flex items-start gap-3">
-                <div className="icon-tile w-9 h-9 mt-0.5">
-                  <HardDrive className="w-4 h-4" aria-hidden="true" />
+                <div className="flex items-start gap-3">
+                  <div className="icon-tile w-9 h-9 mt-0.5">
+                    <HardDrive className="w-4 h-4" aria-hidden="true" />
+                  </div>
+                  <div className="space-y-1">
+                    <h3 className="text-body font-semibold text-ink">
+                      Dados salvos no seu dispositivo
+                    </h3>
+                    <p className="text-aux text-ink2 leading-relaxed">
+                      Funciona como aplicativo instalável (PWA) e guarda seus
+                      lançamentos e arquivos importados localmente no navegador.
+                    </p>
+                  </div>
                 </div>
-                <div className="space-y-1">
-                  <h3 className="text-body font-semibold text-ink">
-                    Dados salvos no seu dispositivo
-                  </h3>
-                  <p className="text-aux text-ink2 leading-relaxed">
-                    Funciona como aplicativo instalável (PWA) e guarda seus
-                    lançamentos e arquivos importados localmente no navegador.
-                  </p>
-                </div>
-              </div>
 
-              <div className="flex items-start gap-3">
-                <div className="icon-tile w-9 h-9 mt-0.5">
-                  <Compass className="w-4 h-4" aria-hidden="true" />
+                <div className="flex items-start gap-3">
+                  <div className="icon-tile w-9 h-9 mt-0.5">
+                    <Compass className="w-4 h-4" aria-hidden="true" />
+                  </div>
+                  <div className="space-y-1">
+                    <h3 className="text-body font-semibold text-ink">
+                      Orienta sem nunca obrigar
+                    </h3>
+                    <p className="text-aux text-ink2 leading-relaxed">
+                      Avisos preventivos explicam o próximo passo em linguagem
+                      simples — sem bloquear sua rotina nem usar tom punitivo.
+                    </p>
+                  </div>
                 </div>
-                <div className="space-y-1">
-                  <h3 className="text-body font-semibold text-ink">
-                    Orienta sem nunca obrigar
-                  </h3>
-                  <p className="text-aux text-ink2 leading-relaxed">
-                    Avisos preventivos explicam o próximo passo em linguagem
-                    simples — sem bloquear sua rotina nem usar tom punitivo.
-                  </p>
-                </div>
-              </div>
 
-              <div className="flex items-start gap-3">
-                <div className="icon-tile w-9 h-9 mt-0.5">
-                  <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+                <div className="flex items-start gap-3">
+                  <div className="icon-tile w-9 h-9 mt-0.5">
+                    <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+                  </div>
+                  <div className="space-y-1">
+                    <h3 className="text-body font-semibold text-ink">
+                      Regras centrais e apoio opcional
+                    </h3>
+                    <p className="text-aux text-ink2 leading-relaxed num">
+                      Limites e prazos de {fiscalConfig.anoReferencia} reunidos
+                      em uma fonte única, com diretório opcional para consultar
+                      um contador.
+                    </p>
+                  </div>
                 </div>
-                <div className="space-y-1">
-                  <h3 className="text-body font-semibold text-ink">
-                    Regras centrais e apoio opcional
-                  </h3>
-                  <p className="text-aux text-ink2 leading-relaxed num">
-                    Limites e prazos de {fiscalConfig.anoReferencia} reunidos em
-                    uma fonte única, com diretório opcional para consultar um
-                    contador.
-                  </p>
-                </div>
-              </div>
               </motion.div>
             </div>
           </section>
@@ -1953,10 +1975,7 @@ export function LandingDetails({ onAbrirDemo, prefersReducedMotion }) {
                 </div>
 
                 <div className="lg:col-span-5 flex flex-col sm:flex-row lg:flex-col xl:flex-row flex-wrap items-stretch sm:items-center lg:items-stretch xl:items-center justify-end gap-3">
-                  <Link
-                    to="/entrar?aba=criar"
-                    className="btn btn-primary"
-                  >
+                  <Link to="/entrar?aba=criar" className="btn btn-primary">
                     <UserPlus className="w-4 h-4" aria-hidden="true" />
                     <span>Criar conta gratuita</span>
                   </Link>

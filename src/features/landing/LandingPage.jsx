@@ -933,7 +933,7 @@ export function LandingPage() {
                 aria-label="Acesso e exploração"
                 className="flex items-center gap-2 sm:gap-2.5"
               >
-                <button
+                {/* <button
                   type="button"
                   onClick={() => abrirDemo("/")}
                   className="btn btn-ghost btn-sm hidden sm:inline-flex items-center gap-1.5"
@@ -943,7 +943,7 @@ export function LandingPage() {
                     aria-hidden="true"
                   />
                   <span>Testar exemplo</span>
-                </button>
+                </button> */}
 
                 <Link
                   to="/entrar?aba=criar"
@@ -1182,13 +1182,22 @@ export function LandingPage() {
                   </div>
                 </div>
 
-                <div className="space-y-3 sm:space-y-4">
+                <img
+                  src="/brand/norteia-mei-nome-branco.png"
+                  alt=""
+                  className="hidden dark:block h-28 w-auto object-contain opacity-95"
+                />
+                <img
+                  src="/brand/norteia-mei-nome.png"
+                  alt=""
+                  className="block dark:hidden h-28 w-auto object-contain opacity-95"
+                />
+                <div className="space-y-2 sm:space-y-4">
                   <h1 className="text-[32px] sm:text-[46px] lg:text-[54px] leading-[1.08] font-semibold text-ink tracking-[-0.025em] max-w-[16ch] mx-auto">
-                    Seu MEI com rumo, sem complicação.
+                    A Bússola que faltava pro seu MEI.
                   </h1>
-                  <p className="text-[15px] sm:text-[18px] leading-relaxed text-ink2 max-w-[44ch] mx-auto">
-                    Vendas no balcão, preço certo, recibos e obrigações do CNPJ —
-                    tudo guiado em linguagem simples.
+                  <p className="text-[15px] sm:text-[19px] leading-relaxed text-ink2 max-w-[46ch] mx-auto">
+                    Controle vendas, acerte no preço e mantenha o CNPJ em dia<br />Sem se perder na burocracia.
                   </p>
                 </div>
 
@@ -1467,7 +1476,9 @@ export function LandingPage() {
                             !prefersReducedMotion && faseHero === "bussola"
                           }
                           isPaused={rotacaoPausada}
-                          onProgressEnd={!isDesktop ? avancarDirecao : undefined}
+                          onProgressEnd={
+                            !isDesktop ? avancarDirecao : undefined
+                          }
                         />
                       </motion.div>
                     </AnimatePresence>
