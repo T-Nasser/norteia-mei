@@ -47,7 +47,11 @@ export function Layout({ children }) {
   const headerContainerRef = useRef(null);
 
   useEffect(() => {
-    const onScroll = () => setRolou(window.scrollY > 8);
+    const onScroll = () => {
+      const y = window.scrollY;
+      setRolou((prev) => (prev ? y > 4 : y > 16));
+    };
+    onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
@@ -247,12 +251,10 @@ export function Layout({ children }) {
           HEADER ESTILO PÍLULA (conforme imagem de referência enviada)
          ===================================================================== */}
       <header
-        className={`sticky top-0 z-40 transition-all duration-200 ${
-          rolou
-            ? 'glass pt-[calc(0.625rem+env(safe-area-inset-top))] pb-2.5 shadow-sm'
-            : 'bg-transparent pt-[calc(0.75rem+env(safe-area-inset-top))] pb-3 sm:pt-[calc(1rem+env(safe-area-inset-top))] sm:pb-4'
+        className={`sticky top-0 z-40 border-b transition-[background-color,border-color,box-shadow] duration-200 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-3 sm:pt-[calc(0.875rem+env(safe-area-inset-top))] sm:pb-3.5 ${
+          rolou ? 'glass shadow-sm' : 'bg-transparent border-transparent'
         }`}
-        style={rolou ? { borderBottom: '1px solid var(--glass-border)' } : undefined}
+        style={rolou ? { borderBottomColor: 'var(--glass-border)' } : undefined}
       >
         <div
           ref={headerContainerRef}
