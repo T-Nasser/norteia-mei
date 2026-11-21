@@ -30,6 +30,12 @@ export function derive(data, hoje = todayISO()) {
   const servicosAtivos = servicos.filter((s) => s.situacao !== 'concluido');
 
   // DAS
+  const guiasAno = guiasDoAno(ano, dasPagamentos, company, hoje);
+  const guiasAnoAnterior = guiasDoAno(ano - 1, dasPagamentos, company, hoje);
+  const guiasAbertas = [...guiasAnoAnterior, ...guiasAno].filter(
+    (g) => g.status === 'aberta' || g.status === 'atrasada',
+  );
+  const guiasAtrasadas = guiasAbertas.filter((g) => g.status === 'atrasada');
   const guia = guiaAtual(company, dasPagamentos, hoje);
   const diasParaVencer = guia ? diasAte(guia.vencimento, hoje) : null;
 
@@ -39,7 +45,7 @@ export function derive(data, hoje = todayISO()) {
   const diasDeclaracao = diasAte(dec.prazo, hoje);
   const declaracaoDestaque = dec.periodoAberto && !decEnviada && diasDeclaracao <= cfg.declaracao.diasDestaqueInicio + 90;
 
-  const base = { hoje, ano, mk, limite, acumulado, usado, zona, projecao, mes, receitasMes, aReceber, servicosConcluidosMes, servicosAtivos, guia, diasParaVencer, dec, decEnviada, diasDeclaracao, declaracaoDestaque, clienteById };
+  const base = { hoje, ano, mk, limite, acumulado, usado, zona, projecao, mes, receitasMes, aReceber, servicosConcluidosMes, servicosAtivos, guia, guiasAbertas, guiasAtrasadas, diasParaVencer, dec, decEnviada, diasDeclaracao, declaracaoDestaque, clienteById };
 
   const orientacoes = orientacoesAtivas(data, base);
   return {
@@ -97,14 +103,17 @@ export function orientacoesAtivas(data, d) {
   if (avisos.das !== false && !preferencias?.calendarioBaixadoEm) {
     out.push({ id: 'calendario', tipo: 'calendario', gravidade: 'info', titulo: 'Seus lembretes ainda não estão no seu calendário', texto: 'Baixe um arquivo com os vencimentos do DAS e o prazo da declaração e adicione ao calendário que você já usa.', acao: { label: 'Adicionar ao meu calendário', acaoId: 'baixar-calendario' } });
   }
-  if (avisos.limite !== false && d.usado >= 0.8) {
-    const faixa = d.usado >= 1 ? 100 : d.usado >= 0.95 ? 95 : 80;
+  const pctAtencao = Math.round(cfg.zonas.atencao * 100);
+  const pctLimite = Math.round(cfg.zonas.limite * 100);
+  const pctCritico = 95;
+  if (avisos.limite !== false && d.usado >= cfg.zonas.atencao) {
+    const faixa = d.usado >= cfg.zonas.limite ? pctLimite : d.usado >= 0.95 ? pctCritico : pctAtencao;
     const textos = {
-      80: `Você já usou ${pct(d.usado)} do limite do ano. Acompanhe de perto e planeje os próximos meses.`,
-      95: 'Você está muito perto do limite anual. Converse com um contador antes de aceitar novos serviços grandes.',
-      100: 'Você passou do limite anual do MEI. Há regras específicas para cada situação; fale com um contador para saber o que fazer.',
+      [pctAtencao]: `Você já usou ${pct(d.usado)} do limite do ano. Acompanhe de perto e planeje os próximos meses.`,
+      [pctCritico]: 'Você está muito perto do limite anual. Converse com um contador antes de aceitar novos serviços grandes.',
+      [pctLimite]: 'Você passou do limite anual do MEI. Há regras específicas para cada situação; fale com um contador para saber o que fazer.',
     };
-    out.push({ id: `limite-${faixa}-${d.ano}`, tipo: 'limite', gravidade: faixa === 80 ? 'atencao' : 'risco', titulo: `Limite anual: faixa de ${faixa}%`, texto: textos[faixa], acao: { label: 'Falar com um contador', acaoId: 'lead-contador' }, provisorio: true, limite: true });
+    out.push({ id: `limite-${faixa}-${d.ano}`, tipo: 'limite', gravidade: faixa === pctAtencao ? 'atencao' : 'risco', titulo: `Limite anual: faixa de ${faixa}%`, texto: textos[faixa], acao: { label: 'Falar com um contador', acaoId: 'lead-contador' }, provisorio: true, limite: true });
   }
   if (avisos.declaracao !== false && d.declaracaoDestaque) {
     out.push({ id: `dasn-${d.dec.ano}`, tipo: 'declaracao', gravidade: d.diasDeclaracao <= 15 ? 'atencao' : 'info', titulo: `Declaração anual de ${d.dec.ano}`, texto: `O prazo vai até ${fmtDayMonth(d.dec.prazo)}. Que tal começar a preparação agora?`, acao: { label: 'Preparar declaração', to: '/declaracao' } });

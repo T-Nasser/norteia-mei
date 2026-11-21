@@ -1,6 +1,6 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   Calculator,
   Plus,
@@ -22,14 +22,14 @@ import {
   Info,
   CopyPlus,
   RotateCcw,
-} from 'lucide-react';
-import { StatusChip, Modal, EmptyState, Banner } from '@/components/ui';
-import { AnimatedNumber } from '@/components/AnimatedNumber';
-import { useStore } from '@/data/store';
-import { composicaoDAS } from '@/data/calc';
-import { repository } from '@/data/repository';
-import { useUI } from '@/components/UIContext';
-import { useToast } from '@/components/Toast';
+} from "lucide-react";
+import { StatusChip, Modal, EmptyState, Banner } from "@/components/ui";
+import { AnimatedNumber } from "@/components/AnimatedNumber";
+import { useStore } from "@/data/store";
+import { composicaoDAS } from "@/data/calc";
+import { repository } from "@/data/repository";
+import { useUI } from "@/components/UIContext";
+import { useToast } from "@/components/Toast";
 import {
   PROFISSOES_PRECO_CERTO,
   OPCOES_ESFORCO,
@@ -44,73 +44,83 @@ import {
   calcularPrecoCerto,
   avaliarPrecoCobradoHoje,
   avaliarComparacaoMercado,
-} from './calcPrecoCerto';
-import { money, uid } from '@/lib/format';
-import { fmtDate } from '@/lib/dates';
-import { dur, ease } from '@/lib/motion';
-import { copyText } from '@/lib/download';
+} from "./calcPrecoCerto";
+import { money, uid } from "@/lib/format";
+import { fmtDate } from "@/lib/dates";
+import { dur, ease } from "@/lib/motion";
+import { copyText } from "@/lib/download";
 
 /** Textos exatos do botão de ajuda (?) da Seção 6 do adendo. */
 const TEXTOS_AJUDA = {
-  nome: 'Exemplos: Bolo de pote de brigadeiro, Corte masculino, Limpeza residencial, Criação de logotipo.',
-  tipo: 'Escolha Produto quando você entrega um item físico. Escolha Serviço quando você vende seu tempo e habilidade.',
-  profissao: 'Serve apenas para mostrar lembretes de gastos que costumam ser esquecidos na sua área.',
-  materiais: 'Some tudo que entra na produção: matéria-prima, embalagem, etiqueta, sacola, gás, produtos usados no atendimento.',
-  rendimento: 'Se a receita ou compra de material rende 20 unidades, digite 20. O sistema divide o material e o tempo por 20 automaticamente.',
-  tempo: 'Conte o tempo todo: preparo, execução, acabamento, limpeza, embalagem e atendimento ao cliente.',
-  valorHora: 'É quanto você quer receber por cada hora de trabalho. Esse valor paga o seu salário.',
-  esforco: 'Use quando o trabalho exige mais físico, atenção, risco ou responsabilidade do que o normal.',
-  taxas: 'Descontos cobrados na hora de receber: maquininha de cartão, aplicativo de entrega, plataforma ou comissão.',
-  lucro: 'É o que sobra para a empresa crescer e ter reserva, além do pagamento da sua hora de trabalho.',
-  precoHoje: 'Opcional. Serve para comparar seu preço atual com o preço calculado e ver se há prejuízo.',
-  mercado: 'Opcional. Coloque de 1 a 3 preços cobrados por concorrentes para ver se o seu preço está dentro da realidade.',
+  nome: "Exemplos: Bolo de pote de brigadeiro, Corte masculino, Limpeza residencial, Criação de logotipo.",
+  tipo: "Escolha Produto quando você entrega um item físico. Escolha Serviço quando você vende seu tempo e habilidade.",
+  profissao:
+    "Serve apenas para mostrar lembretes de gastos que costumam ser esquecidos na sua área.",
+  materiais:
+    "Some tudo que entra na produção: matéria-prima, embalagem, etiqueta, sacola, gás, produtos usados no atendimento.",
+  rendimento:
+    "Se a receita ou compra de material rende 20 unidades, digite 20. O sistema divide o material e o tempo por 20 automaticamente.",
+  tempo:
+    "Conte o tempo todo: preparo, execução, acabamento, limpeza, embalagem e atendimento ao cliente.",
+  valorHora:
+    "É quanto você quer receber por cada hora de trabalho. Esse valor paga o seu salário.",
+  esforco:
+    "Use quando o trabalho exige mais físico, atenção, risco ou responsabilidade do que o normal.",
+  taxas:
+    "Descontos cobrados na hora de receber: maquininha de cartão, aplicativo de entrega, plataforma ou comissão.",
+  lucro:
+    "É o que sobra para a empresa crescer e ter reserva, além do pagamento da sua hora de trabalho.",
+  precoHoje:
+    "Opcional. Serve para comparar seu preço atual com o preço calculado e ver se há prejuízo.",
+  mercado:
+    "Opcional. Coloque de 1 a 3 preços cobrados por concorrentes para ver se o seu preço está dentro da realidade.",
 };
 
 const PASSOS_WIZARD = [
-  { num: 1, titulo: 'O que você vende' },
-  { num: 2, titulo: 'Material' },
-  { num: 3, titulo: 'Mão de obra' },
-  { num: 4, titulo: 'Taxas e lucro' },
+  { num: 1, titulo: "O que você vende" },
+  { num: 2, titulo: "Material" },
+  { num: 3, titulo: "Mão de obra" },
+  { num: 4, titulo: "Taxas e lucro" },
 ];
 
-const PC_MODO_TABS = ['calcular', 'salvos'];
+const PC_MODO_TABS = ["calcular", "salvos"];
 const EXEMPLOS_LISTA = Object.entries(EXEMPLOS_PRECO_CERTO);
 
 function criarEstadoInicial() {
   return {
     id: null,
-    nome: '',
-    tipo: 'produto',
-    profissao: '',
+    nome: "",
+    tipo: "produto",
+    profissao: "",
     semMaterial: false,
-    itensMaterial: [{ id: uid('mat'), nome: '', valor: '' }],
+    itensMaterial: [{ id: uid("mat"), nome: "", valor: "" }],
     rendimento: 1,
     horas: 1,
     minutos: 0,
     valorHora: 25,
-    esforcoOpcao: 'normal',
+    esforcoOpcao: "normal",
     ajusteEsforco: 0,
     taxas: 0,
     taxaFixa: 0,
     lucro: 20,
-    precoCobradoHoje: '',
-    precosMercado: ['', '', ''],
+    precoCobradoHoje: "",
+    precosMercado: ["", "", ""],
   };
 }
 
 const LABELS_AJUDA = {
-  nome: 'Nome do produto ou serviço',
-  tipo: 'Tipo: Produto ou Serviço',
-  profissao: 'Profissão',
-  materiais: 'Custo de materiais',
-  rendimento: 'Quantidade produzida',
-  tempo: 'Tempo gasto',
-  valorHora: 'Valor da hora de trabalho',
-  esforco: 'Ajuste pelo esforço',
-  taxas: 'Taxas da venda',
-  lucro: 'Lucro desejado',
-  precoHoje: 'Teste do prejuízo',
-  mercado: 'Comparação com o mercado',
+  nome: "Nome do produto ou serviço",
+  tipo: "Tipo: Produto ou Serviço",
+  profissao: "Profissão",
+  materiais: "Custo de materiais",
+  rendimento: "Quantidade produzida",
+  tempo: "Tempo gasto",
+  valorHora: "Valor da hora de trabalho",
+  esforco: "Ajuste pelo esforço",
+  taxas: "Taxas da venda",
+  lucro: "Lucro desejado",
+  precoHoje: "Teste do prejuízo",
+  mercado: "Comparação com o mercado",
 };
 
 /** Botão de ajuda (?) acessível com área de toque 40x40px, contraste AA e nota inline. */
@@ -129,8 +139,8 @@ const HelpToggle = memo(function HelpToggle({ id, abertoId, setAbertoId }) {
       <span
         className={`w-7 h-7 rounded-full inline-flex items-center justify-center text-xs transition-colors ${
           aberto
-            ? 'bg-accent text-primary-ink'
-            : 'bg-sunken text-ink3 hover:text-ink hover:bg-line'
+            ? "bg-accent text-primary-ink"
+            : "bg-sunken text-ink3 hover:text-ink hover:bg-line"
         }`}
       >
         <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
@@ -139,14 +149,19 @@ const HelpToggle = memo(function HelpToggle({ id, abertoId, setAbertoId }) {
   );
 });
 
-const HelpNote = memo(function HelpNote({ id, texto, abertoId, prefersReducedMotion }) {
+const HelpNote = memo(function HelpNote({
+  id,
+  texto,
+  abertoId,
+  prefersReducedMotion,
+}) {
   return (
     <AnimatePresence initial={false}>
       {abertoId === id && (
         <motion.div
           id={`help-note-${id}`}
           initial={prefersReducedMotion ? false : { opacity: 0, height: 0 }}
-          animate={{ opacity: 1, height: 'auto' }}
+          animate={{ opacity: 1, height: "auto" }}
           exit={prefersReducedMotion ? undefined : { opacity: 0, height: 0 }}
           transition={{ duration: prefersReducedMotion ? 0 : 0.16, ease }}
           className="overflow-hidden"
@@ -182,41 +197,49 @@ const SavedPriceCard = memo(function SavedPriceCard({
       layout={!prefersReducedMotion}
       initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.97, y: 6 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
-      exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.95, y: -4 }}
+      exit={
+        prefersReducedMotion ? undefined : { opacity: 0, scale: 0.95, y: -4 }
+      }
       transition={{ duration: prefersReducedMotion ? 0 : dur.fast, ease }}
-      style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 220px' }}
+      style={{ contentVisibility: "auto", containIntrinsicSize: "auto 220px" }}
       className="card auth-neu-card card-hover p-5 flex flex-col justify-between gap-4 min-w-0"
     >
       <div className="space-y-3">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <h3 className="text-card font-semibold text-ink truncate">{item.nome}</h3>
+            <h3 className="text-card font-semibold text-ink truncate">
+              {item.nome}
+            </h3>
             <p className="text-aux text-ink3 mt-0.5 num">
               Atualizado em {fmtDate(item.atualizadoEm || item.criadoEm)}
             </p>
           </div>
           <StatusChip
-            tone={item.tipo === 'servico' ? 'info' : 'pos'}
+            tone={item.tipo === "servico" ? "info" : "pos"}
             className="shrink-0"
           >
-            {item.tipo === 'servico' ? 'Serviço' : 'Produto'}
+            {item.tipo === "servico" ? "Serviço" : "Produto"}
           </StatusChip>
         </div>
 
         <div className="rounded-ctl bg-sunken/50 p-3.5 grid grid-cols-2 gap-3 border border-line/70 num">
           <div>
             <p className="text-aux text-ink3">Preço para cobrar</p>
-            <p className="text-[20px] font-semibold text-ink mt-0.5">{money(precoVit)}</p>
+            <p className="text-[20px] font-semibold text-ink mt-0.5">
+              {money(precoVit)}
+            </p>
             {precoVit !== precoSug && (
               <p className="text-[11px] text-ink3">Exato: {money(precoSug)}</p>
             )}
           </div>
           <div>
             <p className="text-aux text-ink3">Preço mínimo</p>
-            <p className="text-[18px] font-semibold text-warn mt-0.5">{money(precoMin)}</p>
+            <p className="text-[18px] font-semibold text-warn mt-0.5">
+              {money(precoMin)}
+            </p>
             <p className="text-[11px] text-ink3">
               Lucro {item.lucro ?? 20}%
-              {ganhoHora > 0 ? ` · ${money(ganhoHora)}/h` : ''}
+              {ganhoHora > 0 ? ` · ${money(ganhoHora)}/h` : ""}
             </p>
           </div>
         </div>
@@ -283,8 +306,8 @@ const SavedPriceCard = memo(function SavedPriceCard({
 
 /** Formata minutos em texto amigável (ex: "12 min" ou "1h 30min"). */
 function formatarMinutos(min) {
-  if (!Number.isFinite(min) || min <= 0) return '0 min';
-  if (min < 1) return `${min.toFixed(1).replace('.', ',')} min`;
+  if (!Number.isFinite(min) || min <= 0) return "0 min";
+  if (min < 1) return `${min.toFixed(1).replace(".", ",")} min`;
   const totalMin = Math.round(min);
   const h = Math.floor(totalMin / 60);
   const m = totalMin % 60;
@@ -294,15 +317,23 @@ function formatarMinutos(min) {
 }
 
 export function PrecoCertoPage() {
-  const { data, sessao, salvarPrecoCerto, duplicarPrecoCerto, removerPrecoCerto, trocarModo } =
-    useStore();
+  const {
+    data,
+    sessao,
+    salvarPrecoCerto,
+    duplicarPrecoCerto,
+    removerPrecoCerto,
+    trocarModo,
+  } = useStore();
   const { setServicoModal } = useUI();
   const { toast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const prefersReducedMotion = useReducedMotion();
 
-  const abaUrl = searchParams.get('aba');
-  const [abaAtiva, setAbaAtiva] = useState(abaUrl === 'salvos' ? 'salvos' : 'calcular');
+  const abaUrl = searchParams.get("aba");
+  const [abaAtiva, setAbaAtiva] = useState(
+    abaUrl === "salvos" ? "salvos" : "calcular",
+  );
   const [passo, setPasso] = useState(1); // 1..4 ou 5 (resultado completo)
   const [direcaoPasso, setDirecaoPasso] = useState(1);
   const [ajudaAberta, setAjudaAberta] = useState(null);
@@ -327,15 +358,15 @@ export function PrecoCertoPage() {
 
   // Auxiliar "Calcular quanto vale minha hora" (rotina semanal intuitiva + custos fixos + DAS)
   const [calcHoraAberto, setCalcHoraAberto] = useState(false);
-  const [metaMensalHora, setMetaMensalHora] = useState('3200');
-  const [custosFixosMes, setCustosFixosMes] = useState('0');
+  const [metaMensalHora, setMetaMensalHora] = useState("3200");
+  const [custosFixosMes, setCustosFixosMes] = useState("0");
   const [diasSemanaHora, setDiasSemanaHora] = useState(5);
   const [horasDiaHora, setHorasDiaHora] = useState(6);
-  const [horasMesCustom, setHorasMesCustom] = useState('');
+  const [horasMesCustom, setHorasMesCustom] = useState("");
 
   // Aba "Meus preços": busca, filtro por tipo e modal de exclusão
-  const [buscaSalvos, setBuscaSalvos] = useState('');
-  const [filtroTipoSalvos, setFiltroTipoSalvos] = useState('todos'); // todos | produto | servico
+  const [buscaSalvos, setBuscaSalvos] = useState("");
+  const [filtroTipoSalvos, setFiltroTipoSalvos] = useState("todos"); // todos | produto | servico
   const [itemParaExcluir, setItemParaExcluir] = useState(null);
 
   const matInputRefs = useRef({});
@@ -351,18 +382,18 @@ export function PrecoCertoPage() {
 
   // Sincroniza parâmetros da URL (?aba=salvos ou ?aba=calcular&novo=1)
   useEffect(() => {
-    const abaParam = searchParams.get('aba');
-    const novoParam = searchParams.get('novo');
-    if (abaParam === 'salvos') {
-      setAbaAtiva('salvos');
-    } else if (abaParam === 'calcular') {
-      setAbaAtiva('calcular');
-      if (novoParam === '1') {
+    const abaParam = searchParams.get("aba");
+    const novoParam = searchParams.get("novo");
+    if (abaParam === "salvos") {
+      setAbaAtiva("salvos");
+    } else if (abaParam === "calcular") {
+      setAbaAtiva("calcular");
+      if (novoParam === "1") {
         const limpo = criarEstadoInicial();
         setForm(limpo);
         setDirecaoPasso(-1);
         setPasso(1);
-        setSearchParams({ aba: 'calcular' }, { replace: true });
+        setSearchParams({ aba: "calcular" }, { replace: true });
       }
     }
   }, [searchParams, setSearchParams]);
@@ -385,7 +416,7 @@ export function PrecoCertoPage() {
 
   // Teste do prejuízo (calculado apenas na visão de resultado)
   const avaliacaoHoje = useMemo(() => {
-    if (abaAtiva !== 'calcular' || passo !== 5) return null;
+    if (abaAtiva !== "calcular" || passo !== 5) return null;
     const val = parseNum(form.precoCobradoHoje, 0);
     if (!val || val <= 0) return null;
     return avaliarPrecoCobradoHoje(val, resultado, {
@@ -393,11 +424,19 @@ export function PrecoCertoPage() {
       taxaFixa: form.taxaFixa,
       lucro: form.lucro,
     });
-  }, [abaAtiva, passo, form.precoCobradoHoje, form.taxas, form.taxaFixa, form.lucro, resultado]);
+  }, [
+    abaAtiva,
+    passo,
+    form.precoCobradoHoje,
+    form.taxas,
+    form.taxaFixa,
+    form.lucro,
+    resultado,
+  ]);
 
   // Comparação com o mercado (calculada apenas na visão de resultado)
   const avaliacaoMercado = useMemo(() => {
-    if (abaAtiva !== 'calcular' || passo !== 5) return null;
+    if (abaAtiva !== "calcular" || passo !== 5) return null;
     const nums = (form.precosMercado || []).map((p) => parseNum(p, 0));
     return avaliarComparacaoMercado(nums, resultado, {
       tipo: form.tipo,
@@ -438,24 +477,27 @@ export function PrecoCertoPage() {
   const materiaisSugeridos = useMemo(
     () =>
       profissaoInfo?.materiaisSugeridos || [
-        'Embalagem',
-        'Deslocamento',
-        'Gás / energia',
-        'Perdas na produção',
+        "Embalagem",
+        "Deslocamento",
+        "Gás / energia",
+        "Perdas na produção",
       ],
     [profissaoInfo],
   );
 
   const dasValor = useMemo(
     () =>
-      composicaoDAS(data?.company?.atividade, data?.company?.atividadesSecundarias).total,
+      composicaoDAS(
+        data?.company?.atividade,
+        data?.company?.atividadesSecundarias,
+      ).total,
     [data?.company?.atividade, data?.company?.atividadesSecundarias],
   );
 
   // Auxiliar "Calcular quanto vale minha hora"
   const horasMesEstimadas = useMemo(() => {
     const custom = parseNum(horasMesCustom, 0);
-    if (horasMesCustom !== '' && custom > 0) return custom;
+    if (horasMesCustom !== "" && custom > 0) return custom;
     return Math.max(1, Math.round(diasSemanaHora * 4.3 * horasDiaHora));
   }, [diasSemanaHora, horasDiaHora, horasMesCustom]);
 
@@ -472,24 +514,28 @@ export function PrecoCertoPage() {
     return { salarioHora, fixosHora, totalHora, horasMes: h };
   }, [metaMensalHora, custosFixosMes, horasMesEstimadas]);
 
-  const labelUnidade = form.tipo === 'servico' ? 'por serviço' : 'por unidade';
-  const labelUnidadeCurto = form.tipo === 'servico' ? 'serviço' : 'unidade';
+  const labelUnidade = form.tipo === "servico" ? "por serviço" : "por unidade";
+  const labelUnidadeCurto = form.tipo === "servico" ? "serviço" : "unidade";
 
-  const handleTabKeyDown = useCallback((e, items, currentId, onSelect, idPrefix) => {
-    const idx = items.indexOf(currentId);
-    if (idx === -1) return;
-    let nextIdx = null;
-    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % items.length;
-    else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + items.length) % items.length;
-    else if (e.key === 'Home') nextIdx = 0;
-    else if (e.key === 'End') nextIdx = items.length - 1;
-    if (nextIdx !== null) {
-      e.preventDefault();
-      const targetId = items[nextIdx];
-      onSelect(targetId);
-      document.getElementById(`${idPrefix}-${targetId}`)?.focus();
-    }
-  }, []);
+  const handleTabKeyDown = useCallback(
+    (e, items, currentId, onSelect, idPrefix) => {
+      const idx = items.indexOf(currentId);
+      if (idx === -1) return;
+      let nextIdx = null;
+      if (e.key === "ArrowRight") nextIdx = (idx + 1) % items.length;
+      else if (e.key === "ArrowLeft")
+        nextIdx = (idx - 1 + items.length) % items.length;
+      else if (e.key === "Home") nextIdx = 0;
+      else if (e.key === "End") nextIdx = items.length - 1;
+      if (nextIdx !== null) {
+        e.preventDefault();
+        const targetId = items[nextIdx];
+        onSelect(targetId);
+        document.getElementById(`${idPrefix}-${targetId}`)?.focus();
+      }
+    },
+    [],
+  );
 
   const trocarAbaModo = useCallback(
     (novaAba) => {
@@ -508,26 +554,26 @@ export function PrecoCertoPage() {
       } else if (passo === 2) {
         if (resultado.erros.rendimento) {
           toast(resultado.erros.rendimento);
-          document.getElementById('pc-rendimento')?.focus();
+          document.getElementById("pc-rendimento")?.focus();
           return;
         }
         irParaPassoComDirecao(3);
       } else if (passo === 3) {
         if (resultado.erros.tempo) {
           toast(resultado.erros.tempo);
-          document.getElementById('pc-horas')?.focus();
+          document.getElementById("pc-horas")?.focus();
           return;
         }
         if (resultado.erros.valorHora) {
           toast(resultado.erros.valorHora);
-          document.getElementById('pc-valor-hora')?.focus();
+          document.getElementById("pc-valor-hora")?.focus();
           return;
         }
         irParaPassoComDirecao(4);
       } else if (passo === 4) {
         if (resultado.erros.taxasLucro) {
           toast(resultado.erros.taxasLucro);
-          document.getElementById('pc-taxas')?.focus();
+          document.getElementById("pc-taxas")?.focus();
           return;
         }
         irParaPassoComDirecao(5);
@@ -546,7 +592,7 @@ export function PrecoCertoPage() {
   const irParaPasso = useCallback(
     (num) => {
       if (num === 2 && form.semMaterial) {
-        atualizarCampo('semMaterial', false);
+        atualizarCampo("semMaterial", false);
         irParaPassoComDirecao(2);
         return;
       }
@@ -556,38 +602,52 @@ export function PrecoCertoPage() {
       }
       irParaPassoComDirecao(num);
     },
-    [form.semMaterial, atualizarCampo, irParaPassoComDirecao, resultado.erros.taxasLucro, toast],
+    [
+      form.semMaterial,
+      atualizarCampo,
+      irParaPassoComDirecao,
+      resultado.erros.taxasLucro,
+      toast,
+    ],
   );
 
   // Gerenciamento de itens de material (Passo 2)
-  const adicionarItemMaterial = useCallback((nomeInicial = '', focarValor = false) => {
-    const novoId = uid('mat');
-    let targetId = novoId;
-    setForm((prev) => {
-      const lista = prev.itensMaterial || [];
-      if (nomeInicial) {
-        const vazioIdx = lista.findIndex(
-          (i) => !(i.nome || '').trim() && (i.valor === '' || i.valor === undefined || i.valor === null),
-        );
-        if (vazioIdx !== -1) {
-          targetId = lista[vazioIdx].id;
-          return {
-            ...prev,
-            itensMaterial: lista.map((item, idx) =>
-              idx === vazioIdx ? { ...item, nome: nomeInicial } : item,
-            ),
-          };
+  const adicionarItemMaterial = useCallback(
+    (nomeInicial = "", focarValor = false) => {
+      const novoId = uid("mat");
+      let targetId = novoId;
+      setForm((prev) => {
+        const lista = prev.itensMaterial || [];
+        if (nomeInicial) {
+          const vazioIdx = lista.findIndex(
+            (i) =>
+              !(i.nome || "").trim() &&
+              (i.valor === "" || i.valor === undefined || i.valor === null),
+          );
+          if (vazioIdx !== -1) {
+            targetId = lista[vazioIdx].id;
+            return {
+              ...prev,
+              itensMaterial: lista.map((item, idx) =>
+                idx === vazioIdx ? { ...item, nome: nomeInicial } : item,
+              ),
+            };
+          }
         }
+        return {
+          ...prev,
+          itensMaterial: [
+            ...lista,
+            { id: novoId, nome: nomeInicial, valor: "" },
+          ],
+        };
+      });
+      if (focarValor) {
+        setTimeout(() => matInputRefs.current[targetId]?.focus(), 60);
       }
-      return {
-        ...prev,
-        itensMaterial: [...lista, { id: novoId, nome: nomeInicial, valor: '' }],
-      };
-    });
-    if (focarValor) {
-      setTimeout(() => matInputRefs.current[targetId]?.focus(), 60);
-    }
-  }, []);
+    },
+    [],
+  );
 
   const atualizarItemMaterial = useCallback((id, campo, valor) => {
     setForm((prev) => ({
@@ -603,7 +663,10 @@ export function PrecoCertoPage() {
       const filtrados = (prev.itensMaterial || []).filter((i) => i.id !== id);
       return {
         ...prev,
-        itensMaterial: filtrados.length > 0 ? filtrados : [{ id: uid('mat'), nome: '', valor: '' }],
+        itensMaterial:
+          filtrados.length > 0
+            ? filtrados
+            : [{ id: uid("mat"), nome: "", valor: "" }],
       };
     });
   }, []);
@@ -611,12 +674,14 @@ export function PrecoCertoPage() {
   // Ações do resultado
   const handleSalvarPreco = useCallback(() => {
     if (!resultado.valido || resultado.precoSugerido <= 0) {
-      toast('Confira os campos em destaque antes de salvar.');
+      toast("Confira os campos em destaque antes de salvar.");
       return;
     }
     const nomeFinal =
-      (form.nome || '').trim() || (form.tipo === 'servico' ? 'Serviço sem nome' : 'Produto sem nome');
-    const primeiraVezNoDemo = sessao?.modo === 'demo' && !data?.preferencias?.jaSalvouPrecoCerto;
+      (form.nome || "").trim() ||
+      (form.tipo === "servico" ? "Serviço sem nome" : "Produto sem nome");
+    const primeiraVezNoDemo =
+      sessao?.modo === "demo" && !data?.preferencias?.jaSalvouPrecoCerto;
 
     const salvo = salvarPrecoCerto({
       ...form,
@@ -626,10 +691,18 @@ export function PrecoCertoPage() {
     setForm((prev) => ({ ...prev, id: salvo.id, nome: nomeFinal }));
     if (primeiraVezNoDemo) setAvisoDemoSalvo(true);
     toast(`"${nomeFinal}" salvo em Meus preços.`);
-  }, [resultado.valido, resultado.precoSugerido, form, sessao?.modo, data?.preferencias?.jaSalvouPrecoCerto, salvarPrecoCerto, toast]);
+  }, [
+    resultado.valido,
+    resultado.precoSugerido,
+    form,
+    sessao?.modo,
+    data?.preferencias?.jaSalvouPrecoCerto,
+    salvarPrecoCerto,
+    toast,
+  ]);
 
   const handleCopiarValor = useCallback(
-    async (valorNum, keyId = 'resultado') => {
+    async (valorNum, keyId = "resultado") => {
       if (!valorNum || valorNum <= 0) return;
       const texto = money(valorNum);
       await copyText(texto);
@@ -648,33 +721,45 @@ export function PrecoCertoPage() {
     (dadosItem = null) => {
       const nomeItem = dadosItem
         ? dadosItem.nome
-        : (form.nome || '').trim() || (form.tipo === 'servico' ? 'Novo serviço' : 'Novo produto');
+        : (form.nome || "").trim() ||
+          (form.tipo === "servico" ? "Novo serviço" : "Novo produto");
       const valorItem = dadosItem
-        ? dadosItem.resultados?.precoVitrine || dadosItem.resultados?.precoSugerido || 0
+        ? dadosItem.resultados?.precoVitrine ||
+          dadosItem.resultados?.precoSugerido ||
+          0
         : resultado.precoVitrine || resultado.precoSugerido;
 
       setServicoModal({
         titulo: nomeItem,
         valor: valorItem,
-        situacao: 'orcamento',
+        situacao: "orcamento",
       });
     },
-    [form.nome, form.tipo, resultado.precoVitrine, resultado.precoSugerido, setServicoModal],
+    [
+      form.nome,
+      form.tipo,
+      resultado.precoVitrine,
+      resultado.precoSugerido,
+      setServicoModal,
+    ],
   );
 
   const carregarExemplo = useCallback(
-    (chave = 'A') => {
+    (chave = "A") => {
       const ex = EXEMPLOS_PRECO_CERTO[chave] || EXEMPLOS_PRECO_CERTO.A;
       const novoEstado = {
         ...criarEstadoInicial(),
         ...ex,
         id: null,
-        itensMaterial: (ex.itensMaterial || []).map((m) => ({ ...m, id: uid('mat') })),
-        precosMercado: [...(ex.precosMercado || ['', '', ''])],
+        itensMaterial: (ex.itensMaterial || []).map((m) => ({
+          ...m,
+          id: uid("mat"),
+        })),
+        precosMercado: [...(ex.precosMercado || ["", "", ""])],
       };
       setForm(novoEstado);
       setExemplosAberto(false);
-      setAbaAtiva('calcular');
+      setAbaAtiva("calcular");
       setDirecaoPasso(1);
       setPasso(5);
       toast(`Exemplo "${ex.nome}" carregado.`);
@@ -688,19 +773,21 @@ export function PrecoCertoPage() {
       ...item,
       itensMaterial:
         item.itensMaterial && item.itensMaterial.length > 0
-          ? item.itensMaterial.map((m) => ({ ...m, id: m.id || uid('mat') }))
-          : [{ id: uid('mat'), nome: '', valor: '' }],
-      precosMercado: item.precosMercado || ['', '', ''],
+          ? item.itensMaterial.map((m) => ({ ...m, id: m.id || uid("mat") }))
+          : [{ id: uid("mat"), nome: "", valor: "" }],
+      precosMercado: item.precosMercado || ["", "", ""],
     });
-    setAbaAtiva('calcular');
+    setAbaAtiva("calcular");
     setDirecaoPasso(1);
     setPasso(5);
   }, []);
 
   const limparFormulario = useCallback(() => {
     const tinhaDados =
-      Boolean((form.nome || '').trim()) ||
-      (form.itensMaterial || []).some((m) => (m.nome || '').trim() || m.valor || m.precoPacote) ||
+      Boolean((form.nome || "").trim()) ||
+      (form.itensMaterial || []).some(
+        (m) => (m.nome || "").trim() || m.valor || m.precoPacote,
+      ) ||
       passo > 1;
     if (tinhaDados) {
       setUltimoRascunhoLimpo({ form, passo });
@@ -720,7 +807,7 @@ export function PrecoCertoPage() {
     setForm(ultimoRascunhoLimpo.form);
     setPasso(ultimoRascunhoLimpo.passo || 1);
     setUltimoRascunhoLimpo(null);
-    toast('Cálculo anterior restaurado.');
+    toast("Cálculo anterior restaurado.");
   }, [ultimoRascunhoLimpo, toast]);
 
   const handleDuplicarSalvo = useCallback(
@@ -736,18 +823,23 @@ export function PrecoCertoPage() {
   const precosFiltrados = useMemo(() => {
     const q = buscaSalvos.trim().toLowerCase();
     return precosSalvos.filter((p) => {
-      if (filtroTipoSalvos !== 'todos' && (p.tipo || 'produto') !== filtroTipoSalvos) {
+      if (
+        filtroTipoSalvos !== "todos" &&
+        (p.tipo || "produto") !== filtroTipoSalvos
+      ) {
         return false;
       }
       if (!q) return true;
-      return (p.nome || '').toLowerCase().includes(q);
+      return (p.nome || "").toLowerCase().includes(q);
     });
   }, [precosSalvos, buscaSalvos, filtroTipoSalvos]);
 
   // Barra de progresso do wizard (0%..100%)
   const progressoPct = useMemo(() => {
     if (passo === 5) return 100;
-    const ativos = PASSOS_WIZARD.filter((p) => !(p.num === 2 && form.semMaterial));
+    const ativos = PASSOS_WIZARD.filter(
+      (p) => !(p.num === 2 && form.semMaterial),
+    );
     const idx = ativos.findIndex((p) => p.num === passo);
     if (idx === -1) return 25;
     return Math.round(((idx + 1) / (ativos.length + 1)) * 100);
@@ -771,7 +863,9 @@ export function PrecoCertoPage() {
   }, [avaliacaoMercado, resultado.precoSugerido]);
 
   const lucroNum =
-    form.lucro === undefined || form.lucro === null ? 20 : Math.max(0, parseNum(form.lucro, 0));
+    form.lucro === undefined || form.lucro === null
+      ? 20
+      : Math.max(0, parseNum(form.lucro, 0));
 
   const horasNum = Math.max(0, parseNum(form.horas, 0));
   const minutosNum = Math.max(0, parseNum(form.minutos, 0));
@@ -792,7 +886,7 @@ export function PrecoCertoPage() {
 
         <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto w-full sm:w-auto justify-between sm:justify-end">
           <div
-            className="grid grid-cols-2 p-1 rounded-ctl bg-sunken auth-neu-inset flex-1 sm:flex-none"
+            className="grid grid-cols-2 p-1 rounded-ctl page-neu-inset flex-1 sm:flex-none"
             role="tablist"
             aria-label="Modo do Preço Certo"
           >
@@ -800,22 +894,32 @@ export function PrecoCertoPage() {
               id="tab-pc-calcular"
               type="button"
               role="tab"
-              aria-selected={abaAtiva === 'calcular'}
+              aria-selected={abaAtiva === "calcular"}
               aria-controls="painel-pc"
-              tabIndex={abaAtiva === 'calcular' ? 0 : -1}
-              onClick={() => trocarAbaModo('calcular')}
-              onKeyDown={(e) => handleTabKeyDown(e, PC_MODO_TABS, abaAtiva, trocarAbaModo, 'tab-pc')}
+              tabIndex={abaAtiva === "calcular" ? 0 : -1}
+              onClick={() => trocarAbaModo("calcular")}
+              onKeyDown={(e) =>
+                handleTabKeyDown(
+                  e,
+                  PC_MODO_TABS,
+                  abaAtiva,
+                  trocarAbaModo,
+                  "tab-pc",
+                )
+              }
               className={`relative min-h-[36px] px-3 sm:px-4 py-1.5 rounded-ctl text-body font-medium whitespace-nowrap transition-colors duration-150 ${
-                abaAtiva === 'calcular' ? 'text-ink font-semibold' : 'text-ink2 hover:text-ink'
+                abaAtiva === "calcular"
+                  ? "text-ink font-semibold"
+                  : "text-ink2 hover:text-ink"
               }`}
             >
-              {abaAtiva === 'calcular' && (
+              {abaAtiva === "calcular" && (
                 <motion.span
                   layoutId="preco-certo-tab-pill"
                   transition={
                     prefersReducedMotion
                       ? { duration: 0 }
-                      : { type: 'spring', stiffness: 420, damping: 32 }
+                      : { type: "spring", stiffness: 420, damping: 32 }
                   }
                   className="absolute inset-0 rounded-ctl bg-surface border border-line/80 shadow-sm"
                   aria-hidden="true"
@@ -828,22 +932,32 @@ export function PrecoCertoPage() {
               id="tab-pc-salvos"
               type="button"
               role="tab"
-              aria-selected={abaAtiva === 'salvos'}
+              aria-selected={abaAtiva === "salvos"}
               aria-controls="painel-pc"
-              tabIndex={abaAtiva === 'salvos' ? 0 : -1}
-              onClick={() => trocarAbaModo('salvos')}
-              onKeyDown={(e) => handleTabKeyDown(e, PC_MODO_TABS, abaAtiva, trocarAbaModo, 'tab-pc')}
+              tabIndex={abaAtiva === "salvos" ? 0 : -1}
+              onClick={() => trocarAbaModo("salvos")}
+              onKeyDown={(e) =>
+                handleTabKeyDown(
+                  e,
+                  PC_MODO_TABS,
+                  abaAtiva,
+                  trocarAbaModo,
+                  "tab-pc",
+                )
+              }
               className={`relative min-h-[36px] px-3 sm:px-4 py-1.5 rounded-ctl text-body font-medium whitespace-nowrap inline-flex items-center justify-center gap-1.5 transition-colors duration-150 ${
-                abaAtiva === 'salvos' ? 'text-ink font-semibold' : 'text-ink2 hover:text-ink'
+                abaAtiva === "salvos"
+                  ? "text-ink font-semibold"
+                  : "text-ink2 hover:text-ink"
               }`}
             >
-              {abaAtiva === 'salvos' && (
+              {abaAtiva === "salvos" && (
                 <motion.span
                   layoutId="preco-certo-tab-pill"
                   transition={
                     prefersReducedMotion
                       ? { duration: 0 }
-                      : { type: 'spring', stiffness: 420, damping: 32 }
+                      : { type: "spring", stiffness: 420, damping: 32 }
                   }
                   className="absolute inset-0 rounded-ctl bg-surface border border-line/80 shadow-sm"
                   aria-hidden="true"
@@ -858,7 +972,7 @@ export function PrecoCertoPage() {
             </button>
           </div>
 
-          {abaAtiva === 'calcular' && (
+          {abaAtiva === "calcular" && (
             <button
               type="button"
               onClick={limparFormulario}
@@ -877,11 +991,15 @@ export function PrecoCertoPage() {
 
       {/* Aviso orientativo: ferramenta dá um norte, decisão final é do MEI */}
       <div className="rounded-ctl bg-sunken/55 border border-line/80 px-3.5 py-2.5 flex items-start gap-2.5 text-aux text-ink2">
-        <Info className="w-4 h-4 text-accent shrink-0 mt-0.5" aria-hidden="true" />
+        <Info
+          className="w-4 h-4 text-accent shrink-0 mt-0.5"
+          aria-hidden="true"
+        />
         <p className="leading-snug">
-          <strong className="text-ink font-medium">Orientação de preço:</strong> esta ferramenta
-          serve para dar um norte do seu preço com base nos custos informados. O valor final
-          cobrado é sempre uma decisão sua (MEI).
+          <strong className="text-ink font-medium">Orientação de preço:</strong>{" "}
+          esta ferramenta serve para dar um norte do seu preço com base nos
+          custos informados. O valor final cobrado é sempre uma decisão sua
+          (MEI).
         </p>
       </div>
 
@@ -909,7 +1027,7 @@ export function PrecoCertoPage() {
       )}
 
       {/* Aviso de salvamento no modo de exemplo */}
-      {avisoDemoSalvo && sessao?.modo === 'demo' && (
+      {avisoDemoSalvo && sessao?.modo === "demo" && (
         <Banner
           tone="info"
           title="Salvo neste navegador"
@@ -917,23 +1035,27 @@ export function PrecoCertoPage() {
           action={
             <button
               type="button"
-              onClick={() => trocarModo('real')}
+              onClick={() => trocarModo("real")}
               className="btn btn-primary auth-neu-btn btn-sm"
             >
               Começar com meus dados
             </button>
           }
         >
-          Seus preços ficam salvos neste navegador. Para usar com os seus próprios dados, escolha
-          &ldquo;Começar com meus dados&rdquo;.
+          Seus preços ficam salvos neste navegador. Para usar com os seus
+          próprios dados, escolha &ldquo;Começar com meus dados&rdquo;.
         </Banner>
       )}
 
       {/* =====================================================================
           PAINEL PRINCIPAL (Calcular | Meus preços)
          ===================================================================== */}
-      <div id="painel-pc" role="tabpanel" aria-labelledby={`tab-pc-${abaAtiva}`}>
-        {abaAtiva === 'calcular' ? (
+      <div
+        id="painel-pc"
+        role="tabpanel"
+        aria-labelledby={`tab-pc-${abaAtiva}`}
+      >
+        {abaAtiva === "calcular" ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* COLUNA ESQUERDA (8 colunas): Passos 1..4 + Resultado */}
             <div className="lg:col-span-8 space-y-5 min-w-0">
@@ -942,9 +1064,13 @@ export function PrecoCertoPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5">
                     <span className="label-caps text-accent">
-                      {passo <= 4 ? `Passo ${passo} de 4` : 'Resultado do cálculo'}
+                      {passo <= 4
+                        ? `Passo ${passo} de 4`
+                        : "Resultado do cálculo"}
                     </span>
-                    <span className="text-[11px] text-ink3 num">{progressoPct}%</span>
+                    <span className="text-[11px] text-ink3 num">
+                      {progressoPct}%
+                    </span>
                   </div>
 
                   <button
@@ -954,7 +1080,9 @@ export function PrecoCertoPage() {
                     className="text-aux text-accent hover:underline inline-flex items-center gap-1 font-medium min-h-[32px] px-1.5 rounded-ctl"
                   >
                     <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>{exemplosAberto ? 'Fechar exemplos' : 'Testar um exemplo'}</span>
+                    <span>
+                      {exemplosAberto ? "Fechar exemplos" : "Testar um exemplo"}
+                    </span>
                   </button>
                 </div>
 
@@ -966,8 +1094,11 @@ export function PrecoCertoPage() {
                   <motion.div
                     initial={false}
                     animate={{ scaleX: progressoPct / 100 }}
-                    transition={{ duration: prefersReducedMotion ? 0 : 0.25, ease }}
-                    style={{ transformOrigin: 'left' }}
+                    transition={{
+                      duration: prefersReducedMotion ? 0 : 0.25,
+                      ease,
+                    }}
+                    style={{ transformOrigin: "left" }}
                     className="h-full w-full rounded-full bg-accent"
                   />
                 </div>
@@ -976,10 +1107,19 @@ export function PrecoCertoPage() {
                 <AnimatePresence initial={false}>
                   {exemplosAberto && (
                     <motion.div
-                      initial={prefersReducedMotion ? false : { opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: 'auto' }}
-                      exit={prefersReducedMotion ? undefined : { opacity: 0, height: 0 }}
-                      transition={{ duration: prefersReducedMotion ? 0 : 0.18, ease }}
+                      initial={
+                        prefersReducedMotion ? false : { opacity: 0, height: 0 }
+                      }
+                      animate={{ opacity: 1, height: "auto" }}
+                      exit={
+                        prefersReducedMotion
+                          ? undefined
+                          : { opacity: 0, height: 0 }
+                      }
+                      transition={{
+                        duration: prefersReducedMotion ? 0 : 0.18,
+                        ease,
+                      }}
                       className="overflow-hidden"
                     >
                       <div className="pt-1 pb-0.5 flex flex-wrap gap-2">
@@ -992,7 +1132,7 @@ export function PrecoCertoPage() {
                           >
                             <span className="font-medium">{ex.nome}</span>
                             <span className="text-[11px] text-ink3">
-                              ({ex.tipo === 'servico' ? 'Serviço' : 'Produto'})
+                              ({ex.tipo === "servico" ? "Serviço" : "Produto"})
                             </span>
                           </button>
                         ))}
@@ -1011,23 +1151,23 @@ export function PrecoCertoPage() {
                         key={p.num}
                         type="button"
                         onClick={() => irParaPasso(p.num)}
-                        aria-current={ativo ? 'step' : undefined}
+                        aria-current={ativo ? "step" : undefined}
                         className={`text-left rounded-ctl p-2.5 border min-h-[42px] transition-colors flex items-center justify-between gap-2 active:scale-[0.99] ${
                           ativo
-                            ? 'bg-accent-soft/60 border-accent text-ink font-semibold'
+                            ? "bg-accent-soft/60 border-accent text-ink font-semibold"
                             : concluido
-                              ? 'bg-surface border-line text-ink2 hover:text-ink'
-                              : 'bg-sunken/50 border-transparent text-ink3 hover:text-ink2'
+                              ? "bg-surface border-line text-ink2 hover:text-ink"
+                              : "bg-sunken/50 border-transparent text-ink3 hover:text-ink2"
                         }`}
                       >
                         <div className="min-w-0 flex items-center gap-2">
                           <span
                             className={`w-5 h-5 rounded-full text-[11px] font-semibold inline-flex items-center justify-center shrink-0 num ${
                               ativo
-                                ? 'bg-accent text-primary-ink'
+                                ? "bg-accent text-primary-ink"
                                 : concluido
-                                  ? 'bg-pos/20 text-pos'
-                                  : 'bg-sunken text-ink3'
+                                  ? "bg-pos/20 text-pos"
+                                  : "bg-sunken text-ink3"
                             }`}
                           >
                             {concluido && !ativo ? (
@@ -1053,16 +1193,19 @@ export function PrecoCertoPage() {
               {form.semMaterial && passo >= 3 && (
                 <div className="rounded-card border border-line bg-sunken/55 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-start gap-2.5 text-aux text-ink2">
-                    <Info className="w-4 h-4 text-accent shrink-0 mt-0.5" aria-hidden="true" />
+                    <Info
+                      className="w-4 h-4 text-accent shrink-0 mt-0.5"
+                      aria-hidden="true"
+                    />
                     <span>
-                      Você marcou que não usa material. Se usar algum item no serviço, inclua no
-                      Passo 2.
+                      Você marcou que não usa material. Se usar algum item no
+                      serviço, inclua no Passo 2.
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={() => {
-                      atualizarCampo('semMaterial', false);
+                      atualizarCampo("semMaterial", false);
                       irParaPassoComDirecao(2);
                     }}
                     className="btn btn-secondary auth-neu-btn btn-sm shrink-0 self-end sm:self-auto"
@@ -1080,31 +1223,48 @@ export function PrecoCertoPage() {
                 {passo === 1 && (
                   <motion.form
                     key="passo-1"
-                    initial={prefersReducedMotion ? false : { opacity: 0, x: direcaoPasso * 14 }}
+                    initial={
+                      prefersReducedMotion
+                        ? false
+                        : { opacity: 0, x: direcaoPasso * 14 }
+                    }
                     animate={{ opacity: 1, x: 0 }}
                     exit={
                       prefersReducedMotion
                         ? undefined
                         : { opacity: 0, x: -direcaoPasso * 10 }
                     }
-                    transition={{ duration: prefersReducedMotion ? 0 : dur.fast, ease }}
+                    transition={{
+                      duration: prefersReducedMotion ? 0 : dur.fast,
+                      ease,
+                    }}
                     onSubmit={avancarPasso}
                     className="card auth-neu-card p-5 sm:p-6 space-y-5"
                   >
                     <div>
-                      <h2 className="text-card font-semibold text-ink">1. O que você vende</h2>
+                      <h2 className="text-card font-semibold text-ink">
+                        1. O que você vende
+                      </h2>
                       <p className="text-aux text-ink2 mt-0.5">
-                        Dê um nome ao item e escolha se você entrega um produto ou presta um serviço.
+                        Dê um nome ao item e escolha se você entrega um produto
+                        ou presta um serviço.
                       </p>
                     </div>
 
                     {/* Nome do produto ou serviço */}
                     <div className="space-y-1.5">
                       <div className="flex items-center gap-2">
-                        <label htmlFor="pc-nome" className="text-body font-medium text-ink">
+                        <label
+                          htmlFor="pc-nome"
+                          className="text-body font-medium text-ink"
+                        >
                           Nome do produto ou serviço
                         </label>
-                        <HelpToggle id="nome" abertoId={ajudaAberta} setAbertoId={setAjudaAberta} />
+                        <HelpToggle
+                          id="nome"
+                          abertoId={ajudaAberta}
+                          setAbertoId={setAjudaAberta}
+                        />
                       </div>
                       <HelpNote
                         id="nome"
@@ -1116,7 +1276,7 @@ export function PrecoCertoPage() {
                         id="pc-nome"
                         type="text"
                         value={form.nome}
-                        onChange={(e) => atualizarCampo('nome', e.target.value)}
+                        onChange={(e) => atualizarCampo("nome", e.target.value)}
                         placeholder="Ex.: Bolo de pote, Corte de cabelo, Logotipo"
                         className="input"
                       />
@@ -1125,8 +1285,14 @@ export function PrecoCertoPage() {
                     {/* Tipo: Produto ou Serviço */}
                     <div className="space-y-1.5">
                       <div className="flex items-center gap-2">
-                        <span className="text-body font-medium text-ink">Tipo</span>
-                        <HelpToggle id="tipo" abertoId={ajudaAberta} setAbertoId={setAjudaAberta} />
+                        <span className="text-body font-medium text-ink">
+                          Tipo
+                        </span>
+                        <HelpToggle
+                          id="tipo"
+                          abertoId={ajudaAberta}
+                          setAbertoId={setAjudaAberta}
+                        />
                       </div>
                       <HelpNote
                         id="tipo"
@@ -1137,15 +1303,15 @@ export function PrecoCertoPage() {
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {[
                           {
-                            id: 'produto',
-                            label: 'Produto',
-                            desc: 'Cálculo por unidade produzida',
+                            id: "produto",
+                            label: "Produto",
+                            desc: "Cálculo por unidade produzida",
                             Icon: Tag,
                           },
                           {
-                            id: 'servico',
-                            label: 'Serviço',
-                            desc: 'Cálculo por serviço prestado',
+                            id: "servico",
+                            label: "Serviço",
+                            desc: "Cálculo por serviço prestado",
                             Icon: Clock,
                           },
                         ].map((op) => {
@@ -1155,23 +1321,30 @@ export function PrecoCertoPage() {
                               key={op.id}
                               type="button"
                               aria-pressed={selecionado}
-                              onClick={() => atualizarCampo('tipo', op.id)}
+                              onClick={() => atualizarCampo("tipo", op.id)}
                               className={`text-left rounded-ctl p-3.5 border transition-colors active:scale-[0.99] flex items-start gap-3 ${
                                 selecionado
-                                  ? 'bg-accent-soft/55 border-accent text-ink shadow-sm'
-                                  : 'bg-sunken/40 border-line text-ink2 hover:text-ink'
+                                  ? "bg-accent-soft/55 border-accent text-ink shadow-sm"
+                                  : "bg-sunken/40 border-line text-ink2 hover:text-ink"
                               }`}
                             >
                               <div
                                 className={`icon-tile w-8 h-8 shrink-0 ${
-                                  selecionado ? '' : 'bg-sunken text-ink3'
+                                  selecionado ? "" : "bg-sunken text-ink3"
                                 }`}
                               >
-                                <op.Icon className="w-4 h-4" aria-hidden="true" />
+                                <op.Icon
+                                  className="w-4 h-4"
+                                  aria-hidden="true"
+                                />
                               </div>
                               <div className="min-w-0">
-                                <p className="text-body font-semibold text-ink">{op.label}</p>
-                                <p className="text-aux text-ink3 mt-0.5">{op.desc}</p>
+                                <p className="text-body font-semibold text-ink">
+                                  {op.label}
+                                </p>
+                                <p className="text-aux text-ink3 mt-0.5">
+                                  {op.desc}
+                                </p>
                               </div>
                             </button>
                           );
@@ -1183,7 +1356,10 @@ export function PrecoCertoPage() {
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
-                          <label htmlFor="pc-profissao" className="text-body font-medium text-ink">
+                          <label
+                            htmlFor="pc-profissao"
+                            className="text-body font-medium text-ink"
+                          >
                             Profissão
                           </label>
                           <HelpToggle
@@ -1203,10 +1379,14 @@ export function PrecoCertoPage() {
                       <select
                         id="pc-profissao"
                         value={form.profissao}
-                        onChange={(e) => atualizarCampo('profissao', e.target.value)}
+                        onChange={(e) =>
+                          atualizarCampo("profissao", e.target.value)
+                        }
                         className="input"
                       >
-                        <option value="">Selecione para ver lembretes da sua área (opcional)</option>
+                        <option value="">
+                          Selecione para ver lembretes da sua área (opcional)
+                        </option>
                         {PROFISSOES_PRECO_CERTO.map((p) => (
                           <option key={p.id} value={p.id}>
                             {p.label}
@@ -1217,10 +1397,21 @@ export function PrecoCertoPage() {
                       <AnimatePresence initial={false}>
                         {profissaoInfo && (
                           <motion.div
-                            initial={prefersReducedMotion ? false : { opacity: 0, y: -4 }}
+                            initial={
+                              prefersReducedMotion
+                                ? false
+                                : { opacity: 0, y: -4 }
+                            }
                             animate={{ opacity: 1, y: 0 }}
-                            exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
-                            transition={{ duration: prefersReducedMotion ? 0 : 0.16, ease }}
+                            exit={
+                              prefersReducedMotion
+                                ? undefined
+                                : { opacity: 0, y: -4 }
+                            }
+                            transition={{
+                              duration: prefersReducedMotion ? 0 : 0.16,
+                              ease,
+                            }}
                             className="rounded-ctl bg-accent-soft/55 border border-accent/25 p-3.5 flex items-start gap-2.5 text-aux text-ink"
                           >
                             <Sparkles
@@ -1231,7 +1422,9 @@ export function PrecoCertoPage() {
                               <p className="font-semibold text-ink">
                                 Lembrete para {profissaoInfo.label}:
                               </p>
-                              <p className="text-ink2 mt-0.5">{profissaoInfo.dica}</p>
+                              <p className="text-ink2 mt-0.5">
+                                {profissaoInfo.dica}
+                              </p>
                             </div>
                           </motion.div>
                         )}
@@ -1249,7 +1442,9 @@ export function PrecoCertoPage() {
                             ...prev,
                             semMaterial: marcado,
                             rendimento:
-                              marcado && prev.tipo === 'servico' && parseNum(prev.rendimento, 1) > 1
+                              marcado &&
+                              prev.tipo === "servico" &&
+                              parseNum(prev.rendimento, 1) > 1
                                 ? 1
                                 : prev.rendimento,
                           }));
@@ -1261,14 +1456,17 @@ export function PrecoCertoPage() {
                           Meu trabalho não usa material (só mão de obra)
                         </span>
                         <span className="text-aux text-ink3 block mt-0.5">
-                          Ao marcar esta opção, o Passo 2 (Material) é pulado e o custo de material
-                          fica R$ 0,00.
+                          Ao marcar esta opção, o Passo 2 (Material) é pulado e
+                          o custo de material fica R$ 0,00.
                         </span>
                       </div>
                     </label>
 
                     <div className="pt-3 border-t border-line flex items-center justify-end gap-3">
-                      <button type="submit" className="btn btn-primary auth-neu-btn group">
+                      <button
+                        type="submit"
+                        className="btn btn-primary auth-neu-btn group"
+                      >
                         <span>Continuar</span>
                         <ArrowRight
                           className="w-4 h-4 transition-transform duration-200 ease-out group-hover:translate-x-1"
@@ -1285,14 +1483,21 @@ export function PrecoCertoPage() {
                 {passo === 2 && (
                   <motion.form
                     key="passo-2"
-                    initial={prefersReducedMotion ? false : { opacity: 0, x: direcaoPasso * 14 }}
+                    initial={
+                      prefersReducedMotion
+                        ? false
+                        : { opacity: 0, x: direcaoPasso * 14 }
+                    }
                     animate={{ opacity: 1, x: 0 }}
                     exit={
                       prefersReducedMotion
                         ? undefined
                         : { opacity: 0, x: -direcaoPasso * 10 }
                     }
-                    transition={{ duration: prefersReducedMotion ? 0 : dur.fast, ease }}
+                    transition={{
+                      duration: prefersReducedMotion ? 0 : dur.fast,
+                      ease,
+                    }}
                     onSubmit={avancarPasso}
                     className="card auth-neu-card p-5 sm:p-6 space-y-5"
                   >
@@ -1302,7 +1507,8 @@ export function PrecoCertoPage() {
                           2. Quanto custa produzir (material)
                         </h2>
                         <p className="text-aux text-ink2 mt-0.5">
-                          Inclua embalagem, etiqueta e o que se perde no caminho.
+                          Inclua embalagem, etiqueta e o que se perde no
+                          caminho.
                         </p>
                       </div>
                       <HelpToggle
@@ -1320,7 +1526,9 @@ export function PrecoCertoPage() {
 
                     {profissaoInfo && (
                       <div className="rounded-ctl bg-sunken/55 border border-line/70 px-3.5 py-2.5 text-aux text-ink2">
-                        <strong className="text-ink font-medium">{profissaoInfo.label}:</strong>{' '}
+                        <strong className="text-ink font-medium">
+                          {profissaoInfo.label}:
+                        </strong>{" "}
                         {profissaoInfo.dica}
                       </div>
                     )}
@@ -1338,7 +1546,10 @@ export function PrecoCertoPage() {
                             onClick={() => adicionarItemMaterial(sug, true)}
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-ctl bg-sunken/60 hover:bg-accent-soft/60 border border-line/80 hover:border-accent/40 text-aux text-ink2 hover:text-ink transition-colors active:scale-[0.98]"
                           >
-                            <Plus className="w-3 h-3 text-accent" aria-hidden="true" />
+                            <Plus
+                              className="w-3 h-3 text-accent"
+                              aria-hidden="true"
+                            />
                             <span>{sug}</span>
                           </button>
                         ))}
@@ -1349,21 +1560,35 @@ export function PrecoCertoPage() {
                     <div className="space-y-3">
                       <AnimatePresence initial={false}>
                         {(form.itensMaterial || []).map((item, idx) => {
-                          const emModoPacote = item.modo === 'pacote';
+                          const emModoPacote = item.modo === "pacote";
                           const uPac =
-                            UNIDADES_MATERIAL[item.unidadePacote] || UNIDADES_MATERIAL.un;
-                          const unidadesUsoCompativeis = UNIDADES_MATERIAL_LISTA.filter(
-                            (u) => u.grupo === uPac.grupo,
-                          );
-                          const valorCalculadoItem = calcularValorItemMaterial(item);
+                            UNIDADES_MATERIAL[item.unidadePacote] ||
+                            UNIDADES_MATERIAL.un;
+                          const unidadesUsoCompativeis =
+                            UNIDADES_MATERIAL_LISTA.filter(
+                              (u) => u.grupo === uPac.grupo,
+                            );
+                          const valorCalculadoItem =
+                            calcularValorItemMaterial(item);
 
                           return (
                             <motion.div
                               key={item.id || idx}
-                              initial={prefersReducedMotion ? false : { opacity: 0, y: -4 }}
+                              initial={
+                                prefersReducedMotion
+                                  ? false
+                                  : { opacity: 0, y: -4 }
+                              }
                               animate={{ opacity: 1, y: 0 }}
-                              exit={prefersReducedMotion ? undefined : { opacity: 0, height: 0 }}
-                              transition={{ duration: prefersReducedMotion ? 0 : 0.15, ease }}
+                              exit={
+                                prefersReducedMotion
+                                  ? undefined
+                                  : { opacity: 0, height: 0 }
+                              }
+                              transition={{
+                                duration: prefersReducedMotion ? 0 : 0.15,
+                                ease,
+                              }}
                               className="rounded-ctl bg-sunken/40 border border-line/70 p-3 space-y-2.5"
                             >
                               {/* Linha principal: Nome + Valor direto (ou badge) + Alternador de modo + Remover */}
@@ -1373,12 +1598,16 @@ export function PrecoCertoPage() {
                                     type="text"
                                     value={item.nome}
                                     onChange={(e) =>
-                                      atualizarItemMaterial(item.id, 'nome', e.target.value)
+                                      atualizarItemMaterial(
+                                        item.id,
+                                        "nome",
+                                        e.target.value,
+                                      )
                                     }
                                     placeholder={
                                       idx === 0
-                                        ? 'Ex.: Chocolate em pó, Potes, Tecido'
-                                        : 'Ex.: Embalagem, etiqueta, gás'
+                                        ? "Ex.: Chocolate em pó, Potes, Tecido"
+                                        : "Ex.: Embalagem, etiqueta, gás"
                                     }
                                     aria-label={`Nome do material ${idx + 1}`}
                                     className="input"
@@ -1390,7 +1619,8 @@ export function PrecoCertoPage() {
                                     <div className="w-28 sm:w-32">
                                       <input
                                         ref={(el) => {
-                                          if (item.id) matInputRefs.current[item.id] = el;
+                                          if (item.id)
+                                            matInputRefs.current[item.id] = el;
                                         }}
                                         type="number"
                                         inputMode="decimal"
@@ -1398,7 +1628,11 @@ export function PrecoCertoPage() {
                                         min="0"
                                         value={item.valor}
                                         onChange={(e) =>
-                                          atualizarItemMaterial(item.id, 'valor', e.target.value)
+                                          atualizarItemMaterial(
+                                            item.id,
+                                            "valor",
+                                            e.target.value,
+                                          )
                                         }
                                         placeholder="R$ 0,00"
                                         aria-label={`Valor usado de ${item.nome || `material ${idx + 1}`}`}
@@ -1412,41 +1646,54 @@ export function PrecoCertoPage() {
                                     onClick={() => {
                                       setForm((prev) => ({
                                         ...prev,
-                                        itensMaterial: (prev.itensMaterial || []).map((it) => {
+                                        itensMaterial: (
+                                          prev.itensMaterial || []
+                                        ).map((it) => {
                                           if (it.id !== item.id) return it;
-                                          if (it.modo === 'pacote') {
-                                            const calc = calcularValorItemMaterial(it);
+                                          if (it.modo === "pacote") {
+                                            const calc =
+                                              calcularValorItemMaterial(it);
                                             return {
                                               ...it,
-                                              modo: 'direto',
+                                              modo: "direto",
                                               valor:
-                                                calc > 0 ? String(Math.round(calc * 100) / 100) : it.valor,
+                                                calc > 0
+                                                  ? String(
+                                                      Math.round(calc * 100) /
+                                                        100,
+                                                    )
+                                                  : it.valor,
                                             };
                                           }
-                                          const uP = it.unidadePacote || 'kg';
+                                          const uP = it.unidadePacote || "kg";
                                           return {
                                             ...it,
-                                            modo: 'pacote',
+                                            modo: "pacote",
                                             precoPacote:
-                                              it.precoPacote !== undefined && it.precoPacote !== ''
+                                              it.precoPacote !== undefined &&
+                                              it.precoPacote !== ""
                                                 ? it.precoPacote
-                                                : it.valor || '',
-                                            qtdPacote: it.qtdPacote || '1',
+                                                : it.valor || "",
+                                            qtdPacote: it.qtdPacote || "1",
                                             unidadePacote: uP,
-                                            qtdUsada: it.qtdUsada || '',
-                                            unidadeUso: it.unidadeUso || unidadeUsoPadrao(uP),
+                                            qtdUsada: it.qtdUsada || "",
+                                            unidadeUso:
+                                              it.unidadeUso ||
+                                              unidadeUsoPadrao(uP),
                                           };
                                         }),
                                       }));
                                     }}
                                     className={`px-2.5 min-h-[40px] rounded-ctl text-aux font-medium border whitespace-nowrap transition-colors ${
                                       emModoPacote
-                                        ? 'bg-accent-soft/65 border-accent text-ink'
-                                        : 'bg-surface border-line text-ink2 hover:text-ink'
+                                        ? "bg-accent-soft/65 border-accent text-ink"
+                                        : "bg-surface border-line text-ink2 hover:text-ink"
                                     }`}
                                     title="Calcular proporcionalmente a partir do pacote, caixa ou kg comprado"
                                   >
-                                    {emModoPacote ? 'Usar valor direto' : 'Por pacote / kg'}
+                                    {emModoPacote
+                                      ? "Usar valor direto"
+                                      : "Por pacote / kg"}
                                   </button>
 
                                   <button
@@ -1456,7 +1703,10 @@ export function PrecoCertoPage() {
                                     title="Remover item"
                                     className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center text-ink3 hover:text-risk hover:bg-risk-soft/60 rounded-ctl transition-colors active:scale-90"
                                   >
-                                    <Trash2 className="w-4 h-4" aria-hidden="true" />
+                                    <Trash2
+                                      className="w-4 h-4"
+                                      aria-hidden="true"
+                                    />
                                   </button>
                                 </div>
                               </div>
@@ -1475,17 +1725,18 @@ export function PrecoCertoPage() {
                                       <input
                                         id={`mat-preco-${item.id}`}
                                         ref={(el) => {
-                                          if (item.id) matInputRefs.current[item.id] = el;
+                                          if (item.id)
+                                            matInputRefs.current[item.id] = el;
                                         }}
                                         type="number"
                                         inputMode="decimal"
                                         step="0.01"
                                         min="0"
-                                        value={item.precoPacote ?? ''}
+                                        value={item.precoPacote ?? ""}
                                         onChange={(e) =>
                                           atualizarItemMaterial(
                                             item.id,
-                                            'precoPacote',
+                                            "precoPacote",
                                             e.target.value,
                                           )
                                         }
@@ -1508,11 +1759,11 @@ export function PrecoCertoPage() {
                                           inputMode="decimal"
                                           step="any"
                                           min="0"
-                                          value={item.qtdPacote ?? ''}
+                                          value={item.qtdPacote ?? ""}
                                           onChange={(e) =>
                                             atualizarItemMaterial(
                                               item.id,
-                                              'qtdPacote',
+                                              "qtdPacote",
                                               e.target.value,
                                             )
                                           }
@@ -1521,17 +1772,20 @@ export function PrecoCertoPage() {
                                         />
                                         <select
                                           aria-label="Unidade da embalagem"
-                                          value={item.unidadePacote || 'kg'}
+                                          value={item.unidadePacote || "kg"}
                                           onChange={(e) => {
                                             const novaU = e.target.value;
                                             setForm((prev) => ({
                                               ...prev,
-                                              itensMaterial: (prev.itensMaterial || []).map((it) =>
+                                              itensMaterial: (
+                                                prev.itensMaterial || []
+                                              ).map((it) =>
                                                 it.id === item.id
                                                   ? {
                                                       ...it,
                                                       unidadePacote: novaU,
-                                                      unidadeUso: unidadeUsoPadrao(novaU),
+                                                      unidadeUso:
+                                                        unidadeUsoPadrao(novaU),
                                                     }
                                                   : it,
                                               ),
@@ -1562,11 +1816,11 @@ export function PrecoCertoPage() {
                                           inputMode="decimal"
                                           step="any"
                                           min="0"
-                                          value={item.qtdUsada ?? ''}
+                                          value={item.qtdUsada ?? ""}
                                           onChange={(e) =>
                                             atualizarItemMaterial(
                                               item.id,
-                                              'qtdUsada',
+                                              "qtdUsada",
                                               e.target.value,
                                             )
                                           }
@@ -1579,7 +1833,7 @@ export function PrecoCertoPage() {
                                           onChange={(e) =>
                                             atualizarItemMaterial(
                                               item.id,
-                                              'unidadeUso',
+                                              "unidadeUso",
                                               e.target.value,
                                             )
                                           }
@@ -1612,7 +1866,7 @@ export function PrecoCertoPage() {
 
                       <button
                         type="button"
-                        onClick={() => adicionarItemMaterial('', false)}
+                        onClick={() => adicionarItemMaterial("", false)}
                         className="btn btn-secondary auth-neu-btn btn-sm mt-1 group"
                       >
                         <Plus
@@ -1626,10 +1880,13 @@ export function PrecoCertoPage() {
                     {/* Rendimento com controles -/+ e atalhos */}
                     <div className="pt-3 border-t border-line space-y-2.5">
                       <div className="flex items-center gap-2">
-                        <label htmlFor="pc-rendimento" className="text-body font-medium text-ink">
-                          {form.tipo === 'servico'
-                            ? 'Quantos serviços esse material atende?'
-                            : 'Quantas unidades saem dessa produção?'}
+                        <label
+                          htmlFor="pc-rendimento"
+                          className="text-body font-medium text-ink"
+                        >
+                          {form.tipo === "servico"
+                            ? "Quantos serviços esse material atende?"
+                            : "Quantas unidades saem dessa produção?"}
                         </label>
                         <HelpToggle
                           id="rendimento"
@@ -1651,8 +1908,11 @@ export function PrecoCertoPage() {
                             aria-label="Diminuir rendimento"
                             onClick={() =>
                               atualizarCampo(
-                                'rendimento',
-                                Math.max(1, Math.round(parseNum(form.rendimento, 1)) - 1),
+                                "rendimento",
+                                Math.max(
+                                  1,
+                                  Math.round(parseNum(form.rendimento, 1)) - 1,
+                                ),
                               )
                             }
                             className="btn btn-secondary auth-neu-btn !px-0 w-10 min-h-[44px]"
@@ -1666,7 +1926,9 @@ export function PrecoCertoPage() {
                             min="1"
                             step="1"
                             value={form.rendimento}
-                            onChange={(e) => atualizarCampo('rendimento', e.target.value)}
+                            onChange={(e) =>
+                              atualizarCampo("rendimento", e.target.value)
+                            }
                             className="input num font-semibold text-center w-24"
                           />
                           <button
@@ -1674,8 +1936,11 @@ export function PrecoCertoPage() {
                             aria-label="Aumentar rendimento"
                             onClick={() =>
                               atualizarCampo(
-                                'rendimento',
-                                Math.max(1, Math.round(parseNum(form.rendimento, 1)) + 1),
+                                "rendimento",
+                                Math.max(
+                                  1,
+                                  Math.round(parseNum(form.rendimento, 1)) + 1,
+                                ),
                               )
                             }
                             className="btn btn-secondary auth-neu-btn !px-0 w-10 min-h-[44px]"
@@ -1691,14 +1956,16 @@ export function PrecoCertoPage() {
                               <button
                                 key={qtd}
                                 type="button"
-                                onClick={() => atualizarCampo('rendimento', qtd)}
+                                onClick={() =>
+                                  atualizarCampo("rendimento", qtd)
+                                }
                                 className={`px-2.5 min-h-[34px] rounded-ctl text-aux num border transition-colors ${
                                   ativo
-                                    ? 'bg-accent-soft/65 border-accent text-ink font-semibold'
-                                    : 'bg-sunken/50 border-line/70 text-ink2 hover:text-ink'
+                                    ? "bg-accent-soft/65 border-accent text-ink font-semibold"
+                                    : "bg-sunken/50 border-line/70 text-ink2 hover:text-ink"
                                 }`}
                               >
-                                {qtd} {qtd === 1 ? 'un.' : 'un.'}
+                                {qtd} {qtd === 1 ? "un." : "un."}
                               </button>
                             );
                           })}
@@ -1715,15 +1982,25 @@ export function PrecoCertoPage() {
                     {/* Resumo do material em tempo real */}
                     <div className="rounded-ctl bg-sunken/50 p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 border border-line/70">
                       <div>
-                        <p className="text-aux text-ink3">Total de material da produção</p>
+                        <p className="text-aux text-ink3">
+                          Total de material da produção
+                        </p>
                         <p className="text-card font-semibold text-ink num mt-0.5">
-                          <AnimatedNumber value={resultado.totalMaterial} format={money} />
+                          <AnimatedNumber
+                            value={resultado.totalMaterial}
+                            format={money}
+                          />
                         </p>
                       </div>
                       <div>
-                        <p className="text-aux text-ink3">Material {labelUnidade}</p>
+                        <p className="text-aux text-ink3">
+                          Material {labelUnidade}
+                        </p>
                         <p className="text-card font-semibold text-accent num mt-0.5">
-                          <AnimatedNumber value={resultado.materialPorUnidade} format={money} />
+                          <AnimatedNumber
+                            value={resultado.materialPorUnidade}
+                            format={money}
+                          />
                         </p>
                       </div>
                     </div>
@@ -1740,7 +2017,10 @@ export function PrecoCertoPage() {
                         />
                         <span>Voltar</span>
                       </button>
-                      <button type="submit" className="btn btn-primary auth-neu-btn group">
+                      <button
+                        type="submit"
+                        className="btn btn-primary auth-neu-btn group"
+                      >
                         <span>Continuar</span>
                         <ArrowRight
                           className="w-4 h-4 transition-transform duration-200 ease-out group-hover:translate-x-1"
@@ -1757,33 +2037,44 @@ export function PrecoCertoPage() {
                 {passo === 3 && (
                   <motion.form
                     key="passo-3"
-                    initial={prefersReducedMotion ? false : { opacity: 0, x: direcaoPasso * 14 }}
+                    initial={
+                      prefersReducedMotion
+                        ? false
+                        : { opacity: 0, x: direcaoPasso * 14 }
+                    }
                     animate={{ opacity: 1, x: 0 }}
                     exit={
                       prefersReducedMotion
                         ? undefined
                         : { opacity: 0, x: -direcaoPasso * 10 }
                     }
-                    transition={{ duration: prefersReducedMotion ? 0 : dur.fast, ease }}
+                    transition={{
+                      duration: prefersReducedMotion ? 0 : dur.fast,
+                      ease,
+                    }}
                     onSubmit={avancarPasso}
                     className="card auth-neu-card p-5 sm:p-6 space-y-5"
                   >
                     <div>
-                      <h2 className="text-card font-semibold text-ink">3. Sua mão de obra</h2>
+                      <h2 className="text-card font-semibold text-ink">
+                        3. Sua mão de obra
+                      </h2>
                       <p className="text-aux text-ink2 mt-0.5">
-                        Informe o tempo gasto e quanto vale a sua hora de trabalho.
+                        Informe o tempo gasto e quanto vale a sua hora de
+                        trabalho.
                       </p>
                     </div>
 
                     {form.semMaterial && parseNum(form.rendimento, 1) > 1 && (
                       <div className="rounded-ctl bg-warn-soft/75 border border-warn/30 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-aux text-ink">
                         <span>
-                          Você pulou materiais, mas a quantidade está em{' '}
-                          <strong className="num">{form.rendimento}</strong>. Dividindo o tempo?
+                          Você pulou materiais, mas a quantidade está em{" "}
+                          <strong className="num">{form.rendimento}</strong>.
+                          Dividindo o tempo?
                         </span>
                         <button
                           type="button"
-                          onClick={() => atualizarCampo('rendimento', 1)}
+                          onClick={() => atualizarCampo("rendimento", 1)}
                           className="btn btn-secondary auth-neu-btn btn-sm"
                         >
                           Ajustar para 1 {labelUnidadeCurto}
@@ -1795,9 +2086,10 @@ export function PrecoCertoPage() {
                     <div className="space-y-2.5">
                       <div className="flex items-center gap-2">
                         <span className="text-body font-medium text-ink">
-                          {form.tipo === 'servico' && parseNum(form.rendimento, 1) === 1
-                            ? 'Tempo gasto no serviço'
-                            : 'Tempo gasto na produção inteira'}
+                          {form.tipo === "servico" &&
+                          parseNum(form.rendimento, 1) === 1
+                            ? "Tempo gasto no serviço"
+                            : "Tempo gasto na produção inteira"}
                         </span>
                         <HelpToggle
                           id="tempo"
@@ -1815,7 +2107,8 @@ export function PrecoCertoPage() {
                       {/* Presets rápidos de tempo */}
                       <div className="flex flex-wrap gap-1.5">
                         {PRESETS_TEMPO.map((pt) => {
-                          const ativo = horasNum === pt.horas && minutosNum === pt.minutos;
+                          const ativo =
+                            horasNum === pt.horas && minutosNum === pt.minutos;
                           return (
                             <button
                               key={pt.id}
@@ -1829,8 +2122,8 @@ export function PrecoCertoPage() {
                               }
                               className={`px-2.5 min-h-[34px] rounded-ctl text-aux num border transition-colors active:scale-[0.98] ${
                                 ativo
-                                  ? 'bg-accent-soft/65 border-accent text-ink font-semibold'
-                                  : 'bg-sunken/50 border-line/70 text-ink2 hover:text-ink'
+                                  ? "bg-accent-soft/65 border-accent text-ink font-semibold"
+                                  : "bg-sunken/50 border-line/70 text-ink2 hover:text-ink"
                               }`}
                             >
                               {pt.label}
@@ -1841,7 +2134,10 @@ export function PrecoCertoPage() {
 
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 items-center">
                         <div>
-                          <label htmlFor="pc-horas" className="text-aux text-ink3 block mb-1">
+                          <label
+                            htmlFor="pc-horas"
+                            className="text-aux text-ink3 block mb-1"
+                          >
                             Horas
                           </label>
                           <input
@@ -1851,12 +2147,17 @@ export function PrecoCertoPage() {
                             min="0"
                             step="1"
                             value={form.horas}
-                            onChange={(e) => atualizarCampo('horas', e.target.value)}
+                            onChange={(e) =>
+                              atualizarCampo("horas", e.target.value)
+                            }
                             className="input num"
                           />
                         </div>
                         <div>
-                          <label htmlFor="pc-minutos" className="text-aux text-ink3 block mb-1">
+                          <label
+                            htmlFor="pc-minutos"
+                            className="text-aux text-ink3 block mb-1"
+                          >
                             Minutos
                           </label>
                           <input
@@ -1866,12 +2167,16 @@ export function PrecoCertoPage() {
                             min="0"
                             step="any"
                             value={form.minutos}
-                            onChange={(e) => atualizarCampo('minutos', e.target.value)}
+                            onChange={(e) =>
+                              atualizarCampo("minutos", e.target.value)
+                            }
                             className="input num"
                           />
                         </div>
                         <div className="col-span-2 sm:col-span-1 rounded-ctl bg-sunken/50 p-3 border border-line/70">
-                          <p className="text-aux text-ink3">Tempo {labelUnidade}</p>
+                          <p className="text-aux text-ink3">
+                            Tempo {labelUnidade}
+                          </p>
                           <p className="text-body font-semibold text-ink num mt-0.5">
                             {formatarMinutos(resultado.tempoPorUnidadeMinutos)}
                           </p>
@@ -1888,7 +2193,10 @@ export function PrecoCertoPage() {
                     <div className="space-y-2.5 pt-2 border-t border-line">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
-                          <label htmlFor="pc-valor-hora" className="text-body font-medium text-ink">
+                          <label
+                            htmlFor="pc-valor-hora"
+                            className="text-body font-medium text-ink"
+                          >
                             Quanto vale sua hora de trabalho (R$)
                           </label>
                           <HelpToggle
@@ -1903,9 +2211,14 @@ export function PrecoCertoPage() {
                           aria-expanded={calcHoraAberto}
                           className="btn btn-secondary auth-neu-btn btn-sm"
                         >
-                          <Calculator className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
+                          <Calculator
+                            className="w-3.5 h-3.5 text-accent"
+                            aria-hidden="true"
+                          />
                           <span>
-                            {calcHoraAberto ? 'Fechar calculadora' : 'Calcular quanto vale minha hora'}
+                            {calcHoraAberto
+                              ? "Fechar calculadora"
+                              : "Calcular quanto vale minha hora"}
                           </span>
                         </button>
                       </div>
@@ -1925,18 +2238,24 @@ export function PrecoCertoPage() {
                             min="0"
                             step="any"
                             value={form.valorHora}
-                            onChange={(e) => atualizarCampo('valorHora', e.target.value)}
+                            onChange={(e) =>
+                              atualizarCampo("valorHora", e.target.value)
+                            }
                             placeholder="Ex.: 25,00"
                             className="input num font-semibold"
                           />
                         </div>
                         {parseNum(form.valorHora, 0) > 0 && (
                           <p className="text-aux text-ink2 num leading-snug">
-                            Equivale a cerca de{' '}
+                            Equivale a cerca de{" "}
                             <strong className="text-ink font-semibold">
-                              {money(parseNum(form.valorHora, 0) * horasMesEstimadas)}/mês
-                            </strong>{' '}
-                            de mão de obra ({diasSemanaHora} dias/sem · {horasDiaHora}h/dia).
+                              {money(
+                                parseNum(form.valorHora, 0) * horasMesEstimadas,
+                              )}
+                              /mês
+                            </strong>{" "}
+                            de mão de obra ({diasSemanaHora} dias/sem ·{" "}
+                            {horasDiaHora}h/dia).
                           </p>
                         )}
                       </div>
@@ -1945,7 +2264,10 @@ export function PrecoCertoPage() {
                           role="alert"
                           className="text-aux text-warn inline-flex items-center gap-1.5"
                         >
-                          <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <AlertTriangle
+                            className="w-3.5 h-3.5 shrink-0"
+                            aria-hidden="true"
+                          />
                           <span>{resultado.erros.valorHora}</span>
                         </p>
                       )}
@@ -1954,10 +2276,21 @@ export function PrecoCertoPage() {
                       <AnimatePresence initial={false}>
                         {calcHoraAberto && (
                           <motion.div
-                            initial={prefersReducedMotion ? false : { opacity: 0, height: 0 }}
-                            animate={{ opacity: 1, height: 'auto' }}
-                            exit={prefersReducedMotion ? undefined : { opacity: 0, height: 0 }}
-                            transition={{ duration: prefersReducedMotion ? 0 : 0.2, ease }}
+                            initial={
+                              prefersReducedMotion
+                                ? false
+                                : { opacity: 0, height: 0 }
+                            }
+                            animate={{ opacity: 1, height: "auto" }}
+                            exit={
+                              prefersReducedMotion
+                                ? undefined
+                                : { opacity: 0, height: 0 }
+                            }
+                            transition={{
+                              duration: prefersReducedMotion ? 0 : 0.2,
+                              ease,
+                            }}
                             className="overflow-hidden"
                           >
                             <div className="mt-2 rounded-card bg-sunken/55 border border-line p-4 space-y-4">
@@ -1966,7 +2299,8 @@ export function PrecoCertoPage() {
                                   Descubra sua hora em 2 passos simples
                                 </p>
                                 <p className="text-aux text-ink3 mt-0.5">
-                                  Informe quanto precisa entrar no mês e quantos dias costuma trabalhar.
+                                  Informe quanto precisa entrar no mês e quantos
+                                  dias costuma trabalhar.
                                 </p>
                               </div>
 
@@ -1986,22 +2320,34 @@ export function PrecoCertoPage() {
                                     min="0"
                                     step="any"
                                     value={metaMensalHora}
-                                    onChange={(e) => setMetaMensalHora(e.target.value)}
+                                    onChange={(e) =>
+                                      setMetaMensalHora(e.target.value)
+                                    }
                                     className="input num"
                                   />
                                 </div>
                                 <div>
                                   <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-                                    <label htmlFor="aux-fixos-mes" className="text-aux text-ink2">
+                                    <label
+                                      htmlFor="aux-fixos-mes"
+                                      className="text-aux text-ink2"
+                                    >
                                       Contas fixas do mês (opcional)
                                     </label>
                                     {dasValor > 0 && (
                                       <button
                                         type="button"
                                         onClick={() => {
-                                          const atual = Math.max(0, parseNum(custosFixosMes, 0));
+                                          const atual = Math.max(
+                                            0,
+                                            parseNum(custosFixosMes, 0),
+                                          );
                                           setCustosFixosMes(
-                                            String(Math.round((atual + dasValor) * 100) / 100),
+                                            String(
+                                              Math.round(
+                                                (atual + dasValor) * 100,
+                                              ) / 100,
+                                            ),
                                           );
                                         }}
                                         className="text-[11px] text-accent hover:underline font-medium num"
@@ -2017,7 +2363,9 @@ export function PrecoCertoPage() {
                                     min="0"
                                     step="any"
                                     value={custosFixosMes}
-                                    onChange={(e) => setCustosFixosMes(e.target.value)}
+                                    onChange={(e) =>
+                                      setCustosFixosMes(e.target.value)
+                                    }
                                     placeholder="Energia, internet, aluguel..."
                                     className="input num"
                                   />
@@ -2042,12 +2390,13 @@ export function PrecoCertoPage() {
                                           type="button"
                                           onClick={() => {
                                             setDiasSemanaHora(d);
-                                            setHorasMesCustom('');
+                                            setHorasMesCustom("");
                                           }}
                                           className={`px-2.5 min-h-[34px] rounded-ctl text-aux num border transition-colors ${
-                                            horasMesCustom === '' && diasSemanaHora === d
-                                              ? 'bg-accent-soft/65 border-accent text-ink font-semibold'
-                                              : 'bg-surface border-line/70 text-ink2 hover:text-ink'
+                                            horasMesCustom === "" &&
+                                            diasSemanaHora === d
+                                              ? "bg-accent-soft/65 border-accent text-ink font-semibold"
+                                              : "bg-surface border-line/70 text-ink2 hover:text-ink"
                                           }`}
                                         >
                                           {d}d
@@ -2067,12 +2416,13 @@ export function PrecoCertoPage() {
                                           type="button"
                                           onClick={() => {
                                             setHorasDiaHora(hd);
-                                            setHorasMesCustom('');
+                                            setHorasMesCustom("");
                                           }}
                                           className={`px-2.5 min-h-[34px] rounded-ctl text-aux num border transition-colors ${
-                                            horasMesCustom === '' && horasDiaHora === hd
-                                              ? 'bg-accent-soft/65 border-accent text-ink font-semibold'
-                                              : 'bg-surface border-line/70 text-ink2 hover:text-ink'
+                                            horasMesCustom === "" &&
+                                            horasDiaHora === hd
+                                              ? "bg-accent-soft/65 border-accent text-ink font-semibold"
+                                              : "bg-surface border-line/70 text-ink2 hover:text-ink"
                                           }`}
                                         >
                                           {hd}h
@@ -2084,21 +2434,29 @@ export function PrecoCertoPage() {
 
                                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink3 num">
                                   <span>
-                                    Total estimado:{' '}
+                                    Total estimado:{" "}
                                     <strong className="text-ink font-semibold">
                                       ~{auxHoraResumo.horasMes} horas/mês
                                     </strong>
                                   </span>
                                   <div className="flex items-center gap-1.5">
-                                    <label htmlFor="aux-horas-custom">Ou digite horas/mês:</label>
+                                    <label htmlFor="aux-horas-custom">
+                                      Ou digite horas/mês:
+                                    </label>
                                     <input
                                       id="aux-horas-custom"
                                       type="number"
                                       inputMode="numeric"
                                       min="1"
-                                      placeholder={String(Math.round(diasSemanaHora * 4.3 * horasDiaHora))}
+                                      placeholder={String(
+                                        Math.round(
+                                          diasSemanaHora * 4.3 * horasDiaHora,
+                                        ),
+                                      )}
                                       value={horasMesCustom}
-                                      onChange={(e) => setHorasMesCustom(e.target.value)}
+                                      onChange={(e) =>
+                                        setHorasMesCustom(e.target.value)
+                                      }
                                       className="input num min-h-[40px] w-20 text-center text-aux"
                                     />
                                   </div>
@@ -2109,15 +2467,17 @@ export function PrecoCertoPage() {
                               <div className="rounded-ctl bg-surface border border-line p-3 flex flex-wrap items-center justify-between gap-3">
                                 <div className="text-aux text-ink2 space-y-0.5 num">
                                   <p>
-                                    Sua hora deve valer:{' '}
+                                    Sua hora deve valer:{" "}
                                     <strong className="text-card text-pos font-semibold">
                                       {money(auxHoraResumo.totalHora)}/h
                                     </strong>
                                   </p>
                                   {auxHoraResumo.fixosHora > 0 && (
                                     <p className="text-[11px] text-ink3">
-                                      {money(auxHoraResumo.salarioHora)}/h (seu salário) +{' '}
-                                      {money(auxHoraResumo.fixosHora)}/h (contas fixas)
+                                      {money(auxHoraResumo.salarioHora)}/h (seu
+                                      salário) +{" "}
+                                      {money(auxHoraResumo.fixosHora)}/h (contas
+                                      fixas)
                                     </p>
                                   )}
                                 </div>
@@ -2125,7 +2485,10 @@ export function PrecoCertoPage() {
                                   type="button"
                                   onClick={() => {
                                     if (auxHoraResumo.totalHora > 0) {
-                                      atualizarCampo('valorHora', auxHoraResumo.totalHora);
+                                      atualizarCampo(
+                                        "valorHora",
+                                        auxHoraResumo.totalHora,
+                                      );
                                       setCalcHoraAberto(false);
                                       toast(
                                         `Valor da hora atualizado para ${money(auxHoraResumo.totalHora)}.`,
@@ -2174,13 +2537,15 @@ export function PrecoCertoPage() {
                                   ...prev,
                                   esforcoOpcao: op.id,
                                   ajusteEsforco:
-                                    op.valor !== null ? op.valor : prev.ajusteEsforco,
+                                    op.valor !== null
+                                      ? op.valor
+                                      : prev.ajusteEsforco,
                                 }));
                               }}
                               className={`px-3 min-h-[40px] py-2 rounded-ctl border text-aux font-medium transition-colors active:scale-[0.98] ${
                                 ativo
-                                  ? 'bg-accent-soft/60 border-accent text-ink font-semibold'
-                                  : 'bg-sunken/40 border-line text-ink2 hover:text-ink'
+                                  ? "bg-accent-soft/60 border-accent text-ink font-semibold"
+                                  : "bg-sunken/40 border-line text-ink2 hover:text-ink"
                               }`}
                             >
                               {op.label}
@@ -2189,7 +2554,7 @@ export function PrecoCertoPage() {
                         })}
                       </div>
 
-                      {form.esforcoOpcao === 'outro' && (
+                      {form.esforcoOpcao === "outro" && (
                         <div className="max-w-xs pt-1">
                           <label
                             htmlFor="pc-esforco-outro"
@@ -2205,7 +2570,9 @@ export function PrecoCertoPage() {
                             max="100"
                             step="1"
                             value={form.ajusteEsforco}
-                            onChange={(e) => atualizarCampo('ajusteEsforco', e.target.value)}
+                            onChange={(e) =>
+                              atualizarCampo("ajusteEsforco", e.target.value)
+                            }
                             className="input num"
                           />
                         </div>
@@ -2215,16 +2582,26 @@ export function PrecoCertoPage() {
                     {/* Resumo da mão de obra em tempo real */}
                     <div className="rounded-ctl bg-sunken/50 p-4 flex items-center justify-between gap-3 border border-line/70">
                       <div>
-                        <p className="text-aux text-ink3">Mão de obra {labelUnidade}</p>
+                        <p className="text-aux text-ink3">
+                          Mão de obra {labelUnidade}
+                        </p>
                         <p className="text-card font-semibold text-accent num mt-0.5">
-                          <AnimatedNumber value={resultado.maoDeObraPorUnidade} format={money} />
+                          <AnimatedNumber
+                            value={resultado.maoDeObraPorUnidade}
+                            format={money}
+                          />
                         </p>
                       </div>
                       {parseNum(form.rendimento, 1) > 1 && (
                         <div className="text-right">
-                          <p className="text-aux text-ink3">Mão de obra da produção inteira</p>
+                          <p className="text-aux text-ink3">
+                            Mão de obra da produção inteira
+                          </p>
                           <p className="text-body font-semibold text-ink num mt-0.5">
-                            <AnimatedNumber value={resultado.maoDeObraTotal} format={money} />
+                            <AnimatedNumber
+                              value={resultado.maoDeObraTotal}
+                              format={money}
+                            />
                           </p>
                         </div>
                       )}
@@ -2242,7 +2619,10 @@ export function PrecoCertoPage() {
                         />
                         <span>Voltar</span>
                       </button>
-                      <button type="submit" className="btn btn-primary auth-neu-btn group">
+                      <button
+                        type="submit"
+                        className="btn btn-primary auth-neu-btn group"
+                      >
                         <span>Continuar</span>
                         <ArrowRight
                           className="w-4 h-4 transition-transform duration-200 ease-out group-hover:translate-x-1"
@@ -2259,29 +2639,41 @@ export function PrecoCertoPage() {
                 {passo === 4 && (
                   <motion.form
                     key="passo-4"
-                    initial={prefersReducedMotion ? false : { opacity: 0, x: direcaoPasso * 14 }}
+                    initial={
+                      prefersReducedMotion
+                        ? false
+                        : { opacity: 0, x: direcaoPasso * 14 }
+                    }
                     animate={{ opacity: 1, x: 0 }}
                     exit={
                       prefersReducedMotion
                         ? undefined
                         : { opacity: 0, x: -direcaoPasso * 10 }
                     }
-                    transition={{ duration: prefersReducedMotion ? 0 : dur.fast, ease }}
+                    transition={{
+                      duration: prefersReducedMotion ? 0 : dur.fast,
+                      ease,
+                    }}
                     onSubmit={avancarPasso}
                     className="card auth-neu-card p-5 sm:p-6 space-y-5"
                   >
                     <div>
-                      <h2 className="text-card font-semibold text-ink">4. Taxas e lucro</h2>
+                      <h2 className="text-card font-semibold text-ink">
+                        4. Taxas e lucro
+                      </h2>
                       <p className="text-aux text-ink2 mt-0.5">
-                        Informe as taxas cobradas na venda e quanto quer deixar de reserva para o
-                        negócio.
+                        Informe as taxas cobradas na venda e quanto quer deixar
+                        de reserva para o negócio.
                       </p>
                     </div>
 
                     {/* Taxas da venda (%) + Presets + Taxa fixa */}
                     <div className="space-y-3">
                       <div className="flex items-center gap-2">
-                        <label htmlFor="pc-taxas" className="text-body font-medium text-ink">
+                        <label
+                          htmlFor="pc-taxas"
+                          className="text-body font-medium text-ink"
+                        >
                           Taxas da venda (%)
                         </label>
                         <HelpToggle
@@ -2305,15 +2697,17 @@ export function PrecoCertoPage() {
                             <button
                               key={pt.id}
                               type="button"
-                              onClick={() => atualizarCampo('taxas', pt.taxa)}
+                              onClick={() => atualizarCampo("taxas", pt.taxa)}
                               className={`px-2.5 min-h-[34px] rounded-ctl text-aux border transition-colors active:scale-[0.98] ${
                                 ativo
-                                  ? 'bg-accent-soft/65 border-accent text-ink font-semibold'
-                                  : 'bg-sunken/50 border-line/70 text-ink2 hover:text-ink'
+                                  ? "bg-accent-soft/65 border-accent text-ink font-semibold"
+                                  : "bg-sunken/50 border-line/70 text-ink2 hover:text-ink"
                               }`}
                             >
-                              {pt.label}{' '}
-                              <span className="num text-ink3">({String(pt.taxa).replace('.', ',')}%)</span>
+                              {pt.label}{" "}
+                              <span className="num text-ink3">
+                                ({String(pt.taxa).replace(".", ",")}%)
+                              </span>
                             </button>
                           );
                         })}
@@ -2321,7 +2715,10 @@ export function PrecoCertoPage() {
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                          <label htmlFor="pc-taxas" className="text-aux text-ink3 block mb-1">
+                          <label
+                            htmlFor="pc-taxas"
+                            className="text-aux text-ink3 block mb-1"
+                          >
                             Taxa percentual (%)
                           </label>
                           <input
@@ -2332,12 +2729,17 @@ export function PrecoCertoPage() {
                             max="99"
                             step="any"
                             value={form.taxas}
-                            onChange={(e) => atualizarCampo('taxas', e.target.value)}
+                            onChange={(e) =>
+                              atualizarCampo("taxas", e.target.value)
+                            }
                             className="input num font-semibold"
                           />
                         </div>
                         <div>
-                          <label htmlFor="pc-taxa-fixa" className="text-aux text-ink3 block mb-1">
+                          <label
+                            htmlFor="pc-taxa-fixa"
+                            className="text-aux text-ink3 block mb-1"
+                          >
                             Taxa fixa por venda — opcional (R$)
                           </label>
                           <input
@@ -2347,15 +2749,18 @@ export function PrecoCertoPage() {
                             min="0"
                             step="any"
                             value={form.taxaFixa ?? 0}
-                            onChange={(e) => atualizarCampo('taxaFixa', e.target.value)}
+                            onChange={(e) =>
+                              atualizarCampo("taxaFixa", e.target.value)
+                            }
                             placeholder="0,00"
                             className="input num"
                           />
                         </div>
                       </div>
                       <p className="text-aux text-ink3">
-                        Se receber no Pix ou dinheiro sem taxa, deixe 0%. Taxa fixa cobre tarifas por
-                        pedido (ex.: R$ 4,00 ou R$ 6,00 em marketplaces).
+                        Se receber no Pix ou dinheiro sem taxa, deixe 0%. Taxa
+                        fixa cobre tarifas por pedido (ex.: R$ 4,00 ou R$ 6,00
+                        em marketplaces).
                       </p>
                     </div>
 
@@ -2363,7 +2768,10 @@ export function PrecoCertoPage() {
                     <div className="space-y-2 pt-3 border-t border-line">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
-                          <label htmlFor="pc-lucro" className="text-body font-medium text-ink">
+                          <label
+                            htmlFor="pc-lucro"
+                            className="text-body font-medium text-ink"
+                          >
                             Lucro desejado (%)
                           </label>
                           <HelpToggle
@@ -2373,7 +2781,7 @@ export function PrecoCertoPage() {
                           />
                         </div>
                         <span className="text-card font-semibold text-pos num">
-                          {lucroNum}%{' '}
+                          {lucroNum}%{" "}
                           {resultado.valido && resultado.precoSugerido > 0 && (
                             <span className="text-aux font-normal text-ink2">
                               · +{money(resultado.lucroPorUnidade)}
@@ -2397,44 +2805,47 @@ export function PrecoCertoPage() {
                             step="1"
                             aria-label="Percentual de lucro desejado"
                             value={Math.min(50, lucroNum)}
-                            onChange={(e) => atualizarCampo('lucro', Number(e.target.value))}
+                            onChange={(e) =>
+                              atualizarCampo("lucro", Number(e.target.value))
+                            }
                             className="norteia-range"
                           />
                           <div className="relative h-5 text-[11px] text-ink3 num -mt-1 select-none">
                             <button
                               type="button"
-                              onClick={() => atualizarCampo('lucro', 0)}
+                              onClick={() => atualizarCampo("lucro", 0)}
                               className="absolute left-0 hover:text-ink transition-colors"
                             >
                               0%
                             </button>
                             <button
                               type="button"
-                              onClick={() => atualizarCampo('lucro', 10)}
-                              style={{ left: '20%' }}
+                              onClick={() => atualizarCampo("lucro", 10)}
+                              style={{ left: "20%" }}
                               className="hidden sm:inline-block absolute -translate-x-1/2 hover:text-ink transition-colors"
                             >
                               10%
                             </button>
                             <button
                               type="button"
-                              onClick={() => atualizarCampo('lucro', 20)}
-                              style={{ left: '40%' }}
+                              onClick={() => atualizarCampo("lucro", 20)}
+                              style={{ left: "40%" }}
                               className="absolute -translate-x-1/2 hover:text-ink transition-colors whitespace-nowrap"
                             >
-                              20% <span className="hidden sm:inline">(rec.)</span>
+                              20%{" "}
+                              <span className="hidden sm:inline">(rec.)</span>
                             </button>
                             <button
                               type="button"
-                              onClick={() => atualizarCampo('lucro', 35)}
-                              style={{ left: '70%' }}
+                              onClick={() => atualizarCampo("lucro", 35)}
+                              style={{ left: "70%" }}
                               className="hidden sm:inline-block absolute -translate-x-1/2 hover:text-ink transition-colors"
                             >
                               35%
                             </button>
                             <button
                               type="button"
-                              onClick={() => atualizarCampo('lucro', 50)}
+                              onClick={() => atualizarCampo("lucro", 50)}
                               className="absolute right-0 hover:text-ink transition-colors"
                             >
                               50%
@@ -2450,13 +2861,16 @@ export function PrecoCertoPage() {
                             max="99"
                             step="any"
                             value={form.lucro}
-                            onChange={(e) => atualizarCampo('lucro', e.target.value)}
+                            onChange={(e) =>
+                              atualizarCampo("lucro", e.target.value)
+                            }
                             className="input num font-semibold"
                           />
                         </div>
                       </div>
                       <p className="text-aux text-ink3">
-                        A mão de obra paga o seu trabalho. O lucro é a reserva do negócio.
+                        A mão de obra paga o seu trabalho. O lucro é a reserva
+                        do negócio.
                       </p>
                     </div>
 
@@ -2465,7 +2879,10 @@ export function PrecoCertoPage() {
                         role="alert"
                         className="text-aux text-risk bg-risk-soft p-3 rounded-ctl flex items-center gap-2"
                       >
-                        <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <AlertTriangle
+                          className="w-4 h-4 shrink-0"
+                          aria-hidden="true"
+                        />
                         <span>{resultado.erros.taxasLucro}</span>
                       </p>
                     )}
@@ -2503,14 +2920,21 @@ export function PrecoCertoPage() {
                 {passo === 5 && (
                   <motion.div
                     key="passo-5"
-                    initial={prefersReducedMotion ? false : { opacity: 0, x: direcaoPasso * 14 }}
+                    initial={
+                      prefersReducedMotion
+                        ? false
+                        : { opacity: 0, x: direcaoPasso * 14 }
+                    }
                     animate={{ opacity: 1, x: 0 }}
                     exit={
                       prefersReducedMotion
                         ? undefined
                         : { opacity: 0, x: -direcaoPasso * 10 }
                     }
-                    transition={{ duration: prefersReducedMotion ? 0 : dur.fast, ease }}
+                    transition={{
+                      duration: prefersReducedMotion ? 0 : dur.fast,
+                      ease,
+                    }}
                     className="space-y-6"
                   >
                     {/* Cartão principal de resultado */}
@@ -2526,8 +2950,9 @@ export function PrecoCertoPage() {
                               aria-hidden="true"
                             />
                             <span>
-                              {resultado.erros.tempo || resultado.erros.valorHora} Sem esses dados o
-                              preço fica incompleto.
+                              {resultado.erros.tempo ||
+                                resultado.erros.valorHora}{" "}
+                              Sem esses dados o preço fica incompleto.
                             </span>
                           </div>
                           <button
@@ -2542,16 +2967,20 @@ export function PrecoCertoPage() {
 
                       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border-b border-line pb-4">
                         <div className="min-w-0">
-                          <span className="label-caps text-pos">Cálculo concluído</span>
+                          <span className="label-caps text-pos">
+                            Cálculo concluído
+                          </span>
                           <h2 className="text-page font-semibold text-ink mt-0.5 break-words">
-                            {(form.nome || '').trim() ||
-                              (form.tipo === 'servico' ? 'Seu serviço' : 'Seu produto')}
+                            {(form.nome || "").trim() ||
+                              (form.tipo === "servico"
+                                ? "Seu serviço"
+                                : "Seu produto")}
                           </h2>
                           <p className="text-aux text-ink3 num">
                             Valores calculados {labelUnidade}
                             {resultado.rendimento > 1
                               ? ` (lote de ${resultado.rendimento} unidades)`
-                              : ''}
+                              : ""}
                           </p>
                         </div>
                         <button
@@ -2568,9 +2997,14 @@ export function PrecoCertoPage() {
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                         {/* Destaque principal: Preço para cobrar (vitrine) */}
                         <div className="rounded-card bg-pos-soft/75 border border-pos/30 p-4 flex flex-col justify-between gap-2">
-                          <span className="label-caps text-pos">Preço para cobrar</span>
+                          <span className="label-caps text-pos">
+                            Preço para cobrar
+                          </span>
                           <p className="text-[28px] leading-[34px] font-semibold text-ink num">
-                            <AnimatedNumber value={resultado.precoVitrine} format={money} />
+                            <AnimatedNumber
+                              value={resultado.precoVitrine}
+                              format={money}
+                            />
                           </p>
                           <span className="text-aux text-ink2 num">
                             {resultado.precoVitrine !== resultado.precoSugerido
@@ -2583,13 +3017,18 @@ export function PrecoCertoPage() {
                         <div
                           className={`rounded-card p-4 flex flex-col justify-between gap-2 border transition-all ${
                             destacarMinimo
-                              ? 'bg-warn-soft/85 border-warn ring-2 ring-warn/40'
-                              : 'bg-sunken/55 border-line'
+                              ? "bg-warn-soft/85 border-warn ring-2 ring-warn/40"
+                              : "bg-sunken/55 border-line"
                           }`}
                         >
-                          <span className="label-caps text-ink2">Preço mínimo (piso)</span>
+                          <span className="label-caps text-ink2">
+                            Preço mínimo (piso)
+                          </span>
                           <p className="text-[24px] leading-[30px] font-semibold text-ink num">
-                            <AnimatedNumber value={resultado.precoMinimo} format={money} />
+                            <AnimatedNumber
+                              value={resultado.precoMinimo}
+                              format={money}
+                            />
                           </p>
                           <span className="text-aux text-warn font-medium">
                             Abaixo disso você tem prejuízo
@@ -2598,13 +3037,22 @@ export function PrecoCertoPage() {
 
                         {/* Retorno líquido real no preço cobrado */}
                         <div className="rounded-card bg-accent-soft/55 border border-accent/25 p-4 flex flex-col justify-between gap-2">
-                          <span className="label-caps text-accent">Ganho real na venda</span>
+                          <span className="label-caps text-accent">
+                            Ganho real na venda
+                          </span>
                           <div>
                             <p className="text-[24px] leading-[30px] font-semibold text-ink num">
-                              <AnimatedNumber value={resultado.lucroVitrine} format={money} />
+                              <AnimatedNumber
+                                value={resultado.lucroVitrine}
+                                format={money}
+                              />
                             </p>
                             <p className="text-aux text-ink2 num mt-0.5">
-                              Margem {resultado.margemRealVitrine.toFixed(1).replace('.', ',')}% ·{' '}
+                              Margem{" "}
+                              {resultado.margemRealVitrine
+                                .toFixed(1)
+                                .replace(".", ",")}
+                              % ·{" "}
                               <strong className="text-ink">
                                 {money(resultado.ganhoPorHoraVitrine)}/h
                               </strong>
@@ -2616,27 +3064,36 @@ export function PrecoCertoPage() {
                       {/* Detalhamento unitário */}
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div className="rounded-ctl bg-sunken/50 p-3.5 border border-line/70">
-                          <p className="text-aux text-ink3">Custo total {labelUnidade}</p>
+                          <p className="text-aux text-ink3">
+                            Custo total {labelUnidade}
+                          </p>
                           <p className="text-card font-semibold text-ink num mt-0.5">
                             {money(resultado.custoPorUnidade)}
                           </p>
                           <p className="text-aux text-ink3 mt-0.5 num">
-                            Material {money(resultado.materialPorUnidade)} + Mão de obra{' '}
-                            {money(resultado.maoDeObraPorUnidade)}
-                          </p>
-                        </div>
-                        <div className="rounded-ctl bg-sunken/50 p-3.5 border border-line/70">
-                          <p className="text-aux text-ink3">Taxas na cobrança</p>
-                          <p className="text-card font-semibold text-warn num mt-0.5">
-                            {money(resultado.taxasReaisVitrine)}
-                          </p>
-                          <p className="text-aux text-ink3 mt-0.5 num">
-                            {taxasNum}%{resultado.taxaFixa > 0 ? ` + ${money(resultado.taxaFixa)} fixo` : ''}
+                            Material {money(resultado.materialPorUnidade)} + Mão
+                            de obra {money(resultado.maoDeObraPorUnidade)}
                           </p>
                         </div>
                         <div className="rounded-ctl bg-sunken/50 p-3.5 border border-line/70">
                           <p className="text-aux text-ink3">
-                            {resultado.rendimento > 1 ? 'Lucro do lote completo' : 'Valor da hora real'}
+                            Taxas na cobrança
+                          </p>
+                          <p className="text-card font-semibold text-warn num mt-0.5">
+                            {money(resultado.taxasReaisVitrine)}
+                          </p>
+                          <p className="text-aux text-ink3 mt-0.5 num">
+                            {taxasNum}%
+                            {resultado.taxaFixa > 0
+                              ? ` + ${money(resultado.taxaFixa)} fixo`
+                              : ""}
+                          </p>
+                        </div>
+                        <div className="rounded-ctl bg-sunken/50 p-3.5 border border-line/70">
+                          <p className="text-aux text-ink3">
+                            {resultado.rendimento > 1
+                              ? "Lucro do lote completo"
+                              : "Valor da hora real"}
                           </p>
                           <p className="text-card font-semibold text-pos num mt-0.5">
                             {resultado.rendimento > 1
@@ -2646,7 +3103,7 @@ export function PrecoCertoPage() {
                           <p className="text-aux text-ink3 mt-0.5 num">
                             {resultado.rendimento > 1
                               ? `Faturamento: ${money(resultado.lote.faturamentoVitrine)}`
-                              : 'Sua hora + reserva do negócio'}
+                              : "Sua hora + reserva do negócio"}
                           </p>
                         </div>
                       </div>
@@ -2654,7 +3111,9 @@ export function PrecoCertoPage() {
                       {/* Barra horizontal "De onde vem o preço" — somente tokens */}
                       <div className="space-y-2.5 pt-2 border-t border-line">
                         <div className="flex items-center justify-between gap-2">
-                          <p className="text-body font-semibold text-ink">De onde vem o preço</p>
+                          <p className="text-body font-semibold text-ink">
+                            De onde vem o preço
+                          </p>
                           <span className="text-aux text-ink3 num">
                             Base: {money(resultado.precoSugerido)}
                           </span>
@@ -2667,44 +3126,60 @@ export function PrecoCertoPage() {
                         >
                           {resultado.composicao.materialPct > 0 && (
                             <div
-                              onMouseEnter={() => setCompDestaque('mat')}
+                              onMouseEnter={() => setCompDestaque("mat")}
                               onMouseLeave={() => setCompDestaque(null)}
-                              style={{ width: `${resultado.composicao.materialPct}%` }}
+                              style={{
+                                width: `${resultado.composicao.materialPct}%`,
+                              }}
                               className={`h-full bg-ink3/70 transition-all duration-200 ${
-                                compDestaque && compDestaque !== 'mat' ? 'opacity-45' : 'opacity-100'
+                                compDestaque && compDestaque !== "mat"
+                                  ? "opacity-45"
+                                  : "opacity-100"
                               }`}
                               title={`Material: ${resultado.composicao.materialPct.toFixed(0)}%`}
                             />
                           )}
                           {resultado.composicao.maoDeObraPct > 0 && (
                             <div
-                              onMouseEnter={() => setCompDestaque('mdo')}
+                              onMouseEnter={() => setCompDestaque("mdo")}
                               onMouseLeave={() => setCompDestaque(null)}
-                              style={{ width: `${resultado.composicao.maoDeObraPct}%` }}
+                              style={{
+                                width: `${resultado.composicao.maoDeObraPct}%`,
+                              }}
                               className={`h-full bg-accent transition-all duration-200 ${
-                                compDestaque && compDestaque !== 'mdo' ? 'opacity-45' : 'opacity-100'
+                                compDestaque && compDestaque !== "mdo"
+                                  ? "opacity-45"
+                                  : "opacity-100"
                               }`}
                               title={`Mão de obra: ${resultado.composicao.maoDeObraPct.toFixed(0)}%`}
                             />
                           )}
                           {resultado.composicao.taxasPct > 0 && (
                             <div
-                              onMouseEnter={() => setCompDestaque('tax')}
+                              onMouseEnter={() => setCompDestaque("tax")}
                               onMouseLeave={() => setCompDestaque(null)}
-                              style={{ width: `${resultado.composicao.taxasPct}%` }}
+                              style={{
+                                width: `${resultado.composicao.taxasPct}%`,
+                              }}
                               className={`h-full bg-warn transition-all duration-200 ${
-                                compDestaque && compDestaque !== 'tax' ? 'opacity-45' : 'opacity-100'
+                                compDestaque && compDestaque !== "tax"
+                                  ? "opacity-45"
+                                  : "opacity-100"
                               }`}
                               title={`Taxas: ${resultado.composicao.taxasPct.toFixed(0)}%`}
                             />
                           )}
                           {resultado.composicao.lucroPct > 0 && (
                             <div
-                              onMouseEnter={() => setCompDestaque('luc')}
+                              onMouseEnter={() => setCompDestaque("luc")}
                               onMouseLeave={() => setCompDestaque(null)}
-                              style={{ width: `${resultado.composicao.lucroPct}%` }}
+                              style={{
+                                width: `${resultado.composicao.lucroPct}%`,
+                              }}
                               className={`h-full bg-pos transition-all duration-200 ${
-                                compDestaque && compDestaque !== 'luc' ? 'opacity-45' : 'opacity-100'
+                                compDestaque && compDestaque !== "luc"
+                                  ? "opacity-45"
+                                  : "opacity-100"
                               }`}
                               title={`Lucro: ${resultado.composicao.lucroPct.toFixed(0)}%`}
                             />
@@ -2714,30 +3189,30 @@ export function PrecoCertoPage() {
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-aux text-ink2 pt-1 num">
                           {[
                             {
-                              id: 'mat',
-                              dot: 'bg-ink3/70',
-                              label: 'Material',
+                              id: "mat",
+                              dot: "bg-ink3/70",
+                              label: "Material",
                               val: resultado.materialPorUnidade,
                               pct: resultado.composicao.materialPct,
                             },
                             {
-                              id: 'mdo',
-                              dot: 'bg-accent',
-                              label: 'Mão de obra',
+                              id: "mdo",
+                              dot: "bg-accent",
+                              label: "Mão de obra",
                               val: resultado.maoDeObraPorUnidade,
                               pct: resultado.composicao.maoDeObraPct,
                             },
                             {
-                              id: 'tax',
-                              dot: 'bg-warn',
-                              label: 'Taxas',
+                              id: "tax",
+                              dot: "bg-warn",
+                              label: "Taxas",
                               val: resultado.taxasReaisSugerido,
                               pct: resultado.composicao.taxasPct,
                             },
                             {
-                              id: 'luc',
-                              dot: 'bg-pos',
-                              label: 'Lucro',
+                              id: "luc",
+                              dot: "bg-pos",
+                              label: "Lucro",
                               val: resultado.lucroPorUnidade,
                               pct: resultado.composicao.lucroPct,
                             },
@@ -2750,14 +3225,20 @@ export function PrecoCertoPage() {
                               onFocus={() => setCompDestaque(seg.id)}
                               onBlur={() => setCompDestaque(null)}
                               className={`flex items-center gap-1.5 rounded-ctl px-1.5 py-1 text-left transition-colors ${
-                                compDestaque === seg.id ? 'bg-sunken text-ink' : ''
+                                compDestaque === seg.id
+                                  ? "bg-sunken text-ink"
+                                  : ""
                               }`}
                             >
-                              <span className={`w-2.5 h-2.5 rounded-full ${seg.dot} shrink-0`} />
+                              <span
+                                className={`w-2.5 h-2.5 rounded-full ${seg.dot} shrink-0`}
+                              />
                               <span className="truncate">
-                                {seg.label}:{' '}
-                                <strong className="text-ink">{money(seg.val)}</strong> (
-                                {Math.round(seg.pct)}%)
+                                {seg.label}:{" "}
+                                <strong className="text-ink">
+                                  {money(seg.val)}
+                                </strong>{" "}
+                                ({Math.round(seg.pct)}%)
                               </span>
                             </button>
                           ))}
@@ -2768,16 +3249,17 @@ export function PrecoCertoPage() {
                       {resultado.cenariosPagamento?.length > 0 && (
                         <div className="space-y-2 pt-2 border-t border-line">
                           <p className="text-aux font-medium text-ink2">
-                            Quanto cobrar conforme a forma de pagamento (mantendo seu lucro):
+                            Quanto cobrar conforme a forma de pagamento
+                            (mantendo seu lucro):
                           </p>
                           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 num">
                             {resultado.cenariosPagamento.map((cen) => (
                               <div
                                 key={cen.id}
                                 className={`rounded-ctl p-3 border flex items-center justify-between gap-2 ${
-                                  cen.id === 'atual'
-                                    ? 'bg-accent-soft/45 border-accent/35'
-                                    : 'bg-sunken/45 border-line/70'
+                                  cen.id === "atual"
+                                    ? "bg-accent-soft/45 border-accent/35"
+                                    : "bg-sunken/45 border-line/70"
                                 }`}
                               >
                                 <div className="min-w-0">
@@ -2822,21 +3304,34 @@ export function PrecoCertoPage() {
                           onClick={handleSalvarPreco}
                           className="btn btn-primary auth-neu-btn"
                         >
-                          <BookmarkCheck className="w-4 h-4" aria-hidden="true" />
+                          <BookmarkCheck
+                            className="w-4 h-4"
+                            aria-hidden="true"
+                          />
                           <span>Salvar em &ldquo;Meus preços&rdquo;</span>
                         </button>
 
                         <button
                           type="button"
-                          onClick={() => handleCopiarValor(resultado.precoVitrine, 'resultado')}
+                          onClick={() =>
+                            handleCopiarValor(
+                              resultado.precoVitrine,
+                              "resultado",
+                            )
+                          }
                           className="btn btn-secondary auth-neu-btn"
                         >
-                          {copiadoId === 'resultado' ? (
-                            <Check className="w-4 h-4 text-pos" aria-hidden="true" />
+                          {copiadoId === "resultado" ? (
+                            <Check
+                              className="w-4 h-4 text-pos"
+                              aria-hidden="true"
+                            />
                           ) : (
                             <Copy className="w-4 h-4" aria-hidden="true" />
                           )}
-                          <span>Copiar preço ({money(resultado.precoVitrine)})</span>
+                          <span>
+                            Copiar preço ({money(resultado.precoVitrine)})
+                          </span>
                         </button>
 
                         <button
@@ -2867,18 +3362,21 @@ export function PrecoCertoPage() {
                             />
                           </div>
                           <p className="text-aux text-ink2 mt-0.5">
-                            Opcional. Compare o valor que você pratica hoje com o preço calculado.
+                            Opcional. Compare o valor que você pratica hoje com
+                            o preço calculado.
                           </p>
                         </div>
                         <button
                           type="button"
-                          aria-expanded={testeHojeAberto || Boolean(form.precoCobradoHoje)}
+                          aria-expanded={
+                            testeHojeAberto || Boolean(form.precoCobradoHoje)
+                          }
                           onClick={() => setTesteHojeAberto((v) => !v)}
                           className="btn btn-secondary auth-neu-btn btn-sm shrink-0"
                         >
                           {testeHojeAberto || Boolean(form.precoCobradoHoje)
-                            ? 'Recolher'
-                            : 'Testar meu preço'}
+                            ? "Recolher"
+                            : "Testar meu preço"}
                         </button>
                       </div>
                       <HelpNote
@@ -2899,8 +3397,13 @@ export function PrecoCertoPage() {
                               step="any"
                               aria-label="Quanto você cobra hoje (R$)"
                               value={form.precoCobradoHoje}
-                              onChange={(e) => atualizarCampo('precoCobradoHoje', e.target.value)}
-                              placeholder={`Ex.: ${resultado.precoVitrine ? resultado.precoVitrine.toFixed(2).replace('.', ',') : '10,00'}`}
+                              onChange={(e) =>
+                                atualizarCampo(
+                                  "precoCobradoHoje",
+                                  e.target.value,
+                                )
+                              }
+                              placeholder={`Ex.: ${resultado.precoVitrine ? resultado.precoVitrine.toFixed(2).replace(".", ",") : "10,00"}`}
                               className="input num font-semibold"
                             />
                           </div>
@@ -2908,61 +3411,82 @@ export function PrecoCertoPage() {
                           {avaliacaoHoje && (
                             <div
                               className={`rounded-card border p-4 space-y-3 ${
-                                avaliacaoHoje.tone === 'risk'
-                                  ? 'bg-risk-soft/80 border-risk/30'
-                                  : avaliacaoHoje.tone === 'warn'
-                                    ? 'bg-warn-soft/80 border-warn/30'
-                                    : 'bg-pos-soft/80 border-pos/30'
+                                avaliacaoHoje.tone === "risk"
+                                  ? "bg-risk-soft/80 border-risk/30"
+                                  : avaliacaoHoje.tone === "warn"
+                                    ? "bg-warn-soft/80 border-warn/30"
+                                    : "bg-pos-soft/80 border-pos/30"
                               }`}
                             >
                               <div className="flex flex-wrap items-center justify-between gap-2">
-                                <StatusChip tone={avaliacaoHoje.tone}>{avaliacaoHoje.chip}</StatusChip>
+                                <StatusChip tone={avaliacaoHoje.tone}>
+                                  {avaliacaoHoje.chip}
+                                </StatusChip>
                                 <span className="text-aux text-ink2 num">
-                                  Cobrando{' '}
-                                  <strong>{money(parseNum(form.precoCobradoHoje, 0))}</strong>{' '}
+                                  Cobrando{" "}
+                                  <strong>
+                                    {money(parseNum(form.precoCobradoHoje, 0))}
+                                  </strong>{" "}
                                   {avaliacaoHoje.diferencaParaSugerido > 0.01
                                     ? `· Faltam ${money(avaliacaoHoje.diferencaParaSugerido)} p/ meta`
-                                    : avaliacaoHoje.diferencaParaSugerido < -0.01
+                                    : avaliacaoHoje.diferencaParaSugerido <
+                                        -0.01
                                       ? `· ${money(-avaliacaoHoje.diferencaParaSugerido)} acima da meta`
-                                      : '· Na meta'}
+                                      : "· Na meta"}
                                 </span>
                               </div>
-                              <p className="text-body text-ink">{avaliacaoHoje.frase}</p>
+                              <p className="text-body text-ink">
+                                {avaliacaoHoje.frase}
+                              </p>
                               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-line/60 text-aux num">
                                 <div>
                                   <span className="text-ink3">
-                                    {avaliacaoHoje.lucroOuPrejuizo >= 0 ? 'Lucro' : 'Prejuízo'}{' '}
-                                    {labelUnidadeCurto}:{' '}
+                                    {avaliacaoHoje.lucroOuPrejuizo >= 0
+                                      ? "Lucro"
+                                      : "Prejuízo"}{" "}
+                                    {labelUnidadeCurto}:{" "}
                                   </span>
                                   <strong
                                     className={`font-semibold ${
-                                      avaliacaoHoje.lucroOuPrejuizo >= 0 ? 'text-pos' : 'text-risk'
+                                      avaliacaoHoje.lucroOuPrejuizo >= 0
+                                        ? "text-pos"
+                                        : "text-risk"
                                     }`}
                                   >
                                     {money(avaliacaoHoje.lucroOuPrejuizo)}
                                   </strong>
                                 </div>
                                 <div>
-                                  <span className="text-ink3">Margem real: </span>
+                                  <span className="text-ink3">
+                                    Margem real:{" "}
+                                  </span>
                                   <strong className="font-semibold text-ink">
-                                    {avaliacaoHoje.margemRealPct.toFixed(1).replace('.', ',')}%
+                                    {avaliacaoHoje.margemRealPct
+                                      .toFixed(1)
+                                      .replace(".", ",")}
+                                    %
                                   </strong>
                                 </div>
                                 <div>
-                                  <span className="text-ink3">Ganho por hora: </span>
+                                  <span className="text-ink3">
+                                    Ganho por hora:{" "}
+                                  </span>
                                   <strong className="font-semibold text-ink">
                                     {money(avaliacaoHoje.ganhoPorHora)}/h
                                   </strong>
                                 </div>
                               </div>
 
-                              {(avaliacaoHoje.situacao === 'prejuizo' ||
-                                avaliacaoHoje.situacao === 'pouco_lucro') && (
+                              {(avaliacaoHoje.situacao === "prejuizo" ||
+                                avaliacaoHoje.situacao === "pouco_lucro") && (
                                 <div className="pt-2 border-t border-line/60 flex flex-wrap items-center gap-2">
                                   <button
                                     type="button"
                                     onClick={() =>
-                                      handleCopiarValor(resultado.precoMinimo, 'minimo-hoje')
+                                      handleCopiarValor(
+                                        resultado.precoMinimo,
+                                        "minimo-hoje",
+                                      )
                                     }
                                     className="btn btn-secondary auth-neu-btn btn-sm"
                                   >
@@ -2973,7 +3497,8 @@ export function PrecoCertoPage() {
                                     onClick={() => handleUsarNoOrcamento()}
                                     className="btn btn-primary auth-neu-btn btn-sm"
                                   >
-                                    Usar {money(resultado.precoVitrine)} no orçamento
+                                    Usar {money(resultado.precoVitrine)} no
+                                    orçamento
                                   </button>
                                 </div>
                               )}
@@ -3000,20 +3525,23 @@ export function PrecoCertoPage() {
                             />
                           </div>
                           <p className="text-aux text-ink2 mt-0.5">
-                            Opcional. Compare com 1 a 3 preços cobrados por concorrentes.
+                            Opcional. Compare com 1 a 3 preços cobrados por
+                            concorrentes.
                           </p>
                         </div>
                         <button
                           type="button"
                           aria-expanded={
-                            mercadoAberto || (form.precosMercado || []).some(Boolean)
+                            mercadoAberto ||
+                            (form.precosMercado || []).some(Boolean)
                           }
                           onClick={() => setMercadoAberto((v) => !v)}
                           className="btn btn-secondary auth-neu-btn btn-sm shrink-0"
                         >
-                          {mercadoAberto || (form.precosMercado || []).some(Boolean)
-                            ? 'Recolher'
-                            : 'Comparar preços'}
+                          {mercadoAberto ||
+                          (form.precosMercado || []).some(Boolean)
+                            ? "Recolher"
+                            : "Comparar preços"}
                         </button>
                       </div>
                       <HelpNote
@@ -3023,189 +3551,221 @@ export function PrecoCertoPage() {
                         prefersReducedMotion={prefersReducedMotion}
                       />
 
-                      {(mercadoAberto || (form.precosMercado || []).some(Boolean)) && (
+                      {(mercadoAberto ||
+                        (form.precosMercado || []).some(Boolean)) && (
                         <>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        {[0, 1, 2].map((idx) => (
-                          <div key={idx}>
-                            <label
-                              htmlFor={`pc-merc-${idx}`}
-                              className="text-aux text-ink3 block mb-1"
-                            >
-                              Concorrente {idx + 1} (R$)
-                            </label>
-                            <input
-                              id={`pc-merc-${idx}`}
-                              type="number"
-                              inputMode="decimal"
-                              min="0"
-                              step="any"
-                              value={(form.precosMercado || [])[idx] || ''}
-                              onChange={(e) => {
-                                const copia = [...(form.precosMercado || ['', '', ''])];
-                                copia[idx] = e.target.value;
-                                atualizarCampo('precosMercado', copia);
-                              }}
-                              placeholder="0,00"
-                              className="input num"
-                            />
-                          </div>
-                        ))}
-                      </div>
-
-                      {avaliacaoMercado && (
-                        <div
-                          className={`rounded-card border p-4 space-y-3 ${
-                            avaliacaoMercado.tone === 'risk'
-                              ? 'bg-risk-soft/85 border-risk/30'
-                              : avaliacaoMercado.tone === 'warn'
-                                ? 'bg-warn-soft/85 border-warn/30'
-                                : avaliacaoMercado.tone === 'pos'
-                                  ? 'bg-pos-soft/85 border-pos/30'
-                                  : 'bg-accent-soft/80 border-accent/30'
-                          }`}
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2 text-aux num">
-                            <span className="text-ink2">
-                              Mercado:{' '}
-                              <strong className="text-ink font-semibold">
-                                {avaliacaoMercado.menor === avaliacaoMercado.maior
-                                  ? money(avaliacaoMercado.menor)
-                                  : `${money(avaliacaoMercado.menor)} a ${money(avaliacaoMercado.maior)}`}
-                              </strong>{' '}
-                              (média {money(avaliacaoMercado.media)})
-                            </span>
-                            <span className="text-ink2">
-                              Seu sugerido:{' '}
-                              <strong className="text-ink font-semibold">
-                                {money(resultado.precoSugerido)}
-                              </strong>
-                            </span>
-                          </div>
-
-                          {/* Barra visual de posicionamento no mercado */}
-                          {mercadoBar && (
-                            <div className="space-y-1.5 pt-1" aria-hidden="true">
-                              <div className="relative h-2.5 w-full rounded-full bg-sunken">
-                                <div
-                                  className="absolute top-0 bottom-0 rounded-full bg-accent/30 border border-accent/50"
-                                  style={{
-                                    left: `${mercadoBar.ini}%`,
-                                    width: `${mercadoBar.largura}%`,
-                                  }}
-                                />
-                                <span
-                                  className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-ink border-2 border-surface shadow-sm"
-                                  style={{ left: `${mercadoBar.seuPct}%` }}
-                                />
-                              </div>
-                              <div className="flex justify-between text-[11px] text-ink3 num">
-                                <span>Menor: {money(avaliacaoMercado.menor)}</span>
-                                <span>Maior: {money(avaliacaoMercado.maior)}</span>
-                              </div>
-                            </div>
-                          )}
-
-                          <p className="text-body font-medium text-ink">
-                            {avaliacaoMercado.mensagem}
-                          </p>
-
-                          {avaliacaoMercado.simulacaoTeto && (
-                            <p className="text-aux text-ink2 num">
-                              Se cobrar o teto do mercado ({money(avaliacaoMercado.maior)}), seu{' '}
-                              {avaliacaoMercado.simulacaoTeto.lucroOuPrejuizo >= 0
-                                ? 'lucro'
-                                : 'prejuízo'}{' '}
-                              seria{' '}
-                              <strong className="text-ink font-semibold">
-                                {money(avaliacaoMercado.simulacaoTeto.lucroOuPrejuizo)}
-                              </strong>{' '}
-                              ({money(avaliacaoMercado.simulacaoTeto.ganhoPorHora)}/h).
-                            </p>
-                          )}
-
-                          {avaliacaoMercado.avisoCustoAcimaMercado && (
-                            <p className="text-aux text-risk font-medium">
-                              {avaliacaoMercado.avisoCustoAcimaMercado}
-                            </p>
-                          )}
-
-                          {avaliacaoMercado.perguntasRevisao?.length > 0 && (
-                            <div className="rounded-ctl bg-surface/80 p-3 space-y-1.5 border border-line/70">
-                              <p className="text-aux font-semibold text-ink">Vale revisar:</p>
-                              <ul className="list-disc list-inside text-aux text-ink2 space-y-1">
-                                {avaliacaoMercado.perguntasRevisao.map((q, i) => (
-                                  <li
-                                    key={q}
-                                    className={
-                                      i === 0 && avaliacaoMercado.dicaUnidadesPrimeiro
-                                        ? 'font-semibold text-ink'
-                                        : ''
-                                    }
-                                  >
-                                    {q}
-                                    {i === 0 && avaliacaoMercado.dicaUnidadesPrimeiro && (
-                                      <span className="text-warn ml-1">
-                                        (você deixou 1 unidade — se a receita rende mais, ajuste no
-                                        Passo 2)
-                                      </span>
-                                    )}
-                                  </li>
-                                ))}
-                              </ul>
-                            </div>
-                          )}
-
-                          {avaliacaoMercado.mostrarAcoesAcima && (
-                            <div className="flex flex-wrap items-center gap-2 pt-2">
-                              {avaliacaoMercado.mostrarBotaoLucro10 && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    atualizarCampo('lucro', 10);
-                                    toast('Lucro ajustado para 10%.');
-                                  }}
-                                  className="btn btn-secondary auth-neu-btn btn-sm"
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            {[0, 1, 2].map((idx) => (
+                              <div key={idx}>
+                                <label
+                                  htmlFor={`pc-merc-${idx}`}
+                                  className="text-aux text-ink3 block mb-1"
                                 >
-                                  Ver com lucro de 10% ({money(avaliacaoMercado.precoComLucro10)})
-                                </button>
+                                  Concorrente {idx + 1} (R$)
+                                </label>
+                                <input
+                                  id={`pc-merc-${idx}`}
+                                  type="number"
+                                  inputMode="decimal"
+                                  min="0"
+                                  step="any"
+                                  value={(form.precosMercado || [])[idx] || ""}
+                                  onChange={(e) => {
+                                    const copia = [
+                                      ...(form.precosMercado || ["", "", ""]),
+                                    ];
+                                    copia[idx] = e.target.value;
+                                    atualizarCampo("precosMercado", copia);
+                                  }}
+                                  placeholder="0,00"
+                                  className="input num"
+                                />
+                              </div>
+                            ))}
+                          </div>
+
+                          {avaliacaoMercado && (
+                            <div
+                              className={`rounded-card border p-4 space-y-3 ${
+                                avaliacaoMercado.tone === "risk"
+                                  ? "bg-risk-soft/85 border-risk/30"
+                                  : avaliacaoMercado.tone === "warn"
+                                    ? "bg-warn-soft/85 border-warn/30"
+                                    : avaliacaoMercado.tone === "pos"
+                                      ? "bg-pos-soft/85 border-pos/30"
+                                      : "bg-accent-soft/80 border-accent/30"
+                              }`}
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2 text-aux num">
+                                <span className="text-ink2">
+                                  Mercado:{" "}
+                                  <strong className="text-ink font-semibold">
+                                    {avaliacaoMercado.menor ===
+                                    avaliacaoMercado.maior
+                                      ? money(avaliacaoMercado.menor)
+                                      : `${money(avaliacaoMercado.menor)} a ${money(avaliacaoMercado.maior)}`}
+                                  </strong>{" "}
+                                  (média {money(avaliacaoMercado.media)})
+                                </span>
+                                <span className="text-ink2">
+                                  Seu sugerido:{" "}
+                                  <strong className="text-ink font-semibold">
+                                    {money(resultado.precoSugerido)}
+                                  </strong>
+                                </span>
+                              </div>
+
+                              {/* Barra visual de posicionamento no mercado */}
+                              {mercadoBar && (
+                                <div
+                                  className="space-y-1.5 pt-1"
+                                  aria-hidden="true"
+                                >
+                                  <div className="relative h-2.5 w-full rounded-full bg-sunken">
+                                    <div
+                                      className="absolute top-0 bottom-0 rounded-full bg-accent/30 border border-accent/50"
+                                      style={{
+                                        left: `${mercadoBar.ini}%`,
+                                        width: `${mercadoBar.largura}%`,
+                                      }}
+                                    />
+                                    <span
+                                      className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-ink border-2 border-surface shadow-sm"
+                                      style={{ left: `${mercadoBar.seuPct}%` }}
+                                    />
+                                  </div>
+                                  <div className="flex justify-between text-[11px] text-ink3 num">
+                                    <span>
+                                      Menor: {money(avaliacaoMercado.menor)}
+                                    </span>
+                                    <span>
+                                      Maior: {money(avaliacaoMercado.maior)}
+                                    </span>
+                                  </div>
+                                </div>
                               )}
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setDestacarMinimo(true);
-                                  if (destacarTimerRef.current)
-                                    clearTimeout(destacarTimerRef.current);
-                                  destacarTimerRef.current = setTimeout(
-                                    () => setDestacarMinimo(false),
-                                    2600,
-                                  );
-                                }}
-                                className="btn btn-secondary auth-neu-btn btn-sm"
-                              >
-                                Ver o preço mínimo ({money(resultado.precoMinimo)})
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  irParaPassoComDirecao(form.semMaterial ? 3 : 2)
-                                }
-                                className="btn btn-secondary auth-neu-btn btn-sm"
-                              >
-                                Conferir meus números
-                              </button>
+
+                              <p className="text-body font-medium text-ink">
+                                {avaliacaoMercado.mensagem}
+                              </p>
+
+                              {avaliacaoMercado.simulacaoTeto && (
+                                <p className="text-aux text-ink2 num">
+                                  Se cobrar o teto do mercado (
+                                  {money(avaliacaoMercado.maior)}), seu{" "}
+                                  {avaliacaoMercado.simulacaoTeto
+                                    .lucroOuPrejuizo >= 0
+                                    ? "lucro"
+                                    : "prejuízo"}{" "}
+                                  seria{" "}
+                                  <strong className="text-ink font-semibold">
+                                    {money(
+                                      avaliacaoMercado.simulacaoTeto
+                                        .lucroOuPrejuizo,
+                                    )}
+                                  </strong>{" "}
+                                  (
+                                  {money(
+                                    avaliacaoMercado.simulacaoTeto.ganhoPorHora,
+                                  )}
+                                  /h).
+                                </p>
+                              )}
+
+                              {avaliacaoMercado.avisoCustoAcimaMercado && (
+                                <p className="text-aux text-risk font-medium">
+                                  {avaliacaoMercado.avisoCustoAcimaMercado}
+                                </p>
+                              )}
+
+                              {avaliacaoMercado.perguntasRevisao?.length >
+                                0 && (
+                                <div className="rounded-ctl bg-surface/80 p-3 space-y-1.5 border border-line/70">
+                                  <p className="text-aux font-semibold text-ink">
+                                    Vale revisar:
+                                  </p>
+                                  <ul className="list-disc list-inside text-aux text-ink2 space-y-1">
+                                    {avaliacaoMercado.perguntasRevisao.map(
+                                      (q, i) => (
+                                        <li
+                                          key={q}
+                                          className={
+                                            i === 0 &&
+                                            avaliacaoMercado.dicaUnidadesPrimeiro
+                                              ? "font-semibold text-ink"
+                                              : ""
+                                          }
+                                        >
+                                          {q}
+                                          {i === 0 &&
+                                            avaliacaoMercado.dicaUnidadesPrimeiro && (
+                                              <span className="text-warn ml-1">
+                                                (você deixou 1 unidade — se a
+                                                receita rende mais, ajuste no
+                                                Passo 2)
+                                              </span>
+                                            )}
+                                        </li>
+                                      ),
+                                    )}
+                                  </ul>
+                                </div>
+                              )}
+
+                              {avaliacaoMercado.mostrarAcoesAcima && (
+                                <div className="flex flex-wrap items-center gap-2 pt-2">
+                                  {avaliacaoMercado.mostrarBotaoLucro10 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        atualizarCampo("lucro", 10);
+                                        toast("Lucro ajustado para 10%.");
+                                      }}
+                                      className="btn btn-secondary auth-neu-btn btn-sm"
+                                    >
+                                      Ver com lucro de 10% (
+                                      {money(avaliacaoMercado.precoComLucro10)})
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setDestacarMinimo(true);
+                                      if (destacarTimerRef.current)
+                                        clearTimeout(destacarTimerRef.current);
+                                      destacarTimerRef.current = setTimeout(
+                                        () => setDestacarMinimo(false),
+                                        2600,
+                                      );
+                                    }}
+                                    className="btn btn-secondary auth-neu-btn btn-sm"
+                                  >
+                                    Ver o preço mínimo (
+                                    {money(resultado.precoMinimo)})
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      irParaPassoComDirecao(
+                                        form.semMaterial ? 3 : 2,
+                                      )
+                                    }
+                                    className="btn btn-secondary auth-neu-btn btn-sm"
+                                  >
+                                    Conferir meus números
+                                  </button>
+                                </div>
+                              )}
                             </div>
                           )}
-                        </div>
-                      )}
                         </>
                       )}
                     </div>
 
                     <p className="text-aux text-ink3 text-center px-2">
-                      Os valores são uma estimativa baseada nos dados informados por você. O preço
-                      final de venda é uma decisão do seu negócio.
+                      Os valores são uma estimativa baseada nos dados informados
+                      por você. O preço final de venda é uma decisão do seu
+                      negócio.
                     </p>
                   </motion.div>
                 )}
@@ -3223,12 +3783,16 @@ export function PrecoCertoPage() {
                       <Calculator className="w-4 h-4" aria-hidden="true" />
                     </div>
                     <div>
-                      <p className="text-body font-semibold text-ink">Seu preço até agora</p>
-                      <p className="text-aux text-ink3">Atualiza a cada campo preenchido</p>
+                      <p className="text-body font-semibold text-ink">
+                        Seu preço até agora
+                      </p>
+                      <p className="text-aux text-ink3">
+                        Atualiza a cada campo preenchido
+                      </p>
                     </div>
                   </div>
-                  <StatusChip tone={resultado.valido ? 'pos' : 'warn'}>
-                    {form.tipo === 'servico' ? 'Serviço' : 'Produto'}
+                  <StatusChip tone={resultado.valido ? "pos" : "warn"}>
+                    {form.tipo === "servico" ? "Serviço" : "Produto"}
                   </StatusChip>
                 </div>
 
@@ -3248,8 +3812,10 @@ export function PrecoCertoPage() {
                   {resultado.precoVitrine > 0 &&
                     resultado.precoVitrine !== resultado.precoSugerido && (
                       <p className="text-aux text-ink3 num">
-                        Exato do cálculo:{' '}
-                        <strong className="text-ink2">{money(resultado.precoSugerido)}</strong>
+                        Exato do cálculo:{" "}
+                        <strong className="text-ink2">
+                          {money(resultado.precoSugerido)}
+                        </strong>
                       </p>
                     )}
 
@@ -3257,11 +3823,15 @@ export function PrecoCertoPage() {
                   {resultado.precoSugerido > 0 && (
                     <div className="h-1.5 w-full rounded-full bg-sunken overflow-hidden flex pt-0">
                       <div
-                        style={{ width: `${resultado.composicao.materialPct}%` }}
+                        style={{
+                          width: `${resultado.composicao.materialPct}%`,
+                        }}
                         className="h-full bg-ink3/70"
                       />
                       <div
-                        style={{ width: `${resultado.composicao.maoDeObraPct}%` }}
+                        style={{
+                          width: `${resultado.composicao.maoDeObraPct}%`,
+                        }}
                         className="h-full bg-accent"
                       />
                       <div
@@ -3286,21 +3856,29 @@ export function PrecoCertoPage() {
                   <div className="flex items-center justify-between py-1 border-b border-line/60">
                     <span className="text-ink2">Material {labelUnidade}</span>
                     <span className="font-medium text-ink">
-                      {form.semMaterial ? 'R$ 0,00 (pulado)' : money(resultado.materialPorUnidade)}
+                      {form.semMaterial
+                        ? "R$ 0,00 (pulado)"
+                        : money(resultado.materialPorUnidade)}
                     </span>
                   </div>
                   <div className="flex items-center justify-between py-1 border-b border-line/60">
-                    <span className="text-ink2">Mão de obra {labelUnidade}</span>
+                    <span className="text-ink2">
+                      Mão de obra {labelUnidade}
+                    </span>
                     <span className="font-medium text-ink">
                       {money(resultado.maoDeObraPorUnidade)}
                     </span>
                   </div>
                   <div className="flex items-center justify-between py-1 border-b border-line/60">
                     <span className="text-ink2">Preço mínimo (piso)</span>
-                    <span className="font-semibold text-warn">{money(resultado.precoMinimo)}</span>
+                    <span className="font-semibold text-warn">
+                      {money(resultado.precoMinimo)}
+                    </span>
                   </div>
                   <div className="flex items-center justify-between py-1">
-                    <span className="text-ink2">Lucro {labelUnidade} ({lucroNum}%)</span>
+                    <span className="text-ink2">
+                      Lucro {labelUnidade} ({lucroNum}%)
+                    </span>
                     <span className="font-semibold text-pos">
                       {money(resultado.lucroPorUnidade)}
                     </span>
@@ -3336,7 +3914,7 @@ export function PrecoCertoPage() {
             {/* Barra fixa compacta no celular respeitando área segura do iOS */}
             <div
               className="lg:hidden fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] inset-x-0 z-20 glass pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] py-2.5 flex items-center justify-between gap-3 shadow-lg"
-              style={{ borderTop: '1px solid var(--glass-border)' }}
+              style={{ borderTop: "1px solid var(--glass-border)" }}
             >
               <div className="min-w-0" aria-live="polite">
                 <p className="text-[11px] text-ink3 truncate">
@@ -3390,7 +3968,7 @@ export function PrecoCertoPage() {
                       type="button"
                       onClick={() => {
                         limparFormulario();
-                        trocarAbaModo('calcular');
+                        trocarAbaModo("calcular");
                       }}
                       className="btn btn-primary auth-neu-btn group"
                     >
@@ -3402,7 +3980,7 @@ export function PrecoCertoPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => carregarExemplo('A')}
+                      onClick={() => carregarExemplo("A")}
                       className="btn btn-secondary auth-neu-btn"
                     >
                       <Sparkles className="w-4 h-4" aria-hidden="true" />
@@ -3434,9 +4012,9 @@ export function PrecoCertoPage() {
 
                     <div className="inline-flex p-1 rounded-ctl bg-sunken auth-neu-inset self-start sm:self-auto shrink-0">
                       {[
-                        { id: 'todos', label: 'Todos' },
-                        { id: 'produto', label: 'Produtos' },
-                        { id: 'servico', label: 'Serviços' },
+                        { id: "todos", label: "Todos" },
+                        { id: "produto", label: "Produtos" },
+                        { id: "servico", label: "Serviços" },
                       ].map((f) => {
                         const ativo = filtroTipoSalvos === f.id;
                         return (
@@ -3446,8 +4024,8 @@ export function PrecoCertoPage() {
                             onClick={() => setFiltroTipoSalvos(f.id)}
                             className={`px-2.5 min-h-[34px] rounded-ctl text-aux font-medium transition-colors whitespace-nowrap ${
                               ativo
-                                ? 'bg-surface text-ink font-semibold shadow-sm'
-                                : 'text-ink2 hover:text-ink'
+                                ? "bg-surface text-ink font-semibold shadow-sm"
+                                : "text-ink2 hover:text-ink"
                             }`}
                           >
                             {f.label}
@@ -3461,7 +4039,7 @@ export function PrecoCertoPage() {
                     type="button"
                     onClick={() => {
                       limparFormulario();
-                      trocarAbaModo('calcular');
+                      trocarAbaModo("calcular");
                     }}
                     className="btn btn-primary auth-neu-btn shrink-0 group"
                   >
@@ -3475,12 +4053,14 @@ export function PrecoCertoPage() {
 
                 {precosFiltrados.length === 0 ? (
                   <div className="card auth-neu-card p-8 text-center space-y-3">
-                    <p className="text-body text-ink2">Nenhum preço encontrado com esse filtro.</p>
+                    <p className="text-body text-ink2">
+                      Nenhum preço encontrado com esse filtro.
+                    </p>
                     <button
                       type="button"
                       onClick={() => {
-                        setBuscaSalvos('');
-                        setFiltroTipoSalvos('todos');
+                        setBuscaSalvos("");
+                        setFiltroTipoSalvos("todos");
                       }}
                       className="btn btn-secondary auth-neu-btn btn-sm"
                     >
@@ -3521,8 +4101,11 @@ export function PrecoCertoPage() {
       >
         <div className="space-y-4">
           <p className="text-body text-ink2">
-            Tem certeza que deseja excluir{' '}
-            <strong className="text-ink font-semibold">{itemParaExcluir?.nome}</strong>?
+            Tem certeza que deseja excluir{" "}
+            <strong className="text-ink font-semibold">
+              {itemParaExcluir?.nome}
+            </strong>
+            ?
           </p>
           <div className="flex items-center justify-end gap-2 pt-2 border-t border-line">
             <button
