@@ -22,7 +22,7 @@ import { dur, ease } from '@/lib/motion';
 
 const PESO_GRAVIDADE = { risco: 0, atencao: 1, info: 2 };
 
-export function SaudeMeiPage({ embedded = false }) {
+export function SaudeMeiPage({ embedded = false, onAbrirObrigacao = null }) {
   const { data, derived, definirOrientacao, marcarChecklist } = useStore();
   const { abrirAssistente, abrirLeadContador, baixarCalendario, abrirRegistrar } = useUI();
   const { toast } = useToast();
@@ -87,13 +87,23 @@ export function SaudeMeiPage({ embedded = false }) {
       abrirAssistente(acao.to.replace('/assistente/', ''));
     } else if (acao.to?.includes('registrar=1')) {
       abrirRegistrar('receita');
+    } else if (onAbrirObrigacao && (acao.to === '/das' || acao.to === '/das?aba=guia' || acao.to === '/das?aba=obrigacoes')) {
+      onAbrirObrigacao('guia');
+    } else if (onAbrirObrigacao && (acao.to === '/declaracao' || acao.to === '/das?aba=declaracao')) {
+      onAbrirObrigacao('declaracao');
     } else if (acao.to) {
       navigate(acao.to);
     }
   };
 
   const atalhoChecklist = (id) => {
-    if (id === 'das') return { label: 'Abrir guia', onClick: () => navigate('/das') };
+    if (id === 'das') {
+      return {
+        label: 'Abrir guia',
+        onClick: () =>
+          onAbrirObrigacao ? onAbrirObrigacao('guia') : navigate('/das?aba=guia'),
+      };
+    }
     if (id === 'receitas') return { label: 'Registrar', onClick: () => abrirRegistrar('receita') };
     if (id === 'despesas') return { label: 'Registrar', onClick: () => abrirRegistrar('despesa') };
     if (id === 'comprovantes') return { label: 'Organizar', onClick: () => navigate('/financeiro') };
@@ -214,9 +224,10 @@ export function SaudeMeiPage({ embedded = false }) {
               const temOverrideManual = data.checklist?.[mk]?.[item.id] !== undefined;
               return (
                 <li key={item.id} className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-2">
-                  <button
+                  <motion.button
                     type="button"
                     aria-pressed={item.feito}
+                    whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
                     onClick={() => marcarChecklist(mk, item.id, !item.feito)}
                     className="flex items-center gap-3 text-left flex-1 min-w-0 min-h-[48px] rounded-ctl px-1.5 -mx-1.5 hover:bg-sunken/50 transition-colors"
                   >
@@ -228,7 +239,7 @@ export function SaudeMeiPage({ embedded = false }) {
                     <span className={`text-body leading-snug ${item.feito ? 'text-ink font-medium' : 'text-ink2'}`}>
                       {item.label}
                     </span>
-                  </button>
+                  </motion.button>
 
                   <div className="flex items-center gap-1.5 shrink-0">
                     {atalho && (

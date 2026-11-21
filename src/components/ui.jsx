@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   Sun, Moon, CheckCircle2, AlertTriangle, AlertCircle, Info, Clock, X, RefreshCw,
 } from 'lucide-react';
@@ -227,7 +227,18 @@ export function Modal({ open, onClose, title, subtitle, children, maxWidth = 'ma
 }
 
 /** Painel lateral deslizante (no celular abre em tela cheia) — usa vidro fosco. */
-export function Drawer({ open, onClose, title, subtitle, children, width = 'md:max-w-md' }) {
+export function Drawer({
+  open,
+  onClose,
+  title,
+  subtitle,
+  header,
+  ariaLabel,
+  children,
+  width = 'md:max-w-md',
+}) {
+  const prefersReducedMotion = useReducedMotion();
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e) => { if (e.key === 'Escape') onClose?.(); };
@@ -238,39 +249,50 @@ export function Drawer({ open, onClose, title, subtitle, children, width = 'md:m
   return (
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={title}>
+        <div
+          className="fixed inset-0 z-50 flex justify-end"
+          role="dialog"
+          aria-modal="true"
+          aria-label={ariaLabel || title || 'Painel'}
+        >
           <motion.div
-            initial={{ opacity: 0 }}
+            initial={prefersReducedMotion ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.16 }}
+            exit={prefersReducedMotion ? undefined : { opacity: 0 }}
+            transition={{ duration: prefersReducedMotion ? 0 : 0.18 }}
             onClick={onClose}
-            className="fixed inset-0"
+            className="fixed inset-0 backdrop-blur-sm"
             style={{ background: 'var(--backdrop)' }}
           />
           <motion.div
-            initial={{ x: '100%' }}
+            initial={prefersReducedMotion ? false : { x: '100%' }}
             animate={{ x: 0 }}
-            exit={{ x: '100%' }}
-            transition={sheetSpring}
+            exit={prefersReducedMotion ? undefined : { x: '100%' }}
+            transition={prefersReducedMotion ? { duration: 0 } : sheetSpring}
             className={`relative z-10 w-full ${width} h-full glass flex flex-col shadow-2xl`}
             style={{ borderLeft: '1px solid var(--glass-border)' }}
           >
-            <div className="px-6 py-4 border-b border-line flex items-center justify-between gap-3 shrink-0">
-              <div>
-                <h2 className="text-card font-semibold text-ink">{title}</h2>
-                {subtitle && <p className="text-aux text-ink3 mt-0.5">{subtitle}</p>}
-              </div>
+            <div className="px-5 sm:px-6 pt-[calc(1rem+env(safe-area-inset-top))] pb-4 border-b border-line flex items-center justify-between gap-3 shrink-0">
+              {header ? (
+                <div className="min-w-0 flex-1">{header}</div>
+              ) : (
+                <div className="min-w-0">
+                  <h2 className="text-card font-semibold text-ink truncate">{title}</h2>
+                  {subtitle && <p className="text-aux text-ink3 mt-0.5 truncate">{subtitle}</p>}
+                </div>
+              )}
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="Fechar painel"
-                className="p-2 rounded-ctl text-ink3 hover:text-ink hover:bg-sunken/60 min-w-[44px] min-h-[44px] inline-flex items-center justify-center"
+                className="p-2 rounded-ctl text-ink3 hover:text-ink hover:bg-sunken/60 min-w-[44px] min-h-[44px] inline-flex items-center justify-center shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto p-6 scroll-thin">{children}</div>
+            <div className="flex-1 overflow-y-auto px-5 sm:px-6 pt-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] scroll-thin">
+              {children}
+            </div>
           </motion.div>
         </div>
       )}

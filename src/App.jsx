@@ -87,33 +87,37 @@ function AppRoutes() {
               <Layout>
                 <ScreenStatus loading={status === 'loading' || status === 'idle'} error={status === 'error' ? erro : null} onRetry={recarregar}>
                   <PageFrame>
-                    <Routes>
-                      <Route path="/" element={<InicioPage />} />
-                      <Route path="/preco-certo" element={<PrecoCertoPage />} />
-                      <Route path="/das" element={<DasPage />} />
-                      <Route path="/notas" element={<NotasPage />} />
-                      <Route path="/notas/nova" element={<NotasPage forceFlow />} />
-                      <Route path="/financeiro" element={<FinanceiroPage />} />
-                      <Route path="/clientes" element={<ClientesPage />} />
-                      <Route path="/declaracao" element={<DasPage abaInicial="declaracao" />} />
-                      <Route path="/saude" element={<DasPage abaInicial="saude" />} />
-                      <Route path="/simulador" element={<DasPage abaInicial="simulador" />} />
-                      <Route path="/contadores" element={<ContadoresPage />} />
-                      <Route path="/configuracoes" element={<ConfiguracoesPage />} />
-                      <Route path="/entrar" element={<Navigate to="/" replace />} />
-                      <Route path="*" element={<Navigate to="/" replace />} />
-                    </Routes>
+                    <Suspense fallback={<ScreenStatus loading />}>
+                      <Routes>
+                        <Route path="/" element={<InicioPage />} />
+                        <Route path="/preco-certo" element={<PrecoCertoPage />} />
+                        <Route path="/das" element={<DasPage />} />
+                        <Route path="/notas" element={<NotasPage />} />
+                        <Route path="/notas/nova" element={<NotasPage forceFlow />} />
+                        <Route path="/financeiro" element={<FinanceiroPage />} />
+                        <Route path="/clientes" element={<ClientesPage />} />
+                        <Route path="/declaracao" element={<DasPage abaInicial="declaracao" />} />
+                        <Route path="/saude" element={<DasPage abaInicial="saude" />} />
+                        <Route path="/simulador" element={<DasPage abaInicial="simulador" />} />
+                        <Route path="/contadores" element={<ContadoresPage />} />
+                        <Route path="/configuracoes" element={<ConfiguracoesPage />} />
+                        <Route path="/entrar" element={<Navigate to="/" replace />} />
+                        <Route path="*" element={<Navigate to="/" replace />} />
+                      </Routes>
+                    </Suspense>
                   </PageFrame>
                 </ScreenStatus>
               </Layout>
 
-              {/* Painéis e janelas globais */}
-              <SearchDialog />
-              <QuickRegisterDrawer />
-              <AssistantDrawer />
-              <ImportStatementModal />
-              <AccountantConsentModal />
-              <ServiceModal />
+              {/* Painéis e janelas globais isolados em Suspense próprio */}
+              <Suspense fallback={null}>
+                <SearchDialog />
+                <QuickRegisterDrawer />
+                <AssistantDrawer />
+                <ImportStatementModal />
+                <AccountantConsentModal />
+                <ServiceModal />
+              </Suspense>
             </UIProvider>
           </>
         }

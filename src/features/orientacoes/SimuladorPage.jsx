@@ -204,30 +204,36 @@ export function SimuladorPage({ embedded = false }) {
           <div className="space-y-2">
             <p className="label-caps">Cenários rápidos</p>
             <div className="flex flex-wrap gap-2">
-              <button
+              <motion.button
                 type="button"
+                whileHover={prefersReducedMotion ? undefined : { y: -1 }}
+                whileTap={prefersReducedMotion ? undefined : { scale: 0.98 }}
                 onClick={() => aplicarPadrao(cenarioMedia)}
                 className="btn btn-secondary auth-neu-btn btn-sm flex-1 min-w-[96px] min-h-[44px] flex-col py-1.5 h-auto leading-tight"
               >
                 <span className="text-[11px] text-ink3">Média atual</span>
                 <span className="text-aux font-semibold text-ink num">{money(cenarioMedia)}</span>
-              </button>
-              <button
+              </motion.button>
+              <motion.button
                 type="button"
+                whileHover={prefersReducedMotion ? undefined : { y: -1 }}
+                whileTap={prefersReducedMotion ? undefined : { scale: 0.98 }}
                 onClick={() => aplicarPadrao(cenarioSeguro)}
                 className="btn btn-secondary auth-neu-btn btn-sm flex-1 min-w-[96px] min-h-[44px] flex-col py-1.5 h-auto leading-tight"
               >
                 <span className="text-[11px] text-pos">Teto seguro</span>
                 <span className="text-aux font-semibold text-ink num">{money(cenarioSeguro)}</span>
-              </button>
-              <button
+              </motion.button>
+              <motion.button
                 type="button"
+                whileHover={prefersReducedMotion ? undefined : { y: -1 }}
+                whileTap={prefersReducedMotion ? undefined : { scale: 0.98 }}
                 onClick={() => aplicarPadrao(cenarioCrescimento)}
                 className="btn btn-secondary auth-neu-btn btn-sm flex-1 min-w-[96px] min-h-[44px] flex-col py-1.5 h-auto leading-tight"
               >
                 <span className="text-[11px] text-accent">Crescer +20%</span>
                 <span className="text-aux font-semibold text-ink num">{money(cenarioCrescimento)}</span>
-              </button>
+              </motion.button>
             </div>
           </div>
 

@@ -72,7 +72,7 @@ export function orientacoesAtivas(data, d) {
       id: `das-${d.guia.key}`, tipo: 'das', gravidade: atrasada ? 'risco' : 'atencao',
       titulo: atrasada ? 'Seu DAS está atrasado' : `Seu DAS vence ${d.diasParaVencer === 0 ? 'hoje' : d.diasParaVencer === 1 ? 'amanhã' : `em ${d.diasParaVencer} dias`}`,
       texto: atrasada ? 'Gere a guia atualizada no site oficial e pague o quanto antes. O passo a passo ajuda.' : `A guia de ${MESES[d.guia.m]} vence em ${fmtDayMonth(d.guia.vencimento)}. Leva poucos minutos para gerar e pagar.`,
-      acao: { label: 'Abrir passo a passo', to: '/das' },
+      acao: { label: 'Abrir passo a passo', to: '/das?aba=guia' },
     });
   }
   if (avisos.dicas !== false && despMes.some((x) => x.origem === 'pessoal')) {
@@ -127,7 +127,7 @@ function proximosPassos(data, d) {
   const passos = [];
   const { servicos, despesas, importacoes, preferencias, notas, clientes } = data;
   if (d.guia && (d.guia.status === 'aberta' || d.guia.status === 'atrasada')) {
-    passos.push({ id: `das-${d.guia.key}`, icone: 'das', texto: `Pagar o DAS de ${MESES[d.guia.m]}`, apoio: d.guia.status === 'atrasada' ? 'Guia atrasada' : `Vence em ${fmtDayMonth(d.guia.vencimento)}`, acao: { label: 'Pagar', to: '/das' }, tone: d.guia.status === 'atrasada' ? 'risk' : 'warn' });
+    passos.push({ id: `das-${d.guia.key}`, icone: 'das', texto: `Pagar o DAS de ${MESES[d.guia.m]}`, apoio: d.guia.status === 'atrasada' ? 'Guia atrasada' : `Vence em ${fmtDayMonth(d.guia.vencimento)}`, acao: { label: 'Pagar', to: '/das?aba=guia' }, tone: d.guia.status === 'atrasada' ? 'risk' : 'warn' });
   }
   for (const s of servicos.filter((x) => x.situacao === 'nota_pendente').slice(0, 1)) {
     const cli = d.clienteById[s.clienteId];

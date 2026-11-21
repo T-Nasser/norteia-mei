@@ -736,7 +736,7 @@ export function InicioPage() {
               </div>
 
               <Link
-                to="/das"
+                to="/das?aba=guia"
                 className="btn btn-secondary auth-neu-btn btn-sm w-full justify-between group"
               >
                 <span>Abrir passo a passo</span>
