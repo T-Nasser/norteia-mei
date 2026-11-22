@@ -228,10 +228,15 @@ function useBidirectionalLayer(
 
 /**
  * Segunda dobra da Landing Page do Norteia MEI:
- * Manifesto "sem contabilês", tradutor de siglas, bancada interativa ao vivo,
- * linha do tempo em 3 cadências e fechamento alinhados a DESIGN.md e PRODUCT.md.
+ * Manifesto "sem contabilês", tradutor de siglas, bancada interativa ao vivo
+ * e fechamento alinhados a DESIGN.md e PRODUCT.md.
  */
-export function LandingDetails({ onAbrirDemo, prefersReducedMotion }) {
+export function LandingDetails({
+  onAbrirDemo,
+  prefersReducedMotion,
+  abaBancada: abaBancadaControlada,
+  onChangeAbaBancada,
+}) {
   useEffect(() => {
     const root = document.documentElement;
     root.classList.add("landing-mobile-snap");
@@ -243,7 +248,6 @@ export function LandingDetails({ onAbrirDemo, prefersReducedMotion }) {
   const manifestoRef = useRef(null);
   const tradutorRef = useRef(null);
   const faixa2Ref = useRef(null);
-  const faixa3Ref = useRef(null);
   const compromissosRef = useRef(null);
   const faixa4Ref = useRef(null);
 
@@ -328,32 +332,6 @@ export function LandingDetails({ onAbrirDemo, prefersReducedMotion }) {
     prefersReducedMotion ? [0, 0, 0, 0] : [30, 0, 0, -22],
   );
 
-  const { scrollYProgress: faixa3Raw } = useScroll({
-    target: faixa3Ref,
-    offset: ["start end", "end start"],
-  });
-  const faixa3Smooth = useSpring(faixa3Raw, PARALLAX_SPRING);
-  const f3HeaderLayer = useBidirectionalLayer(
-    faixa3Smooth,
-    prefersReducedMotion,
-    { enterY: 38, exitY: -28, minOpacity: 0.35 },
-  );
-  const f3Col1Layer = useBidirectionalLayer(
-    faixa3Smooth,
-    prefersReducedMotion,
-    { enterY: 48, exitY: -32, minOpacity: 0.32 },
-  );
-  const f3Col2Layer = useBidirectionalLayer(
-    faixa3Smooth,
-    prefersReducedMotion,
-    { enterY: 74, exitY: -50, minOpacity: 0.28 },
-  );
-  const f3Col3Layer = useBidirectionalLayer(
-    faixa3Smooth,
-    prefersReducedMotion,
-    { enterY: 100, exitY: -68, minOpacity: 0.24 },
-  );
-
   const { scrollYProgress: compromissosRaw } = useScroll({
     target: compromissosRef,
     offset: ["start end", "end start"],
@@ -412,8 +390,13 @@ export function LandingDetails({ onAbrirDemo, prefersReducedMotion }) {
   // Faixa 1 — Tradutor de siglas
   const [siglaAtivaId, setSiglaAtivaId] = useState("das");
 
-  // Faixa 2 — Aba principal da bancada ao vivo
-  const [abaBancada, setAbaBancada] = useState("preco");
+  // Faixa 2 — Aba principal da bancada ao vivo (sincronizável pela Bússola)
+  const [abaBancadaInterna, setAbaBancadaInterna] = useState("preco");
+  const abaBancada = abaBancadaControlada ?? abaBancadaInterna;
+  const setAbaBancada = (novaAba) => {
+    setAbaBancadaInterna(novaAba);
+    if (onChangeAbaBancada) onChangeAbaBancada(novaAba);
+  };
 
   // Aba 2.1 — Preço Certo interativo
   const [exemploKey, setExemploKey] = useState("A");
@@ -550,9 +533,9 @@ export function LandingDetails({ onAbrirDemo, prefersReducedMotion }) {
       {/* Fundo de Carta Náutica (grade de coordenadas + linhas topográficas sutis) */}
       <NauticalChartBackdrop />
 
-      {/* Hemisfério Sul: Aurora Austral surgindo suavemente a partir de Rotina até o rodapé */}
+      {/* Hemisfério Sul: Aurora Austral surgindo suavemente a partir do meio do Simulador até o rodapé */}
       <AustralAuroraBackdrop
-        targetRef={faixa3Ref}
+        targetRef={faixa2Ref}
         prefersReducedMotion={prefersReducedMotion}
       />
 
@@ -1787,236 +1770,63 @@ export function LandingDetails({ onAbrirDemo, prefersReducedMotion }) {
           </section>
 
           {/* =================================================================
-              FAIXA 3: O ANO DO MEI EM 3 CADÊNCIAS (LOGBOOK ARQUITETURAL)
+              FAIXA DE COMPROMISSOS (fatos reais de arquitetura e postura do produto)
              ================================================================= */}
           <section
-            id="secao-rotina"
-            ref={faixa3Ref}
-            aria-labelledby="titulo-cadencias"
-            className="mobile-snap-section scroll-mt-20 pt-8 sm:pt-16 lg:pt-20 border-t border-line space-y-6 sm:space-y-10"
+            ref={compromissosRef}
+            aria-label="Compromissos do Norteia MEI"
+            className="mobile-snap-section pt-8 sm:pt-12 lg:pt-16 border-t border-line"
           >
             <motion.div
-              style={f3HeaderLayer}
-              className="max-w-2xl space-y-2 will-change-transform"
+              style={compromissosLayer}
+              className="rounded-card bg-sunken/45 border border-line p-4 sm:p-6 grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 will-change-transform"
             >
-              <h2
-                id="titulo-cadencias"
-                className="text-[22px] sm:text-[30px] leading-tight font-semibold text-ink tracking-tight"
-              >
-                Cada rotina no seu tempo, sem acúmulo no fim do ano
-              </h2>
-              <p className="text-body text-ink2">
-                O Norteia acompanha o ritmo natural de quem empreende sozinho:
-                do balcão diário ao calendário anual do CNPJ.
-              </p>
+              <div className="flex items-start gap-3">
+                <div className="icon-tile w-9 h-9 mt-0.5">
+                  <HardDrive className="w-4 h-4" aria-hidden="true" />
+                </div>
+                <div className="space-y-1">
+                  <h3 className="text-body font-semibold text-ink">
+                    Dados salvos no seu dispositivo
+                  </h3>
+                  <p className="text-aux text-ink2 leading-relaxed">
+                    Funciona como aplicativo instalável (PWA) e guarda seus
+                    lançamentos e arquivos importados localmente no navegador.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3">
+                <div className="icon-tile w-9 h-9 mt-0.5">
+                  <Compass className="w-4 h-4" aria-hidden="true" />
+                </div>
+                <div className="space-y-1">
+                  <h3 className="text-body font-semibold text-ink">
+                    Orienta sem nunca obrigar
+                  </h3>
+                  <p className="text-aux text-ink2 leading-relaxed">
+                    Avisos preventivos explicam o próximo passo em linguagem
+                    simples — sem bloquear sua rotina nem usar tom punitivo.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3">
+                <div className="icon-tile w-9 h-9 mt-0.5">
+                  <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+                </div>
+                <div className="space-y-1">
+                  <h3 className="text-body font-semibold text-ink">
+                    Regras centrais e apoio opcional
+                  </h3>
+                  <p className="text-aux text-ink2 leading-relaxed num">
+                    Limites e prazos de {fiscalConfig.anoReferencia} reunidos
+                    em uma fonte única, com diretório opcional para consultar um
+                    contador.
+                  </p>
+                </div>
+              </div>
             </motion.div>
-
-            <div className="relative">
-              {/* Rota luminosa desenhada da esquerda para a direita na entrada da seção (fora do divide-x) */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute top-0 inset-x-0 h-[2px] z-20 overflow-visible"
-              >
-                <motion.div
-                  initial={
-                    prefersReducedMotion
-                      ? { scaleX: 1, opacity: 1 }
-                      : { scaleX: 0, opacity: 0.35 }
-                  }
-                  whileInView={{ scaleX: 1, opacity: 1 }}
-                  viewport={{ once: true, amount: 0.25 }}
-                  transition={{
-                    duration: prefersReducedMotion ? 0 : 1.05,
-                    ease: [0.22, 1, 0.36, 1],
-                  }}
-                  className="h-full w-full origin-left bg-gradient-to-r from-accent via-pos to-accent/70 shadow-[0_0_12px_rgb(var(--pos)/0.45)]"
-                />
-                {[
-                  { left: "0%", delay: 0.12 },
-                  { left: "33.333%", delay: 0.48 },
-                  { left: "66.666%", delay: 0.82 },
-                ].map((pt, idx) => (
-                  <motion.span
-                    key={idx}
-                    initial={
-                      prefersReducedMotion
-                        ? { scale: 1, opacity: 1 }
-                        : { scale: 0, opacity: 0 }
-                    }
-                    whileInView={{ scale: 1, opacity: 1 }}
-                    viewport={{ once: true, amount: 0.25 }}
-                    transition={{
-                      duration: prefersReducedMotion ? 0 : 0.35,
-                      delay: prefersReducedMotion ? 0 : pt.delay,
-                      ease,
-                    }}
-                    style={{ left: pt.left }}
-                    className="hidden lg:block absolute -top-[3px] w-2 h-2 rounded-full bg-pos shadow-[0_0_8px_rgb(var(--pos))]"
-                  />
-                ))}
-              </div>
-
-              <div className="grid grid-cols-1 lg:grid-cols-3 border-y border-line divide-y lg:divide-y-0 lg:divide-x divide-line">
-                {/* Cadência 01 — Diária */}
-                <motion.div
-                  style={f3Col1Layer}
-                  className="py-5 sm:py-7 lg:py-8 lg:pr-8 flex flex-col justify-between gap-3.5 sm:gap-5 will-change-transform"
-                >
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between gap-2 text-aux num">
-                      <span className="font-semibold text-accent">
-                        01 · No dia a dia
-                      </span>
-                      <span className="text-ink3">Entre atendimentos</span>
-                    </div>
-                    <h3 className="text-[18px] leading-[24px] font-semibold text-ink">
-                      Anote a venda e feche com recibo no celular
-                    </h3>
-                    <p className="text-body text-ink2 leading-relaxed">
-                      Registre entradas em PIX, dinheiro ou cartão em segundos,
-                      acompanhe serviços em andamento e gere recibos em PDF para
-                      enviar direto pelo WhatsApp.
-                    </p>
-                  </div>
-                  <div>
-                    <button
-                      type="button"
-                      onClick={() => onAbrirDemo("/financeiro")}
-                      className="btn btn-link text-aux inline-flex items-center gap-1.5"
-                    >
-                      <span>Explorar caixa diário</span>
-                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                    </button>
-                  </div>
-                </motion.div>
-
-                {/* Cadência 02 — Mensal */}
-                <motion.div
-                  style={f3Col2Layer}
-                  className="py-5 sm:py-7 lg:py-8 lg:px-8 flex flex-col justify-between gap-3.5 sm:gap-5 will-change-transform"
-                >
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between gap-2 text-aux num">
-                      <span className="font-semibold text-accent">
-                        02 · Todo dia {fiscalConfig.diaVencimentoDAS}
-                      </span>
-                      <span className="text-ink3">Guia mensal</span>
-                    </div>
-                    <h3 className="text-[18px] leading-[24px] font-semibold text-ink">
-                      Pague o DAS sem caçar link e guarde o comprovante
-                    </h3>
-                    <p className="text-body text-ink2 leading-relaxed">
-                      Confira o valor esperado, copie o CNPJ com um toque para
-                      emitir a guia no portal oficial, anexe o comprovante pago
-                      e adicione lembrete{" "}
-                      <span className="font-medium text-ink">.ics</span> à
-                      agenda.
-                    </p>
-                  </div>
-                  <div>
-                    <button
-                      type="button"
-                      onClick={() => onAbrirDemo("/das")}
-                      className="btn btn-link text-aux inline-flex items-center gap-1.5"
-                    >
-                      <span>Ver Central do DAS</span>
-                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                    </button>
-                  </div>
-                </motion.div>
-
-                {/* Cadência 03 — Anual */}
-                <motion.div
-                  style={f3Col3Layer}
-                  className="py-5 sm:py-7 lg:py-8 lg:pl-8 flex flex-col justify-between gap-3.5 sm:gap-5 will-change-transform"
-                >
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between gap-2 text-aux num">
-                      <span className="font-semibold text-accent">
-                        03 · Até {PRAZO_DASN}
-                      </span>
-                      <span className="text-ink3">Fechamento anual</span>
-                    </div>
-                    <h3 className="text-[18px] leading-[24px] font-semibold text-ink">
-                      Entregue a Declaração Anual sem correr atrás de papel
-                    </h3>
-                    <p className="text-body text-ink2 leading-relaxed">
-                      Quando maio chegar, todas as receitas do ano já estarão
-                      consolidadas por mês e o termômetro do limite evita
-                      surpresas perto do teto de{" "}
-                      <span className="num">
-                        {money(fiscalConfig.limiteAnual)}
-                      </span>
-                      .
-                    </p>
-                  </div>
-                  <div>
-                    <button
-                      type="button"
-                      onClick={() => onAbrirDemo("/declaracao")}
-                      className="btn btn-link text-aux inline-flex items-center gap-1.5"
-                    >
-                      <span>Conferir resumo da DASN</span>
-                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                    </button>
-                  </div>
-                </motion.div>
-              </div>
-            </div>
-
-            {/* Faixa de Compromissos (fatos reais de arquitetura e postura do produto) */}
-            <div ref={compromissosRef} className="mobile-snap-section">
-              <motion.div
-                style={compromissosLayer}
-                className="rounded-card bg-sunken/45 border border-line p-4 sm:p-6 grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 will-change-transform"
-              >
-                <div className="flex items-start gap-3">
-                  <div className="icon-tile w-9 h-9 mt-0.5">
-                    <HardDrive className="w-4 h-4" aria-hidden="true" />
-                  </div>
-                  <div className="space-y-1">
-                    <h3 className="text-body font-semibold text-ink">
-                      Dados salvos no seu dispositivo
-                    </h3>
-                    <p className="text-aux text-ink2 leading-relaxed">
-                      Funciona como aplicativo instalável (PWA) e guarda seus
-                      lançamentos e arquivos importados localmente no navegador.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-3">
-                  <div className="icon-tile w-9 h-9 mt-0.5">
-                    <Compass className="w-4 h-4" aria-hidden="true" />
-                  </div>
-                  <div className="space-y-1">
-                    <h3 className="text-body font-semibold text-ink">
-                      Orienta sem nunca obrigar
-                    </h3>
-                    <p className="text-aux text-ink2 leading-relaxed">
-                      Avisos preventivos explicam o próximo passo em linguagem
-                      simples — sem bloquear sua rotina nem usar tom punitivo.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-3">
-                  <div className="icon-tile w-9 h-9 mt-0.5">
-                    <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-                  </div>
-                  <div className="space-y-1">
-                    <h3 className="text-body font-semibold text-ink">
-                      Regras centrais e apoio opcional
-                    </h3>
-                    <p className="text-aux text-ink2 leading-relaxed num">
-                      Limites e prazos de {fiscalConfig.anoReferencia} reunidos
-                      em uma fonte única, com diretório opcional para consultar
-                      um contador.
-                    </p>
-                  </div>
-                </div>
-              </motion.div>
-            </div>
           </section>
 
           {/* =================================================================

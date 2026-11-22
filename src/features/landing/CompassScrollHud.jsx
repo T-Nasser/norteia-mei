@@ -4,9 +4,9 @@ import { Compass } from "lucide-react";
 import { ease } from "@/lib/motion";
 
 const HUD_SECOES = [
+  { id: "bussola", targetId: "hero-compass-stage", label: "Bússola" },
   { id: "tradutor", targetId: "secao-tradutor", label: "Tradutor" },
   { id: "simulador", targetId: "secao-simulador", label: "Simulador" },
-  { id: "rotina", targetId: "secao-rotina", label: "Rotina" },
 ];
 
 const RULER_MARKS = [

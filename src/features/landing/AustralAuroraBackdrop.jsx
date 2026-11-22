@@ -11,7 +11,7 @@ export function AustralAuroraBackdrop({ targetRef, prefersReducedMotion }) {
 
   const { scrollYProgress } = useScroll({
     target: targetRef,
-    offset: ["start 92%", "start 22%"],
+    offset: ["35% 95%", "95% 25%"],
   });
 
   const smoothProgress = useSpring(scrollYProgress, {
