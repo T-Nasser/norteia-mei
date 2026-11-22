@@ -30,6 +30,7 @@ import {
 } from "@/features/precoCerto/calcPrecoCerto";
 import { money } from "@/lib/format";
 import { dur, ease } from "@/lib/motion";
+import { NauticalChartBackdrop, AmbientLightSpot } from "./NauticalChartBackdrop";
 
 const PCT_INSS = Math.round(fiscalConfig.aliquotaINSS * 100);
 const PCT_ATENCAO = Math.round(fiscalConfig.zonas.atencao * 100);
@@ -547,10 +548,13 @@ export function LandingDetails({ onAbrirDemo, prefersReducedMotion }) {
         id="conteudo-principal"
         className="relative z-20 w-full bg-page border-t border-line overflow-x-clip py-10 sm:py-20 lg:py-28 px-4 sm:px-6 lg:px-10 shadow-[0_-24px_60px_rgba(0,0,0,0.18)]"
       >
+        {/* Fundo de Carta Náutica (grade de coordenadas + linhas topográficas sutis) */}
+        <NauticalChartBackdrop />
+
         {/* Linha de horizonte luminosa que se expande quando a dobra sobe sobre a bússola */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 flex justify-center overflow-hidden"
+          className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center overflow-hidden"
         >
           <motion.div
             style={{ scaleX: horizonScaleX, opacity: horizonOpacity }}
@@ -558,13 +562,14 @@ export function LandingDetails({ onAbrirDemo, prefersReducedMotion }) {
           />
         </div>
 
-        <div className="max-w-6xl mx-auto space-y-12 sm:space-y-20 lg:space-y-28">
+        <div className="relative z-10 max-w-6xl mx-auto space-y-12 sm:space-y-20 lg:space-y-28">
           {/* =================================================================
               FAIXA 1: MANIFESTO EDITORIAL + TRADUTOR INTERATIVO "SEM CONTABILÊS"
              ================================================================= */}
           <section
+            id="secao-tradutor"
             aria-labelledby="titulo-manifesto"
-            className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start"
+            className="scroll-mt-20 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start"
           >
             <div
               ref={manifestoRef}
@@ -637,14 +642,22 @@ export function LandingDetails({ onAbrirDemo, prefersReducedMotion }) {
               </motion.dl>
             </div>
 
-            {/* Tradutor interativo do MEI (uma única superfície .card dividida por linhas) */}
+            {/* Tradutor interativo do MEI (com foco de luz ambiental atrás do vidro) */}
             <div
               ref={tradutorRef}
-              className="mobile-snap-section lg:col-span-5 pt-2 lg:pt-0"
+              className="mobile-snap-section lg:col-span-5 pt-2 lg:pt-0 relative"
             >
+              <AmbientLightSpot
+                tone="accent"
+                className="-top-10 -right-10 w-80 h-80 opacity-90"
+              />
+              <AmbientLightSpot
+                tone="pos"
+                className="-bottom-12 -left-10 w-72 h-72 opacity-80"
+              />
               <motion.div
                 style={f1TradutorLayer}
-                className="card p-5 sm:p-6 divide-y divide-line will-change-transform"
+                className="card relative z-10 bg-surface/85 dark:bg-surface/75 backdrop-blur-md p-5 sm:p-6 divide-y divide-line will-change-transform"
               >
                 <div className="pb-4 space-y-1">
                   <h3 className="text-card font-semibold text-ink">
@@ -764,9 +777,10 @@ export function LandingDetails({ onAbrirDemo, prefersReducedMotion }) {
               FAIXA 2: BANCADA INTERATIVA AO VIVO ("TESTE OS INSTRUMENTOS")
              ================================================================= */}
           <section
+            id="secao-simulador"
             ref={faixa2Ref}
             aria-labelledby="titulo-bancada"
-            className="mobile-snap-section pt-8 sm:pt-16 lg:pt-20 border-t border-line space-y-4 sm:space-y-8"
+            className="mobile-snap-section scroll-mt-20 pt-8 sm:pt-16 lg:pt-20 border-t border-line space-y-4 sm:space-y-8"
           >
             <motion.div
               style={f2HeaderLayer}
@@ -829,14 +843,23 @@ export function LandingDetails({ onAbrirDemo, prefersReducedMotion }) {
               </div>
             </motion.div>
 
-            {/* Painel dividido da Bancada (sem cards aninhados — divisão estrutural por hairline) */}
-            <motion.div
-              id="painel-bancada-ativa"
-              role="tabpanel"
-              aria-labelledby={`tab-bancada-${abaBancada}`}
-              style={f2CardLayer}
-              className="card overflow-hidden will-change-transform"
-            >
+            {/* Painel dividido da Bancada com focos ambientais atrás */}
+            <div className="relative">
+              <AmbientLightSpot
+                tone="accent"
+                className="-top-14 -left-12 w-96 h-96 opacity-95"
+              />
+              <AmbientLightSpot
+                tone="pos"
+                className="-bottom-14 -right-10 w-96 h-96 opacity-85"
+              />
+              <motion.div
+                id="painel-bancada-ativa"
+                role="tabpanel"
+                aria-labelledby={`tab-bancada-${abaBancada}`}
+                style={f2CardLayer}
+                className="card relative z-10 overflow-hidden will-change-transform bg-surface/85 dark:bg-surface/75 backdrop-blur-md"
+              >
               <AnimatePresence mode="wait" initial={false}>
                 {abaBancada === "preco" && (
                   <motion.div
@@ -1736,15 +1759,17 @@ export function LandingDetails({ onAbrirDemo, prefersReducedMotion }) {
                 )}
               </AnimatePresence>
             </motion.div>
+            </div>
           </section>
 
           {/* =================================================================
               FAIXA 3: O ANO DO MEI EM 3 CADÊNCIAS (LOGBOOK ARQUITETURAL)
              ================================================================= */}
           <section
+            id="secao-rotina"
             ref={faixa3Ref}
             aria-labelledby="titulo-cadencias"
-            className="mobile-snap-section pt-8 sm:pt-16 lg:pt-20 border-t border-line space-y-6 sm:space-y-10"
+            className="mobile-snap-section scroll-mt-20 pt-8 sm:pt-16 lg:pt-20 border-t border-line space-y-6 sm:space-y-10"
           >
             <motion.div
               style={f3HeaderLayer}
@@ -1762,8 +1787,51 @@ export function LandingDetails({ onAbrirDemo, prefersReducedMotion }) {
               </p>
             </motion.div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 border-y border-line divide-y lg:divide-y-0 lg:divide-x divide-line">
-              {/* Cadência 01 — Diária */}
+            <div className="relative">
+              {/* Rota luminosa desenhada da esquerda para a direita na entrada da seção (fora do divide-x) */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 inset-x-0 h-[2px] z-20 overflow-visible"
+              >
+                <motion.div
+                  initial={
+                    prefersReducedMotion
+                      ? { scaleX: 1, opacity: 1 }
+                      : { scaleX: 0, opacity: 0.35 }
+                  }
+                  whileInView={{ scaleX: 1, opacity: 1 }}
+                  viewport={{ once: true, amount: 0.25 }}
+                  transition={{
+                    duration: prefersReducedMotion ? 0 : 1.05,
+                    ease: [0.22, 1, 0.36, 1],
+                  }}
+                  className="h-full w-full origin-left bg-gradient-to-r from-accent via-pos to-accent/70 shadow-[0_0_12px_rgb(var(--pos)/0.45)]"
+                />
+                {[
+                  { left: "0%", delay: 0.12 },
+                  { left: "33.333%", delay: 0.48 },
+                  { left: "66.666%", delay: 0.82 },
+                ].map((pt, idx) => (
+                  <motion.span
+                    key={idx}
+                    initial={
+                      prefersReducedMotion ? { scale: 1, opacity: 1 } : { scale: 0, opacity: 0 }
+                    }
+                    whileInView={{ scale: 1, opacity: 1 }}
+                    viewport={{ once: true, amount: 0.25 }}
+                    transition={{
+                      duration: prefersReducedMotion ? 0 : 0.35,
+                      delay: prefersReducedMotion ? 0 : pt.delay,
+                      ease,
+                    }}
+                    style={{ left: pt.left }}
+                    className="hidden lg:block absolute -top-[3px] w-2 h-2 rounded-full bg-pos shadow-[0_0_8px_rgb(var(--pos))]"
+                  />
+                ))}
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-3 border-y border-line divide-y lg:divide-y-0 lg:divide-x divide-line">
+                {/* Cadência 01 — Diária */}
               <motion.div
                 style={f3Col1Layer}
                 className="py-5 sm:py-7 lg:py-8 lg:pr-8 flex flex-col justify-between gap-3.5 sm:gap-5 will-change-transform"
@@ -1866,6 +1934,7 @@ export function LandingDetails({ onAbrirDemo, prefersReducedMotion }) {
                   </button>
                 </div>
               </motion.div>
+              </div>
             </div>
 
             {/* Faixa de Compromissos (fatos reais de arquitetura e postura do produto) */}
@@ -1982,7 +2051,7 @@ export function LandingDetails({ onAbrirDemo, prefersReducedMotion }) {
                   <button
                     type="button"
                     onClick={() => onAbrirDemo("/")}
-                    className="btn btn-secondary"
+                    className="btn btn-secondary hero-cta-glow min-h-[44px]"
                   >
                     <Sparkles
                       className="w-4 h-4 text-accent"

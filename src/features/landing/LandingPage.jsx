@@ -32,6 +32,8 @@ import {
 import { money } from "@/lib/format";
 import { dur, ease } from "@/lib/motion";
 import { LandingDetails } from "./LandingDetails";
+import { HeroAuroraBackdrop } from "./HeroAuroraBackdrop";
+import { CompassScrollHud } from "./CompassScrollHud";
 
 const EXEMPLO_SLIDE_PRECO = calcularPrecoCerto(EXEMPLOS_PRECO_CERTO.A);
 const VALOR_DAS_SERVICOS =
@@ -308,7 +310,7 @@ function CardinalPillarCard({
                 e.stopPropagation();
                 onTestarPrecoCerto();
               }}
-              className="btn btn-secondary btn-sm shrink-0"
+              className="btn btn-secondary btn-sm hero-cta-glow shrink-0"
             >
               <Sparkles
                 className="w-3.5 h-3.5 text-accent"
@@ -851,33 +853,11 @@ export function LandingPage() {
         onMouseLeave={() => setPausado(false)}
         className="mobile-snap-section relative w-full min-h-[100dvh] lg:h-[100dvh] lg:min-h-[640px] lg:max-h-[1040px] flex flex-col justify-between items-center overflow-hidden px-4 sm:px-6 lg:px-8 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
       >
-        {/* Luzes atmosféricas sutis (estáticas para evitar repintura de blur no scroll) */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-0 overflow-hidden z-0"
-        >
-          <div
-            className="absolute -top-32 left-1/2 -translate-x-1/2 w-[640px] h-[360px] rounded-full opacity-35 dark:opacity-20 blur-3xl"
-            style={{
-              background:
-                "radial-gradient(circle, rgb(var(--pos) / 0.14), transparent 70%)",
-            }}
-          />
-          <div
-            className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[480px] h-[480px] rounded-full opacity-25 dark:opacity-15 blur-3xl"
-            style={{
-              background:
-                "radial-gradient(circle, rgb(var(--accent) / 0.12), transparent 70%)",
-            }}
-          />
-          <div
-            className="absolute bottom-0 right-1/4 w-[400px] h-[280px] rounded-full opacity-30 dark:opacity-15 blur-3xl"
-            style={{
-              background:
-                "radial-gradient(circle, rgb(var(--accent) / 0.12), transparent 70%)",
-            }}
-          />
-        </div>
+        {/* Fundo vivo cinematográfico contínuo compartilhado entre Tela 1 e Tela 2 */}
+        <HeroAuroraBackdrop
+          scrollProgress={smoothHeroScroll}
+          prefersReducedMotion={prefersReducedMotion}
+        />
 
         {/* Header superior — oculto na introdução, surge com movimento ao virar para a bússola */}
         <AnimatePresence>
@@ -947,7 +927,7 @@ export function LandingPage() {
 
                 <Link
                   to="/entrar?aba=criar"
-                  className="btn btn-secondary btn-sm hidden sm:inline-flex items-center gap-1.5"
+                  className="btn btn-secondary btn-sm hero-cta-glow hidden sm:inline-flex items-center gap-1.5"
                 >
                   <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Criar conta</span>
@@ -1085,12 +1065,19 @@ export function LandingPage() {
                   aria-hidden="true"
                   className="relative w-36 h-36 sm:w-40 sm:h-40 flex items-center justify-center select-none"
                 >
-                  {/* Halo sutil atrás do mostrador */}
+                  {/* Holofote radial suave atrás da bússola do topo */}
                   <div
-                    className="absolute inset-2 rounded-full blur-xl opacity-60"
+                    className="pointer-events-none absolute -inset-12 sm:-inset-16 rounded-full blur-3xl opacity-80 dark:opacity-90"
                     style={{
                       background:
-                        "radial-gradient(circle, rgb(var(--accent) / 0.18), transparent 70%)",
+                        "radial-gradient(circle, rgb(var(--accent) / 0.24) 0%, rgb(var(--pos) / 0.14) 45%, transparent 72%)",
+                    }}
+                  />
+                  <div
+                    className="pointer-events-none absolute inset-1 rounded-full blur-xl opacity-80"
+                    style={{
+                      background:
+                        "radial-gradient(circle, rgb(var(--accent) / 0.26), transparent 70%)",
                     }}
                   />
 
@@ -1144,17 +1131,17 @@ export function LandingPage() {
                     />
                   </svg>
 
-                  {/* Marcadores cardeais N · L · S · O no aro */}
-                  <span className="absolute -top-1 left-1/2 -translate-x-1/2 text-[10px] font-bold tracking-wider text-pos bg-page px-1 leading-none">
+                  {/* Marcadores cardeais N · L · S · O ao redor do aro (fundo transparente) */}
+                  <span className="absolute -top-3.5 left-1/2 -translate-x-1/2 text-[10px] font-bold tracking-wider text-pos leading-none">
                     N
                   </span>
-                  <span className="absolute top-1/2 -right-1 -translate-y-1/2 text-[10px] font-bold tracking-wider text-accent/80 bg-page py-0.5 leading-none">
+                  <span className="absolute top-1/2 -right-3.5 -translate-y-1/2 text-[10px] font-bold tracking-wider text-accent/85 leading-none">
                     L
                   </span>
-                  <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 text-[10px] font-bold tracking-wider text-pos/80 bg-page px-1 leading-none">
+                  <span className="absolute -bottom-3.5 left-1/2 -translate-x-1/2 text-[10px] font-bold tracking-wider text-pos/85 leading-none">
                     S
                   </span>
-                  <span className="absolute top-1/2 -left-1 -translate-y-1/2 text-[10px] font-bold tracking-wider text-accent/80 bg-page py-0.5 leading-none">
+                  <span className="absolute top-1/2 -left-3.5 -translate-y-1/2 text-[10px] font-bold tracking-wider text-accent/85 leading-none">
                     O
                   </span>
 
@@ -1216,17 +1203,19 @@ export function LandingPage() {
                     </div>
                   )}
 
-                  <button
+                  <motion.button
                     type="button"
                     onClick={mostrarBussola}
-                    className="btn btn-secondary btn-sm inline-flex items-center gap-2"
+                    whileHover={prefersReducedMotion ? undefined : { y: -1, scale: 1.01 }}
+                    whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
+                    className="btn btn-secondary hero-cta-glow min-h-[44px] px-5 text-body inline-flex items-center gap-2"
                   >
                     <Compass
-                      className="w-4 h-4 text-accent"
+                      className="w-4 h-4 text-accent relative z-10"
                       aria-hidden="true"
                     />
-                    <span>Explorar a bússola agora</span>
-                  </button>
+                    <span className="relative z-10">Explorar a bússola agora</span>
+                  </motion.button>
                 </div>
               </motion.div>
             ) : (
@@ -1368,7 +1357,7 @@ export function LandingPage() {
                     <button
                       type="button"
                       onClick={ativarGiroscopio}
-                      className="btn btn-secondary btn-sm inline-flex items-center gap-1.5 mt-1"
+                      className="btn btn-secondary btn-sm hero-cta-glow inline-flex items-center gap-1.5 mt-1"
                     >
                       <Compass
                         className="w-3.5 h-3.5 text-accent"
@@ -1535,6 +1524,12 @@ export function LandingPage() {
          ===================================================================== */}
       <LandingDetails
         onAbrirDemo={abrirDemo}
+        prefersReducedMotion={prefersReducedMotion}
+      />
+
+      {/* HUD de Navegação da Bússola após sair da Dobra 1 */}
+      <CompassScrollHud
+        heroScrollProgress={smoothHeroScroll}
         prefersReducedMotion={prefersReducedMotion}
       />
     </div>

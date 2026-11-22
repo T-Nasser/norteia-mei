@@ -414,4 +414,47 @@ html.theme-transition *::after {
   }
 }
 
+/* Brilho sutil de borda para o CTA da introdução da bússola */
+@keyframes heroBorderSweep {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(220%); }
+}
+
+.hero-cta-glow {
+  position: relative;
+  overflow: hidden;
+  border-color: rgb(var(--accent) / 0.35) !important;
+  box-shadow:
+    var(--card-highlight),
+    0 0 0 1px rgb(var(--accent) / 0.14),
+    0 8px 24px rgb(var(--accent) / 0.16);
+}
+.hero-cta-glow:hover {
+  border-color: rgb(var(--accent) / 0.65) !important;
+  box-shadow:
+    var(--card-highlight),
+    0 0 0 1px rgb(var(--accent) / 0.25),
+    0 10px 28px rgb(var(--accent) / 0.24);
+}
+.hero-cta-glow::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgb(var(--accent) / 0.18),
+    transparent
+  );
+  transform: translateX(-120%);
+  pointer-events: none;
+  animation: heroBorderSweep 4.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-cta-glow::after {
+    display: none;
+  }
+}
+
 
