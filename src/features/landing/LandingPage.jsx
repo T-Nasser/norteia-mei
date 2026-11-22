@@ -1184,7 +1184,9 @@ export function LandingPage() {
                     A Bússola que faltava pro seu MEI.
                   </h1>
                   <p className="text-[15px] sm:text-[19px] leading-relaxed text-ink2 max-w-[46ch] mx-auto">
-                    Controle vendas, acerte no preço e mantenha o CNPJ em dia<br />Sem se perder na burocracia.
+                    Controle vendas, acerte no preço e mantenha o CNPJ em dia
+                    <br />
+                    Sem se perder na burocracia.
                   </p>
                 </div>
 
@@ -1206,15 +1208,21 @@ export function LandingPage() {
                   <motion.button
                     type="button"
                     onClick={mostrarBussola}
-                    whileHover={prefersReducedMotion ? undefined : { y: -1, scale: 1.01 }}
-                    whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
+                    whileHover={
+                      prefersReducedMotion ? undefined : { y: -1, scale: 1.01 }
+                    }
+                    whileTap={
+                      prefersReducedMotion ? undefined : { scale: 0.985 }
+                    }
                     className="btn btn-secondary hero-cta-glow min-h-[44px] px-5 text-body inline-flex items-center gap-2"
                   >
                     <Compass
                       className="w-4 h-4 text-accent relative z-10"
                       aria-hidden="true"
                     />
-                    <span className="relative z-10">Explorar a bússola agora</span>
+                    <span className="relative z-10">
+                      Explorar a bússola agora
+                    </span>
                   </motion.button>
                 </div>
               </motion.div>
@@ -1517,6 +1525,12 @@ export function LandingPage() {
             </motion.a>
           )}
         </AnimatePresence>
+
+        {/* Transição gradual na base do Hero para fundir com o fundo neutro do meio */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-page via-page/55 to-transparent z-[5]"
+        />
       </section>
 
       {/* =====================================================================

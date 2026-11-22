@@ -30,7 +30,11 @@ import {
 } from "@/features/precoCerto/calcPrecoCerto";
 import { money } from "@/lib/format";
 import { dur, ease } from "@/lib/motion";
-import { NauticalChartBackdrop, AmbientLightSpot } from "./NauticalChartBackdrop";
+import {
+  NauticalChartBackdrop,
+  AmbientLightSpot,
+} from "./NauticalChartBackdrop";
+import { AustralAuroraBackdrop } from "./AustralAuroraBackdrop";
 
 const PCT_INSS = Math.round(fiscalConfig.aliquotaINSS * 100);
 const PCT_ATENCAO = Math.round(fiscalConfig.zonas.atencao * 100);
@@ -542,15 +546,21 @@ export function LandingDetails({ onAbrirDemo, prefersReducedMotion }) {
   };
 
   return (
-    <>
+    <div className="relative z-20 w-full bg-page border-t border-line overflow-x-clip shadow-[0_-24px_60px_rgba(0,0,0,0.18)]">
+      {/* Fundo de Carta Náutica (grade de coordenadas + linhas topográficas sutis) */}
+      <NauticalChartBackdrop />
+
+      {/* Hemisfério Sul: Aurora Austral surgindo suavemente a partir de Rotina até o rodapé */}
+      <AustralAuroraBackdrop
+        targetRef={faixa3Ref}
+        prefersReducedMotion={prefersReducedMotion}
+      />
+
       <main
         ref={mainRef}
         id="conteudo-principal"
-        className="relative z-20 w-full bg-page border-t border-line overflow-x-clip py-10 sm:py-20 lg:py-28 px-4 sm:px-6 lg:px-10 shadow-[0_-24px_60px_rgba(0,0,0,0.18)]"
+        className="relative z-10 w-full bg-transparent py-10 sm:py-20 lg:py-28 px-4 sm:px-6 lg:px-10"
       >
-        {/* Fundo de Carta Náutica (grade de coordenadas + linhas topográficas sutis) */}
-        <NauticalChartBackdrop />
-
         {/* Linha de horizonte luminosa que se expande quando a dobra sobe sobre a bússola */}
         <div
           aria-hidden="true"
@@ -860,905 +870,919 @@ export function LandingDetails({ onAbrirDemo, prefersReducedMotion }) {
                 style={f2CardLayer}
                 className="card relative z-10 overflow-hidden will-change-transform bg-surface/85 dark:bg-surface/75 backdrop-blur-md"
               >
-              <AnimatePresence mode="wait" initial={false}>
-                {abaBancada === "preco" && (
-                  <motion.div
-                    key="preco"
-                    initial={
-                      prefersReducedMotion ? false : { opacity: 0, y: 6 }
-                    }
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={
-                      prefersReducedMotion ? undefined : { opacity: 0, y: -4 }
-                    }
-                    transition={{ duration: dur.fast, ease }}
-                    className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-line"
-                  >
-                    {/* Controles à esquerda */}
+                <AnimatePresence mode="wait" initial={false}>
+                  {abaBancada === "preco" && (
                     <motion.div
-                      style={{ y: f2ControlsY }}
-                      className="lg:col-span-5 p-4 sm:p-7 space-y-3.5 sm:space-y-5 will-change-transform"
+                      key="preco"
+                      initial={
+                        prefersReducedMotion ? false : { opacity: 0, y: 6 }
+                      }
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={
+                        prefersReducedMotion ? undefined : { opacity: 0, y: -4 }
+                      }
+                      transition={{ duration: dur.fast, ease }}
+                      className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-line"
                     >
-                      <div className="space-y-1.5 sm:space-y-2">
-                        <span className="text-aux sm:text-body font-medium text-ink block">
-                          Escolha um exemplo do dia a dia
-                        </span>
-                        <div className="grid grid-cols-2 gap-1.5 sm:gap-2">
-                          {EXEMPLOS_LISTA.map(({ key, short }) => {
-                            const selecionado = exemploKey === key;
-                            return (
-                              <button
-                                key={key}
-                                type="button"
-                                onClick={() => selecionarExemplo(key)}
-                                className={`min-h-[38px] sm:min-h-[40px] px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-ctl border text-aux font-medium text-left transition-colors ${
-                                  selecionado
-                                    ? "bg-accent-soft border-accent/50 text-accent font-semibold"
-                                    : "bg-sunken/50 border-line text-ink2 hover:text-ink"
-                                }`}
-                              >
-                                {short}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <div className="flex items-baseline justify-between gap-2">
-                          <label
-                            htmlFor="slider-preco-hoje"
-                            className="text-body font-medium text-ink"
-                          >
-                            Quanto você cobra hoje?
-                          </label>
-                          <span className="text-card font-semibold text-accent num">
-                            {money(precoCobradoAjustado)}
+                      {/* Controles à esquerda */}
+                      <motion.div
+                        style={{ y: f2ControlsY }}
+                        className="lg:col-span-5 p-4 sm:p-7 space-y-3.5 sm:space-y-5 will-change-transform"
+                      >
+                        <div className="space-y-1.5 sm:space-y-2">
+                          <span className="text-aux sm:text-body font-medium text-ink block">
+                            Escolha um exemplo do dia a dia
                           </span>
-                        </div>
-                        <input
-                          id="slider-preco-hoje"
-                          type="range"
-                          min={sliderPrecoMin}
-                          max={sliderPrecoMax}
-                          step={sliderPrecoStep}
-                          value={precoCobradoAjustado}
-                          onChange={(e) =>
-                            setPrecoCobrado(Number(e.target.value))
-                          }
-                          className="norteia-range"
-                        />
-                        <div className="space-y-2 pt-0.5">
-                          <div className="flex items-center justify-between gap-2 text-aux text-ink3 num">
-                            <span>{money(sliderPrecoMin)}</span>
-                            <span>{money(sliderPrecoMax)}</span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setPrecoCobrado(calcPreco.precoSugerido)
-                            }
-                            className="w-full min-h-[38px] px-3 py-1.5 rounded-ctl bg-sunken/70 hover:bg-sunken border border-line text-aux font-medium text-accent transition-colors num"
-                          >
-                            Aplicar preço sugerido (
-                            {money(calcPreco.precoSugerido)})
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="space-y-2">
-                        <span className="text-body font-medium text-ink block">
-                          Lucro desejado além da sua hora
-                        </span>
-                        <div className="grid grid-cols-4 gap-2">
-                          {MARGENS_LUCRO.map((m) => {
-                            const ativo = lucroDesejado === m;
-                            return (
-                              <button
-                                key={m}
-                                type="button"
-                                onClick={() => setLucroDesejado(m)}
-                                className={`min-h-[40px] rounded-ctl border text-aux font-semibold num transition-colors ${
-                                  ativo
-                                    ? "bg-accent-soft border-accent/50 text-accent"
-                                    : "bg-sunken/50 border-line text-ink2 hover:text-ink"
-                                }`}
-                              >
-                                {m}%
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      <dl className="hidden sm:grid pt-4 border-t border-line grid-cols-3 gap-2 sm:gap-3 text-[11px] sm:text-aux num">
-                        <div className="min-w-0">
-                          <dt className="text-ink3">Material / un.</dt>
-                          <dd className="font-semibold text-ink">
-                            {calcPreco.semMaterial
-                              ? "Sem custo"
-                              : money(calcPreco.materialPorUnidade)}
-                          </dd>
-                        </div>
-                        <div className="min-w-0">
-                          <dt className="text-ink3">Mão de obra</dt>
-                          <dd className="font-semibold text-ink">
-                            {money(calcPreco.maoDeObraPorUnidade)}
-                          </dd>
-                        </div>
-                        <div className="min-w-0">
-                          <dt className="text-ink3">Taxas</dt>
-                          <dd className="font-semibold text-ink">
-                            {exemploBase.taxas}%
-                          </dd>
-                        </div>
-                      </dl>
-                    </motion.div>
-
-                    {/* Leitura ao vivo à direita */}
-                    <motion.div
-                      style={{ y: f2ReadoutY }}
-                      className="lg:col-span-7 p-4 sm:p-7 bg-sunken/25 flex flex-col justify-between gap-4 sm:gap-6 will-change-transform"
-                    >
-                      <div className="space-y-3.5 sm:space-y-5">
-                        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 sm:gap-3">
-                          <div className="space-y-0.5 sm:space-y-1">
-                            <h3 className="text-[16px] sm:text-[18px] leading-[22px] sm:leading-[24px] font-semibold text-ink">
-                              {exemploBase.nome}
-                            </h3>
-                            <p className="text-aux text-ink2">
-                              {avaliacaoPreco?.frase}
-                            </p>
-                          </div>
-                          {avaliacaoPreco && (
-                            <StatusChip
-                              tone={avaliacaoPreco.tone}
-                              className="self-start shrink-0"
-                            >
-                              {avaliacaoPreco.chip}
-                            </StatusChip>
-                          )}
-                        </div>
-
-                        {/* Números de decisão com .num */}
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 py-3 sm:py-4 border-y border-line num">
-                          <div className="col-span-2 sm:col-span-1">
-                            <p className="text-aux text-ink3">Preço sugerido</p>
-                            <p className="text-[24px] leading-[30px] sm:text-stat font-semibold text-ink mt-0.5">
-                              {money(calcPreco.precoSugerido)}
-                            </p>
-                          </div>
-
-                          <div>
-                            <p className="text-aux text-ink3">
-                              Mínimo (zera custo)
-                            </p>
-                            <p className="text-[18px] sm:text-[20px] leading-[26px] sm:leading-[28px] font-semibold text-ink2 mt-1">
-                              {money(calcPreco.precoMinimo)}
-                            </p>
-                          </div>
-
-                          <div>
-                            <p className="text-aux text-ink3">
-                              Sobra no preço de hoje
-                            </p>
-                            <p
-                              className={`text-[18px] sm:text-[20px] leading-[26px] sm:leading-[28px] font-semibold mt-1 ${
-                                avaliacaoPreco?.tone === "risk"
-                                  ? "text-risk"
-                                  : avaliacaoPreco?.tone === "warn"
-                                    ? "text-warn"
-                                    : "text-pos"
-                              }`}
-                            >
-                              {avaliacaoPreco &&
-                              avaliacaoPreco.lucroOuPrejuizo >= 0
-                                ? `+${money(avaliacaoPreco.lucroOuPrejuizo)}`
-                                : money(avaliacaoPreco?.lucroOuPrejuizo || 0)}
-                            </p>
-                          </div>
-                        </div>
-
-                        {/* Barra de composição do preço sugerido */}
-                        <div className="space-y-2.5">
-                          <div className="flex items-center justify-between gap-2 text-aux">
-                            <span className="font-medium text-ink">
-                              De onde vem o preço sugerido
-                            </span>
-                            <span className="text-ink3 num">
-                              Rendimento: {calcPreco.rendimento}{" "}
-                              {calcPreco.rendimento === 1
-                                ? "unidade"
-                                : "unidades"}
-                            </span>
-                          </div>
-
-                          <div
-                            aria-hidden="true"
-                            className="h-3 w-full rounded-full bg-sunken overflow-hidden flex"
-                          >
-                            {calcPreco.composicao.materialPct > 0 && (
-                              <div
-                                className="h-full bg-accent transition-all duration-300"
-                                style={{
-                                  width: `${calcPreco.composicao.materialPct}%`,
-                                }}
-                              />
-                            )}
-                            {calcPreco.composicao.maoDeObraPct > 0 && (
-                              <div
-                                className="h-full bg-ink3/65 transition-all duration-300"
-                                style={{
-                                  width: `${calcPreco.composicao.maoDeObraPct}%`,
-                                }}
-                              />
-                            )}
-                            {calcPreco.composicao.taxasPct > 0 && (
-                              <div
-                                className="h-full bg-warn transition-all duration-300"
-                                style={{
-                                  width: `${calcPreco.composicao.taxasPct}%`,
-                                }}
-                              />
-                            )}
-                            {calcPreco.composicao.lucroPct > 0 && (
-                              <div
-                                className="h-full bg-pos transition-all duration-300"
-                                style={{
-                                  width: `${calcPreco.composicao.lucroPct}%`,
-                                }}
-                              />
-                            )}
-                          </div>
-
-                          <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-aux text-ink2 num">
-                            {calcPreco.composicao.materialPct > 0 && (
-                              <span className="inline-flex items-center gap-1.5">
-                                <span className="w-2 h-2 rounded-full bg-accent" />
-                                Material{" "}
-                                {Math.round(calcPreco.composicao.materialPct)}%
-                              </span>
-                            )}
-                            <span className="inline-flex items-center gap-1.5">
-                              <span className="w-2 h-2 rounded-full bg-ink3/65" />
-                              Mão de obra{" "}
-                              {Math.round(calcPreco.composicao.maoDeObraPct)}%
-                            </span>
-                            {calcPreco.composicao.taxasPct > 0 && (
-                              <span className="inline-flex items-center gap-1.5">
-                                <span className="w-2 h-2 rounded-full bg-warn" />
-                                Taxas{" "}
-                                {Math.round(calcPreco.composicao.taxasPct)}%
-                              </span>
-                            )}
-                            <span className="inline-flex items-center gap-1.5">
-                              <span className="w-2 h-2 rounded-full bg-pos" />
-                              Lucro {Math.round(calcPreco.composicao.lucroPct)}%
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="pt-4 border-t border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <p className="text-aux text-ink2 num">
-                          Ganho líquido por hora neste preço:{" "}
-                          <strong className="text-ink font-semibold">
-                            {money(avaliacaoPreco?.ganhoPorHora || 0)}/h
-                          </strong>
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => onAbrirDemo("/preco-certo")}
-                          className="btn btn-primary btn-sm self-start sm:self-auto"
-                        >
-                          <Sparkles
-                            className="w-3.5 h-3.5"
-                            aria-hidden="true"
-                          />
-                          <span>Calcular com meus custos</span>
-                        </button>
-                      </div>
-                    </motion.div>
-                  </motion.div>
-                )}
-
-                {abaBancada === "das" && (
-                  <motion.div
-                    key="das"
-                    initial={
-                      prefersReducedMotion ? false : { opacity: 0, y: 6 }
-                    }
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={
-                      prefersReducedMotion ? undefined : { opacity: 0, y: -4 }
-                    }
-                    transition={{ duration: dur.fast, ease }}
-                    className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-line"
-                  >
-                    {/* Controles à esquerda */}
-                    <motion.div
-                      style={{ y: f2ControlsY }}
-                      className="lg:col-span-5 p-4 sm:p-7 space-y-3.5 sm:space-y-5 will-change-transform"
-                    >
-                      <div className="space-y-1.5 sm:space-y-2">
-                        <span className="text-aux sm:text-body font-medium text-ink block">
-                          Tipo de atividade do seu MEI
-                        </span>
-                        <div className="grid grid-cols-3 lg:grid-cols-1 gap-1.5 lg:gap-2">
-                          {REGIMES_DAS.map((regime) => {
-                            const ativo = regime.id === regimeDasId;
-                            return (
-                              <button
-                                key={regime.id}
-                                type="button"
-                                onClick={() => setRegimeDasId(regime.id)}
-                                className={`w-full min-h-[44px] px-2.5 lg:px-3.5 py-1.5 lg:py-2 rounded-ctl border flex flex-col lg:flex-row items-start lg:items-center justify-between gap-0.5 lg:gap-2 text-left transition-colors ${
-                                  ativo
-                                    ? "bg-accent-soft border-accent/50 text-accent"
-                                    : "bg-sunken/50 border-line text-ink2 hover:text-ink"
-                                }`}
-                              >
-                                <span className="text-[11px] sm:text-aux font-semibold leading-tight">
-                                  {regime.nome}
-                                </span>
-                                <span className="text-aux sm:text-body font-semibold num">
-                                  {money(regime.valor)}
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      <div className="space-y-1.5 sm:space-y-2">
-                        <span className="text-aux sm:text-body font-medium text-ink block">
-                          Quando você abriu o CNPJ?
-                        </span>
-                        <div className="grid grid-cols-2 gap-1.5 sm:gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setTipoAbertura("antes")}
-                            className={`min-h-[38px] sm:min-h-[40px] px-2.5 sm:px-3 py-1.5 rounded-ctl border text-aux font-medium num transition-colors ${
-                              tipoAbertura === "antes"
-                                ? "bg-accent-soft border-accent/50 text-accent font-semibold"
-                                : "bg-sunken/50 border-line text-ink2 hover:text-ink"
-                            }`}
-                          >
-                            Antes de {fiscalConfig.anoReferencia}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setTipoAbertura("no_ano")}
-                            className={`min-h-[38px] sm:min-h-[40px] px-2.5 sm:px-3 py-1.5 rounded-ctl border text-aux font-medium num transition-colors ${
-                              tipoAbertura === "no_ano"
-                                ? "bg-accent-soft border-accent/50 text-accent font-semibold"
-                                : "bg-sunken/50 border-line text-ink2 hover:text-ink"
-                            }`}
-                          >
-                            Abri em {fiscalConfig.anoReferencia}
-                          </button>
-                        </div>
-
-                        {tipoAbertura === "no_ano" && (
-                          <div className="pt-1 space-y-1">
-                            <label
-                              htmlFor="select-mes-abertura"
-                              className="text-aux text-ink3 block"
-                            >
-                              Mês de abertura (limite proporcional de{" "}
-                              <span className="num">
-                                {money(fiscalConfig.limiteMensalAbertura)}/mês
-                              </span>
-                              )
-                            </label>
-                            <select
-                              id="select-mes-abertura"
-                              value={mesAbertura}
-                              onChange={(e) =>
-                                setMesAbertura(Number(e.target.value))
-                              }
-                              className="input"
-                            >
-                              {MESES_ABERTURA.map((m) => (
-                                <option key={m.mes} value={m.mes}>
-                                  {m.nome} de {fiscalConfig.anoReferencia}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <div className="flex items-baseline justify-between gap-2">
-                          <label
-                            htmlFor="slider-faturamento-teto"
-                            className="text-body font-medium text-ink"
-                          >
-                            Faturamento acumulado simulado
-                          </label>
-                          <span className="text-card font-semibold text-accent num">
-                            {money(faturamentoClamp)}
-                          </span>
-                        </div>
-                        <input
-                          id="slider-faturamento-teto"
-                          type="range"
-                          min={0}
-                          max={maxSliderTeto}
-                          step={500}
-                          value={faturamentoClamp}
-                          onChange={(e) =>
-                            setFaturamentoSimulado(Number(e.target.value))
-                          }
-                          className="norteia-range"
-                        />
-                        <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap pt-0.5">
-                          {[
-                            {
-                              label: "60% · Seguro",
-                              val: Math.round((tetoEfetivo * 0.6) / 500) * 500,
-                            },
-                            {
-                              label: `${PCT_ATENCAO + 5}% · Atenção`,
-                              val:
-                                Math.round(
-                                  (tetoEfetivo *
-                                    (fiscalConfig.zonas.atencao + 0.05)) /
-                                    500,
-                                ) * 500,
-                            },
-                            {
-                              label: "105% · Acima",
-                              val: Math.round((tetoEfetivo * 1.05) / 500) * 500,
-                            },
-                          ].map((preset) => (
-                            <button
-                              key={preset.label}
-                              type="button"
-                              onClick={() => setFaturamentoSimulado(preset.val)}
-                              className="min-h-[36px] sm:min-h-[38px] px-2 sm:px-3 py-1 rounded-full bg-sunken text-[11px] sm:text-aux text-ink2 hover:text-ink border border-line num transition-colors truncate"
-                            >
-                              {preset.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    </motion.div>
-
-                    {/* Leitura ao vivo à direita */}
-                    <motion.div
-                      style={{ y: f2ReadoutY }}
-                      className="lg:col-span-7 p-4 sm:p-7 bg-sunken/25 flex flex-col justify-between gap-4 sm:gap-6 will-change-transform"
-                    >
-                      <div className="space-y-4 sm:space-y-6">
-                        {/* Bloco superior: Guia DAS mensal */}
-                        <div className="pb-3.5 sm:pb-5 border-b border-line flex items-start sm:items-center justify-between gap-2.5 sm:gap-3 flex-wrap">
-                          <div className="space-y-0.5 sm:space-y-1">
-                            <span className="text-aux font-medium text-ink3 block">
-                              Guia mensal ({regimeDas.nome})
-                            </span>
-                            <p className="text-[22px] sm:text-[24px] leading-[28px] sm:leading-[30px] font-semibold text-ink num">
-                              {money(regimeDas.valor)}
-                            </p>
-                            <p className="text-[11px] sm:text-aux text-ink3 num">
-                              {regimeDas.detalhe}
-                            </p>
-                          </div>
-                          <StatusChip tone="warn" className="shrink-0 num">
-                            Vence dia {fiscalConfig.diaVencimentoDAS}
-                          </StatusChip>
-                        </div>
-
-                        {/* Bloco inferior: Termômetro ao vivo */}
-                        <div className="space-y-2.5 sm:space-y-3">
-                          <div className="flex items-start justify-between gap-3 flex-wrap">
-                            <div>
-                              <span className="text-aux font-medium text-ink3 block">
-                                Termômetro do teto{" "}
-                                {tipoAbertura === "no_ano"
-                                  ? `proporcional (${13 - mesAbertura} meses)`
-                                  : `anual (${fiscalConfig.anoReferencia})`}
-                              </span>
-                              <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 mt-1 num">
-                                <span className="text-[24px] leading-[30px] sm:text-stat font-semibold text-ink">
-                                  {money(faturamentoClamp)}
-                                </span>
-                                <span className="text-body text-ink3">
-                                  de {money(tetoEfetivo)} ({pctTeto}%)
-                                </span>
-                              </div>
-                            </div>
-                            <StatusChip
-                              tone={statusTeto.tone}
-                              className="shrink-0"
-                            >
-                              {statusTeto.chip}
-                            </StatusChip>
-                          </div>
-
-                          <div
-                            role="progressbar"
-                            aria-label="Percentual simulado do limite de faturamento do MEI"
-                            aria-valuenow={Math.min(100, pctTeto)}
-                            aria-valuetext={`${pctTeto}% (${money(faturamentoClamp)} de ${money(tetoEfetivo)})`}
-                            aria-valuemin={0}
-                            aria-valuemax={100}
-                            className="relative h-3 w-full rounded-full bg-sunken overflow-hidden"
-                          >
-                            <span
-                              aria-hidden="true"
-                              title={`Faixa de atenção em ${PCT_ATENCAO}%`}
-                              className="absolute top-0 bottom-0 w-0.5 bg-surface z-10"
-                              style={{ left: `${PCT_ATENCAO}%` }}
-                            />
-                            <div
-                              className={`h-full rounded-full transition-all duration-300 ${
-                                statusTeto.tone === "risk"
-                                  ? "bg-risk"
-                                  : statusTeto.tone === "warn"
-                                    ? "bg-warn"
-                                    : "bg-pos"
-                              }`}
-                              style={{ width: `${barraTetoLargura}%` }}
-                            />
-                          </div>
-
-                          <p className="text-body text-ink2 leading-relaxed num">
-                            {statusTeto.texto}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="pt-4 border-t border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <p className="text-aux text-ink3">
-                          Cópia rápida do CNPJ · Anexo de comprovante · Lembrete
-                          .ics no calendário
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => onAbrirDemo("/das")}
-                          className="btn btn-primary btn-sm self-start sm:self-auto shrink-0"
-                        >
-                          <span>Explorar Central do DAS</span>
-                          <ArrowRight
-                            className="w-3.5 h-3.5"
-                            aria-hidden="true"
-                          />
-                        </button>
-                      </div>
-                    </motion.div>
-                  </motion.div>
-                )}
-
-                {abaBancada === "balcao" && (
-                  <motion.div
-                    key="balcao"
-                    initial={
-                      prefersReducedMotion ? false : { opacity: 0, y: 6 }
-                    }
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={
-                      prefersReducedMotion ? undefined : { opacity: 0, y: -4 }
-                    }
-                    transition={{ duration: dur.fast, ease }}
-                    className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-line"
-                  >
-                    {/* Controles à esquerda */}
-                    <motion.div
-                      style={{ y: f2ControlsY }}
-                      className="lg:col-span-5 p-4 sm:p-7 space-y-3.5 sm:space-y-5 will-change-transform"
-                    >
-                      <div className="space-y-1.5 sm:space-y-2">
-                        <span className="text-aux sm:text-body font-medium text-ink block">
-                          Escolha o fluxo para visualizar
-                        </span>
-                        <div className="grid grid-cols-2 gap-1.5 sm:gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setModoBalcao("recibo")}
-                            className={`min-h-[38px] sm:min-h-[40px] px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-ctl border text-aux font-medium transition-colors ${
-                              modoBalcao === "recibo"
-                                ? "bg-accent-soft border-accent/50 text-accent font-semibold"
-                                : "bg-sunken/50 border-line text-ink2 hover:text-ink"
-                            }`}
-                          >
-                            Recibo em PDF
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setModoBalcao("importacao")}
-                            className={`min-h-[38px] sm:min-h-[40px] px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-ctl border text-aux font-medium transition-colors ${
-                              modoBalcao === "importacao"
-                                ? "bg-accent-soft border-accent/50 text-accent font-semibold"
-                                : "bg-sunken/50 border-line text-ink2 hover:text-ink"
-                            }`}
-                          >
-                            Importação local
-                          </button>
-                        </div>
-                      </div>
-
-                      {modoBalcao === "recibo" ? (
-                        <>
-                          <div className="space-y-1.5 sm:space-y-2">
-                            <span className="text-aux sm:text-body font-medium text-ink block">
-                              Redação do comprovante
-                            </span>
-                            <div className="grid grid-cols-2 gap-1.5 sm:gap-2">
-                              {[
-                                { id: "Recebi", sub: "Você sozinho" },
-                                { id: "Recebemos", sub: "Negócio / equipe" },
-                              ].map((op) => (
+                          <div className="grid grid-cols-2 gap-1.5 sm:gap-2">
+                            {EXEMPLOS_LISTA.map(({ key, short }) => {
+                              const selecionado = exemploKey === key;
+                              return (
                                 <button
-                                  key={op.id}
+                                  key={key}
                                   type="button"
-                                  onClick={() => setPronomeRecibo(op.id)}
-                                  className={`min-h-[42px] sm:min-h-[44px] px-2.5 sm:px-3 py-1.5 rounded-ctl border text-left transition-colors ${
-                                    pronomeRecibo === op.id
+                                  onClick={() => selecionarExemplo(key)}
+                                  className={`min-h-[38px] sm:min-h-[40px] px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-ctl border text-aux font-medium text-left transition-colors ${
+                                    selecionado
+                                      ? "bg-accent-soft border-accent/50 text-accent font-semibold"
+                                      : "bg-sunken/50 border-line text-ink2 hover:text-ink"
+                                  }`}
+                                >
+                                  {short}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <div className="flex items-baseline justify-between gap-2">
+                            <label
+                              htmlFor="slider-preco-hoje"
+                              className="text-body font-medium text-ink"
+                            >
+                              Quanto você cobra hoje?
+                            </label>
+                            <span className="text-card font-semibold text-accent num">
+                              {money(precoCobradoAjustado)}
+                            </span>
+                          </div>
+                          <input
+                            id="slider-preco-hoje"
+                            type="range"
+                            min={sliderPrecoMin}
+                            max={sliderPrecoMax}
+                            step={sliderPrecoStep}
+                            value={precoCobradoAjustado}
+                            onChange={(e) =>
+                              setPrecoCobrado(Number(e.target.value))
+                            }
+                            className="norteia-range"
+                          />
+                          <div className="space-y-2 pt-0.5">
+                            <div className="flex items-center justify-between gap-2 text-aux text-ink3 num">
+                              <span>{money(sliderPrecoMin)}</span>
+                              <span>{money(sliderPrecoMax)}</span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPrecoCobrado(calcPreco.precoSugerido)
+                              }
+                              className="w-full min-h-[38px] px-3 py-1.5 rounded-ctl bg-sunken/70 hover:bg-sunken border border-line text-aux font-medium text-accent transition-colors num"
+                            >
+                              Aplicar preço sugerido (
+                              {money(calcPreco.precoSugerido)})
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="space-y-2">
+                          <span className="text-body font-medium text-ink block">
+                            Lucro desejado além da sua hora
+                          </span>
+                          <div className="grid grid-cols-4 gap-2">
+                            {MARGENS_LUCRO.map((m) => {
+                              const ativo = lucroDesejado === m;
+                              return (
+                                <button
+                                  key={m}
+                                  type="button"
+                                  onClick={() => setLucroDesejado(m)}
+                                  className={`min-h-[40px] rounded-ctl border text-aux font-semibold num transition-colors ${
+                                    ativo
                                       ? "bg-accent-soft border-accent/50 text-accent"
                                       : "bg-sunken/50 border-line text-ink2 hover:text-ink"
                                   }`}
                                 >
-                                  <span className="text-aux font-semibold block">
-                                    {op.id.toUpperCase()}
+                                  {m}%
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <dl className="hidden sm:grid pt-4 border-t border-line grid-cols-3 gap-2 sm:gap-3 text-[11px] sm:text-aux num">
+                          <div className="min-w-0">
+                            <dt className="text-ink3">Material / un.</dt>
+                            <dd className="font-semibold text-ink">
+                              {calcPreco.semMaterial
+                                ? "Sem custo"
+                                : money(calcPreco.materialPorUnidade)}
+                            </dd>
+                          </div>
+                          <div className="min-w-0">
+                            <dt className="text-ink3">Mão de obra</dt>
+                            <dd className="font-semibold text-ink">
+                              {money(calcPreco.maoDeObraPorUnidade)}
+                            </dd>
+                          </div>
+                          <div className="min-w-0">
+                            <dt className="text-ink3">Taxas</dt>
+                            <dd className="font-semibold text-ink">
+                              {exemploBase.taxas}%
+                            </dd>
+                          </div>
+                        </dl>
+                      </motion.div>
+
+                      {/* Leitura ao vivo à direita */}
+                      <motion.div
+                        style={{ y: f2ReadoutY }}
+                        className="lg:col-span-7 p-4 sm:p-7 bg-sunken/25 flex flex-col justify-between gap-4 sm:gap-6 will-change-transform"
+                      >
+                        <div className="space-y-3.5 sm:space-y-5">
+                          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 sm:gap-3">
+                            <div className="space-y-0.5 sm:space-y-1">
+                              <h3 className="text-[16px] sm:text-[18px] leading-[22px] sm:leading-[24px] font-semibold text-ink">
+                                {exemploBase.nome}
+                              </h3>
+                              <p className="text-aux text-ink2">
+                                {avaliacaoPreco?.frase}
+                              </p>
+                            </div>
+                            {avaliacaoPreco && (
+                              <StatusChip
+                                tone={avaliacaoPreco.tone}
+                                className="self-start shrink-0"
+                              >
+                                {avaliacaoPreco.chip}
+                              </StatusChip>
+                            )}
+                          </div>
+
+                          {/* Números de decisão com .num */}
+                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 py-3 sm:py-4 border-y border-line num">
+                            <div className="col-span-2 sm:col-span-1">
+                              <p className="text-aux text-ink3">
+                                Preço sugerido
+                              </p>
+                              <p className="text-[24px] leading-[30px] sm:text-stat font-semibold text-ink mt-0.5">
+                                {money(calcPreco.precoSugerido)}
+                              </p>
+                            </div>
+
+                            <div>
+                              <p className="text-aux text-ink3">
+                                Mínimo (zera custo)
+                              </p>
+                              <p className="text-[18px] sm:text-[20px] leading-[26px] sm:leading-[28px] font-semibold text-ink2 mt-1">
+                                {money(calcPreco.precoMinimo)}
+                              </p>
+                            </div>
+
+                            <div>
+                              <p className="text-aux text-ink3">
+                                Sobra no preço de hoje
+                              </p>
+                              <p
+                                className={`text-[18px] sm:text-[20px] leading-[26px] sm:leading-[28px] font-semibold mt-1 ${
+                                  avaliacaoPreco?.tone === "risk"
+                                    ? "text-risk"
+                                    : avaliacaoPreco?.tone === "warn"
+                                      ? "text-warn"
+                                      : "text-pos"
+                                }`}
+                              >
+                                {avaliacaoPreco &&
+                                avaliacaoPreco.lucroOuPrejuizo >= 0
+                                  ? `+${money(avaliacaoPreco.lucroOuPrejuizo)}`
+                                  : money(avaliacaoPreco?.lucroOuPrejuizo || 0)}
+                              </p>
+                            </div>
+                          </div>
+
+                          {/* Barra de composição do preço sugerido */}
+                          <div className="space-y-2.5">
+                            <div className="flex items-center justify-between gap-2 text-aux">
+                              <span className="font-medium text-ink">
+                                De onde vem o preço sugerido
+                              </span>
+                              <span className="text-ink3 num">
+                                Rendimento: {calcPreco.rendimento}{" "}
+                                {calcPreco.rendimento === 1
+                                  ? "unidade"
+                                  : "unidades"}
+                              </span>
+                            </div>
+
+                            <div
+                              aria-hidden="true"
+                              className="h-3 w-full rounded-full bg-sunken overflow-hidden flex"
+                            >
+                              {calcPreco.composicao.materialPct > 0 && (
+                                <div
+                                  className="h-full bg-accent transition-all duration-300"
+                                  style={{
+                                    width: `${calcPreco.composicao.materialPct}%`,
+                                  }}
+                                />
+                              )}
+                              {calcPreco.composicao.maoDeObraPct > 0 && (
+                                <div
+                                  className="h-full bg-ink3/65 transition-all duration-300"
+                                  style={{
+                                    width: `${calcPreco.composicao.maoDeObraPct}%`,
+                                  }}
+                                />
+                              )}
+                              {calcPreco.composicao.taxasPct > 0 && (
+                                <div
+                                  className="h-full bg-warn transition-all duration-300"
+                                  style={{
+                                    width: `${calcPreco.composicao.taxasPct}%`,
+                                  }}
+                                />
+                              )}
+                              {calcPreco.composicao.lucroPct > 0 && (
+                                <div
+                                  className="h-full bg-pos transition-all duration-300"
+                                  style={{
+                                    width: `${calcPreco.composicao.lucroPct}%`,
+                                  }}
+                                />
+                              )}
+                            </div>
+
+                            <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-aux text-ink2 num">
+                              {calcPreco.composicao.materialPct > 0 && (
+                                <span className="inline-flex items-center gap-1.5">
+                                  <span className="w-2 h-2 rounded-full bg-accent" />
+                                  Material{" "}
+                                  {Math.round(calcPreco.composicao.materialPct)}
+                                  %
+                                </span>
+                              )}
+                              <span className="inline-flex items-center gap-1.5">
+                                <span className="w-2 h-2 rounded-full bg-ink3/65" />
+                                Mão de obra{" "}
+                                {Math.round(calcPreco.composicao.maoDeObraPct)}%
+                              </span>
+                              {calcPreco.composicao.taxasPct > 0 && (
+                                <span className="inline-flex items-center gap-1.5">
+                                  <span className="w-2 h-2 rounded-full bg-warn" />
+                                  Taxas{" "}
+                                  {Math.round(calcPreco.composicao.taxasPct)}%
+                                </span>
+                              )}
+                              <span className="inline-flex items-center gap-1.5">
+                                <span className="w-2 h-2 rounded-full bg-pos" />
+                                Lucro{" "}
+                                {Math.round(calcPreco.composicao.lucroPct)}%
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="pt-4 border-t border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <p className="text-aux text-ink2 num">
+                            Ganho líquido por hora neste preço:{" "}
+                            <strong className="text-ink font-semibold">
+                              {money(avaliacaoPreco?.ganhoPorHora || 0)}/h
+                            </strong>
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => onAbrirDemo("/preco-certo")}
+                            className="btn btn-primary btn-sm self-start sm:self-auto"
+                          >
+                            <Sparkles
+                              className="w-3.5 h-3.5"
+                              aria-hidden="true"
+                            />
+                            <span>Calcular com meus custos</span>
+                          </button>
+                        </div>
+                      </motion.div>
+                    </motion.div>
+                  )}
+
+                  {abaBancada === "das" && (
+                    <motion.div
+                      key="das"
+                      initial={
+                        prefersReducedMotion ? false : { opacity: 0, y: 6 }
+                      }
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={
+                        prefersReducedMotion ? undefined : { opacity: 0, y: -4 }
+                      }
+                      transition={{ duration: dur.fast, ease }}
+                      className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-line"
+                    >
+                      {/* Controles à esquerda */}
+                      <motion.div
+                        style={{ y: f2ControlsY }}
+                        className="lg:col-span-5 p-4 sm:p-7 space-y-3.5 sm:space-y-5 will-change-transform"
+                      >
+                        <div className="space-y-1.5 sm:space-y-2">
+                          <span className="text-aux sm:text-body font-medium text-ink block">
+                            Tipo de atividade do seu MEI
+                          </span>
+                          <div className="grid grid-cols-3 lg:grid-cols-1 gap-1.5 lg:gap-2">
+                            {REGIMES_DAS.map((regime) => {
+                              const ativo = regime.id === regimeDasId;
+                              return (
+                                <button
+                                  key={regime.id}
+                                  type="button"
+                                  onClick={() => setRegimeDasId(regime.id)}
+                                  className={`w-full min-h-[44px] px-2.5 lg:px-3.5 py-1.5 lg:py-2 rounded-ctl border flex flex-col lg:flex-row items-start lg:items-center justify-between gap-0.5 lg:gap-2 text-left transition-colors ${
+                                    ativo
+                                      ? "bg-accent-soft border-accent/50 text-accent"
+                                      : "bg-sunken/50 border-line text-ink2 hover:text-ink"
+                                  }`}
+                                >
+                                  <span className="text-[11px] sm:text-aux font-semibold leading-tight">
+                                    {regime.nome}
                                   </span>
-                                  <span className="text-[11px] opacity-85">
-                                    {op.sub}
+                                  <span className="text-aux sm:text-body font-semibold num">
+                                    {money(regime.valor)}
                                   </span>
                                 </button>
-                              ))}
-                            </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div className="space-y-1.5 sm:space-y-2">
+                          <span className="text-aux sm:text-body font-medium text-ink block">
+                            Quando você abriu o CNPJ?
+                          </span>
+                          <div className="grid grid-cols-2 gap-1.5 sm:gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setTipoAbertura("antes")}
+                              className={`min-h-[38px] sm:min-h-[40px] px-2.5 sm:px-3 py-1.5 rounded-ctl border text-aux font-medium num transition-colors ${
+                                tipoAbertura === "antes"
+                                  ? "bg-accent-soft border-accent/50 text-accent font-semibold"
+                                  : "bg-sunken/50 border-line text-ink2 hover:text-ink"
+                              }`}
+                            >
+                              Antes de {fiscalConfig.anoReferencia}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setTipoAbertura("no_ano")}
+                              className={`min-h-[38px] sm:min-h-[40px] px-2.5 sm:px-3 py-1.5 rounded-ctl border text-aux font-medium num transition-colors ${
+                                tipoAbertura === "no_ano"
+                                  ? "bg-accent-soft border-accent/50 text-accent font-semibold"
+                                  : "bg-sunken/50 border-line text-ink2 hover:text-ink"
+                              }`}
+                            >
+                              Abri em {fiscalConfig.anoReferencia}
+                            </button>
                           </div>
 
-                          <div className="space-y-1.5 sm:space-y-2">
-                            <span className="text-aux sm:text-body font-medium text-ink block">
-                              Forma de pagamento recebida
+                          {tipoAbertura === "no_ano" && (
+                            <div className="pt-1 space-y-1">
+                              <label
+                                htmlFor="select-mes-abertura"
+                                className="text-aux text-ink3 block"
+                              >
+                                Mês de abertura (limite proporcional de{" "}
+                                <span className="num">
+                                  {money(fiscalConfig.limiteMensalAbertura)}/mês
+                                </span>
+                                )
+                              </label>
+                              <select
+                                id="select-mes-abertura"
+                                value={mesAbertura}
+                                onChange={(e) =>
+                                  setMesAbertura(Number(e.target.value))
+                                }
+                                className="input"
+                              >
+                                {MESES_ABERTURA.map((m) => (
+                                  <option key={m.mes} value={m.mes}>
+                                    {m.nome} de {fiscalConfig.anoReferencia}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <div className="flex items-baseline justify-between gap-2">
+                            <label
+                              htmlFor="slider-faturamento-teto"
+                              className="text-body font-medium text-ink"
+                            >
+                              Faturamento acumulado simulado
+                            </label>
+                            <span className="text-card font-semibold text-accent num">
+                              {money(faturamentoClamp)}
                             </span>
-                            <div className="grid grid-cols-4 lg:grid-cols-2 gap-1.5 sm:gap-2">
-                              {FORMAS_PAGAMENTO_RECEITA.map((forma) => {
-                                const ativa = forma.id === formaPagamento;
-                                return (
-                                  <button
-                                    key={forma.id}
-                                    type="button"
-                                    onClick={() => setFormaPagamento(forma.id)}
-                                    className={`min-h-[38px] sm:min-h-[40px] px-2 sm:px-3 py-1.5 rounded-ctl border text-[11px] sm:text-aux font-medium transition-colors ${
-                                      ativa
-                                        ? "bg-accent-soft border-accent/50 text-accent font-semibold"
-                                        : "bg-sunken/50 border-line text-ink2 hover:text-ink"
-                                    }`}
-                                  >
-                                    {forma.label}
-                                  </button>
-                                );
-                              })}
+                          </div>
+                          <input
+                            id="slider-faturamento-teto"
+                            type="range"
+                            min={0}
+                            max={maxSliderTeto}
+                            step={500}
+                            value={faturamentoClamp}
+                            onChange={(e) =>
+                              setFaturamentoSimulado(Number(e.target.value))
+                            }
+                            className="norteia-range"
+                          />
+                          <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap pt-0.5">
+                            {[
+                              {
+                                label: "60% · Seguro",
+                                val:
+                                  Math.round((tetoEfetivo * 0.6) / 500) * 500,
+                              },
+                              {
+                                label: `${PCT_ATENCAO + 5}% · Atenção`,
+                                val:
+                                  Math.round(
+                                    (tetoEfetivo *
+                                      (fiscalConfig.zonas.atencao + 0.05)) /
+                                      500,
+                                  ) * 500,
+                              },
+                              {
+                                label: "105% · Acima",
+                                val:
+                                  Math.round((tetoEfetivo * 1.05) / 500) * 500,
+                              },
+                            ].map((preset) => (
+                              <button
+                                key={preset.label}
+                                type="button"
+                                onClick={() =>
+                                  setFaturamentoSimulado(preset.val)
+                                }
+                                className="min-h-[36px] sm:min-h-[38px] px-2 sm:px-3 py-1 rounded-full bg-sunken text-[11px] sm:text-aux text-ink2 hover:text-ink border border-line num transition-colors truncate"
+                              >
+                                {preset.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </motion.div>
+
+                      {/* Leitura ao vivo à direita */}
+                      <motion.div
+                        style={{ y: f2ReadoutY }}
+                        className="lg:col-span-7 p-4 sm:p-7 bg-sunken/25 flex flex-col justify-between gap-4 sm:gap-6 will-change-transform"
+                      >
+                        <div className="space-y-4 sm:space-y-6">
+                          {/* Bloco superior: Guia DAS mensal */}
+                          <div className="pb-3.5 sm:pb-5 border-b border-line flex items-start sm:items-center justify-between gap-2.5 sm:gap-3 flex-wrap">
+                            <div className="space-y-0.5 sm:space-y-1">
+                              <span className="text-aux font-medium text-ink3 block">
+                                Guia mensal ({regimeDas.nome})
+                              </span>
+                              <p className="text-[22px] sm:text-[24px] leading-[28px] sm:leading-[30px] font-semibold text-ink num">
+                                {money(regimeDas.valor)}
+                              </p>
+                              <p className="text-[11px] sm:text-aux text-ink3 num">
+                                {regimeDas.detalhe}
+                              </p>
                             </div>
+                            <StatusChip tone="warn" className="shrink-0 num">
+                              Vence dia {fiscalConfig.diaVencimentoDAS}
+                            </StatusChip>
                           </div>
 
-                          <p className="hidden sm:block text-aux text-ink3 leading-relaxed pt-2 border-t border-line">
-                            <strong className="text-ink font-medium">
-                              Recibo ou NFS-e?
-                            </strong>{" "}
-                            {fiscalConfig.textos.obrigatoriedadeNFSe}
+                          {/* Bloco inferior: Termômetro ao vivo */}
+                          <div className="space-y-2.5 sm:space-y-3">
+                            <div className="flex items-start justify-between gap-3 flex-wrap">
+                              <div>
+                                <span className="text-aux font-medium text-ink3 block">
+                                  Termômetro do teto{" "}
+                                  {tipoAbertura === "no_ano"
+                                    ? `proporcional (${13 - mesAbertura} meses)`
+                                    : `anual (${fiscalConfig.anoReferencia})`}
+                                </span>
+                                <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 mt-1 num">
+                                  <span className="text-[24px] leading-[30px] sm:text-stat font-semibold text-ink">
+                                    {money(faturamentoClamp)}
+                                  </span>
+                                  <span className="text-body text-ink3">
+                                    de {money(tetoEfetivo)} ({pctTeto}%)
+                                  </span>
+                                </div>
+                              </div>
+                              <StatusChip
+                                tone={statusTeto.tone}
+                                className="shrink-0"
+                              >
+                                {statusTeto.chip}
+                              </StatusChip>
+                            </div>
+
+                            <div
+                              role="progressbar"
+                              aria-label="Percentual simulado do limite de faturamento do MEI"
+                              aria-valuenow={Math.min(100, pctTeto)}
+                              aria-valuetext={`${pctTeto}% (${money(faturamentoClamp)} de ${money(tetoEfetivo)})`}
+                              aria-valuemin={0}
+                              aria-valuemax={100}
+                              className="relative h-3 w-full rounded-full bg-sunken overflow-hidden"
+                            >
+                              <span
+                                aria-hidden="true"
+                                title={`Faixa de atenção em ${PCT_ATENCAO}%`}
+                                className="absolute top-0 bottom-0 w-0.5 bg-surface z-10"
+                                style={{ left: `${PCT_ATENCAO}%` }}
+                              />
+                              <div
+                                className={`h-full rounded-full transition-all duration-300 ${
+                                  statusTeto.tone === "risk"
+                                    ? "bg-risk"
+                                    : statusTeto.tone === "warn"
+                                      ? "bg-warn"
+                                      : "bg-pos"
+                                }`}
+                                style={{ width: `${barraTetoLargura}%` }}
+                              />
+                            </div>
+
+                            <p className="text-body text-ink2 leading-relaxed num">
+                              {statusTeto.texto}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="pt-4 border-t border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <p className="text-aux text-ink3">
+                            Cópia rápida do CNPJ · Anexo de comprovante ·
+                            Lembrete .ics no calendário
                           </p>
-                        </>
-                      ) : (
-                        <>
-                          <div className="space-y-2">
-                            <span className="text-body font-medium text-ink block">
-                              Formatos aceitos no navegador
-                            </span>
-                            <div className="grid grid-cols-4 gap-2">
-                              {FORMATOS_IMPORTACAO.map((fmt) => {
-                                const ativo = fmt.id === formatoImportacao;
-                                return (
+                          <button
+                            type="button"
+                            onClick={() => onAbrirDemo("/das")}
+                            className="btn btn-primary btn-sm self-start sm:self-auto shrink-0"
+                          >
+                            <span>Explorar Central do DAS</span>
+                            <ArrowRight
+                              className="w-3.5 h-3.5"
+                              aria-hidden="true"
+                            />
+                          </button>
+                        </div>
+                      </motion.div>
+                    </motion.div>
+                  )}
+
+                  {abaBancada === "balcao" && (
+                    <motion.div
+                      key="balcao"
+                      initial={
+                        prefersReducedMotion ? false : { opacity: 0, y: 6 }
+                      }
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={
+                        prefersReducedMotion ? undefined : { opacity: 0, y: -4 }
+                      }
+                      transition={{ duration: dur.fast, ease }}
+                      className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-line"
+                    >
+                      {/* Controles à esquerda */}
+                      <motion.div
+                        style={{ y: f2ControlsY }}
+                        className="lg:col-span-5 p-4 sm:p-7 space-y-3.5 sm:space-y-5 will-change-transform"
+                      >
+                        <div className="space-y-1.5 sm:space-y-2">
+                          <span className="text-aux sm:text-body font-medium text-ink block">
+                            Escolha o fluxo para visualizar
+                          </span>
+                          <div className="grid grid-cols-2 gap-1.5 sm:gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setModoBalcao("recibo")}
+                              className={`min-h-[38px] sm:min-h-[40px] px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-ctl border text-aux font-medium transition-colors ${
+                                modoBalcao === "recibo"
+                                  ? "bg-accent-soft border-accent/50 text-accent font-semibold"
+                                  : "bg-sunken/50 border-line text-ink2 hover:text-ink"
+                              }`}
+                            >
+                              Recibo em PDF
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setModoBalcao("importacao")}
+                              className={`min-h-[38px] sm:min-h-[40px] px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-ctl border text-aux font-medium transition-colors ${
+                                modoBalcao === "importacao"
+                                  ? "bg-accent-soft border-accent/50 text-accent font-semibold"
+                                  : "bg-sunken/50 border-line text-ink2 hover:text-ink"
+                              }`}
+                            >
+                              Importação local
+                            </button>
+                          </div>
+                        </div>
+
+                        {modoBalcao === "recibo" ? (
+                          <>
+                            <div className="space-y-1.5 sm:space-y-2">
+                              <span className="text-aux sm:text-body font-medium text-ink block">
+                                Redação do comprovante
+                              </span>
+                              <div className="grid grid-cols-2 gap-1.5 sm:gap-2">
+                                {[
+                                  { id: "Recebi", sub: "Você sozinho" },
+                                  { id: "Recebemos", sub: "Negócio / equipe" },
+                                ].map((op) => (
                                   <button
-                                    key={fmt.id}
+                                    key={op.id}
                                     type="button"
-                                    onClick={() => setFormatoImportacao(fmt.id)}
-                                    className={`min-h-[40px] rounded-ctl border text-aux font-semibold transition-colors ${
-                                      ativo
+                                    onClick={() => setPronomeRecibo(op.id)}
+                                    className={`min-h-[42px] sm:min-h-[44px] px-2.5 sm:px-3 py-1.5 rounded-ctl border text-left transition-colors ${
+                                      pronomeRecibo === op.id
                                         ? "bg-accent-soft border-accent/50 text-accent"
                                         : "bg-sunken/50 border-line text-ink2 hover:text-ink"
                                     }`}
                                   >
-                                    .{fmt.id}
+                                    <span className="text-aux font-semibold block">
+                                      {op.id.toUpperCase()}
+                                    </span>
+                                    <span className="text-[11px] opacity-85">
+                                      {op.sub}
+                                    </span>
                                   </button>
-                                );
-                              })}
-                            </div>
-                          </div>
-
-                          <div className="space-y-1.5 pt-2 border-t border-line">
-                            <p className="text-body font-semibold text-ink">
-                              {formatoSelecionado.titulo}
-                            </p>
-                            <p className="text-aux text-ink2 leading-relaxed">
-                              {formatoSelecionado.descricao}
-                            </p>
-                          </div>
-                        </>
-                      )}
-                    </motion.div>
-
-                    {/* Artefato visual à direita */}
-                    <motion.div
-                      style={{ y: f2ReadoutY }}
-                      className="lg:col-span-7 p-4 sm:p-7 bg-sunken/25 flex flex-col justify-between gap-4 sm:gap-6 will-change-transform"
-                    >
-                      {modoBalcao === "recibo" ? (
-                        <>
-                          <div className="rounded-ctl bg-surface border border-line p-4 sm:p-5 space-y-3 sm:space-y-4">
-                            <div className="flex items-start justify-between gap-3 flex-wrap pb-3 border-b border-line">
-                              <div>
-                                <p className="text-aux font-semibold uppercase tracking-wider text-ink3 num">
-                                  Recibo nº 042 · Exemplo ilustrativo
-                                </p>
-                                <h3 className="text-card font-semibold text-ink mt-0.5">
-                                  Ateliê & Serviços do Bairro MEI
-                                </h3>
+                                ))}
                               </div>
-                              <StatusChip tone="pos">
-                                Pago via {formaPagamento}
-                              </StatusChip>
                             </div>
 
-                            <div className="flex items-baseline justify-between gap-3 flex-wrap">
-                              <span className="text-aux text-ink3">
-                                Valor recebido
+                            <div className="space-y-1.5 sm:space-y-2">
+                              <span className="text-aux sm:text-body font-medium text-ink block">
+                                Forma de pagamento recebida
                               </span>
-                              <span className="text-stat font-semibold text-ink num">
-                                {money(380)}
-                              </span>
+                              <div className="grid grid-cols-4 lg:grid-cols-2 gap-1.5 sm:gap-2">
+                                {FORMAS_PAGAMENTO_RECEITA.map((forma) => {
+                                  const ativa = forma.id === formaPagamento;
+                                  return (
+                                    <button
+                                      key={forma.id}
+                                      type="button"
+                                      onClick={() =>
+                                        setFormaPagamento(forma.id)
+                                      }
+                                      className={`min-h-[38px] sm:min-h-[40px] px-2 sm:px-3 py-1.5 rounded-ctl border text-[11px] sm:text-aux font-medium transition-colors ${
+                                        ativa
+                                          ? "bg-accent-soft border-accent/50 text-accent font-semibold"
+                                          : "bg-sunken/50 border-line text-ink2 hover:text-ink"
+                                      }`}
+                                    >
+                                      {forma.label}
+                                    </button>
+                                  );
+                                })}
+                              </div>
                             </div>
 
-                            <p className="text-body text-ink2 leading-relaxed">
-                              <strong className="text-ink font-semibold">
-                                {pronomeRecibo}
-                              </strong>{" "}
-                              de{" "}
+                            <p className="hidden sm:block text-aux text-ink3 leading-relaxed pt-2 border-t border-line">
                               <strong className="text-ink font-medium">
-                                Padaria Central Ltda (Exemplo)
+                                Recibo ou NFS-e?
                               </strong>{" "}
-                              a quantia de{" "}
-                              <span className="num font-medium text-ink">
-                                {money(380)}
-                              </span>{" "}
-                              (trezentos e oitenta reais) referente à manutenção
-                              preventiva de vitrine refrigerada.
+                              {fiscalConfig.textos.obrigatoriedadeNFSe}
                             </p>
-
-                            <div className="pt-3 border-t border-line flex flex-wrap items-center justify-between gap-2 text-aux text-ink3">
-                              <span>
-                                Saídas prontas: PDF formatado · WhatsApp ·
-                                E-mail
+                          </>
+                        ) : (
+                          <>
+                            <div className="space-y-2">
+                              <span className="text-body font-medium text-ink block">
+                                Formatos aceitos no navegador
                               </span>
-                              <span className="num">Emitido no celular</span>
-                            </div>
-                          </div>
-
-                          <div className="pt-4 border-t border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                            <p className="text-aux text-ink3">
-                              Inclui guia passo a passo para emissão gratuita no
-                              Emissor Nacional de NFS-e.
-                            </p>
-                            <button
-                              type="button"
-                              onClick={() => onAbrirDemo("/notas")}
-                              className="btn btn-primary btn-sm self-start sm:self-auto shrink-0"
-                            >
-                              <FileText
-                                className="w-3.5 h-3.5"
-                                aria-hidden="true"
-                              />
-                              <span>Ver Recibos e Notas</span>
-                            </button>
-                          </div>
-                        </>
-                      ) : (
-                        <>
-                          <div className="space-y-4">
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-aux">
-                              {[
-                                {
-                                  passo: "1. Arquivo local",
-                                  detalhe: `Você seleciona o .${formatoSelecionado.id}`,
-                                },
-                                {
-                                  passo: "2. Leitura no navegador",
-                                  detalhe: "Zero envio a servidores externos",
-                                },
-                                {
-                                  passo: "3. Classificação rápida",
-                                  detalhe: "Separa conta do CNPJ da pessoal",
-                                },
-                              ].map((etapa) => (
-                                <div
-                                  key={etapa.passo}
-                                  className="rounded-ctl bg-surface border border-line p-3 space-y-0.5"
-                                >
-                                  <p className="font-semibold text-ink num">
-                                    {etapa.passo}
-                                  </p>
-                                  <p className="text-ink3">{etapa.detalhe}</p>
-                                </div>
-                              ))}
+                              <div className="grid grid-cols-4 gap-2">
+                                {FORMATOS_IMPORTACAO.map((fmt) => {
+                                  const ativo = fmt.id === formatoImportacao;
+                                  return (
+                                    <button
+                                      key={fmt.id}
+                                      type="button"
+                                      onClick={() =>
+                                        setFormatoImportacao(fmt.id)
+                                      }
+                                      className={`min-h-[40px] rounded-ctl border text-aux font-semibold transition-colors ${
+                                        ativo
+                                          ? "bg-accent-soft border-accent/50 text-accent"
+                                          : "bg-sunken/50 border-line text-ink2 hover:text-ink"
+                                      }`}
+                                    >
+                                      .{fmt.id}
+                                    </button>
+                                  );
+                                })}
+                              </div>
                             </div>
 
-                            <div className="rounded-ctl bg-surface border border-line divide-y divide-line">
-                              <div className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
-                                <div className="min-w-0">
-                                  <p className="text-body font-medium text-ink leading-snug">
-                                    {formatoSelecionado.origemExemplo}
+                            <div className="space-y-1.5 pt-2 border-t border-line">
+                              <p className="text-body font-semibold text-ink">
+                                {formatoSelecionado.titulo}
+                              </p>
+                              <p className="text-aux text-ink2 leading-relaxed">
+                                {formatoSelecionado.descricao}
+                              </p>
+                            </div>
+                          </>
+                        )}
+                      </motion.div>
+
+                      {/* Artefato visual à direita */}
+                      <motion.div
+                        style={{ y: f2ReadoutY }}
+                        className="lg:col-span-7 p-4 sm:p-7 bg-sunken/25 flex flex-col justify-between gap-4 sm:gap-6 will-change-transform"
+                      >
+                        {modoBalcao === "recibo" ? (
+                          <>
+                            <div className="rounded-ctl bg-surface border border-line p-4 sm:p-5 space-y-3 sm:space-y-4">
+                              <div className="flex items-start justify-between gap-3 flex-wrap pb-3 border-b border-line">
+                                <div>
+                                  <p className="text-aux font-semibold uppercase tracking-wider text-ink3 num">
+                                    Recibo nº 042 · Exemplo ilustrativo
                                   </p>
-                                  <p className="text-aux text-ink3">
-                                    {formatoSelecionado.tagExemplo}
-                                  </p>
+                                  <h3 className="text-card font-semibold text-ink mt-0.5">
+                                    Ateliê & Serviços do Bairro MEI
+                                  </h3>
                                 </div>
-                                <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
-                                  <StatusChip tone="pos">
-                                    Identificado
-                                  </StatusChip>
-                                  <span
-                                    className={`text-body font-semibold num ${
-                                      formatoSelecionado.valorExemplo >= 0
-                                        ? "text-pos"
-                                        : "text-ink"
-                                    }`}
+                                <StatusChip tone="pos">
+                                  Pago via {formaPagamento}
+                                </StatusChip>
+                              </div>
+
+                              <div className="flex items-baseline justify-between gap-3 flex-wrap">
+                                <span className="text-aux text-ink3">
+                                  Valor recebido
+                                </span>
+                                <span className="text-stat font-semibold text-ink num">
+                                  {money(380)}
+                                </span>
+                              </div>
+
+                              <p className="text-body text-ink2 leading-relaxed">
+                                <strong className="text-ink font-semibold">
+                                  {pronomeRecibo}
+                                </strong>{" "}
+                                de{" "}
+                                <strong className="text-ink font-medium">
+                                  Padaria Central Ltda (Exemplo)
+                                </strong>{" "}
+                                a quantia de{" "}
+                                <span className="num font-medium text-ink">
+                                  {money(380)}
+                                </span>{" "}
+                                (trezentos e oitenta reais) referente à
+                                manutenção preventiva de vitrine refrigerada.
+                              </p>
+
+                              <div className="pt-3 border-t border-line flex flex-wrap items-center justify-between gap-2 text-aux text-ink3">
+                                <span>
+                                  Saídas prontas: PDF formatado · WhatsApp ·
+                                  E-mail
+                                </span>
+                                <span className="num">Emitido no celular</span>
+                              </div>
+                            </div>
+
+                            <div className="pt-4 border-t border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                              <p className="text-aux text-ink3">
+                                Inclui guia passo a passo para emissão gratuita
+                                no Emissor Nacional de NFS-e.
+                              </p>
+                              <button
+                                type="button"
+                                onClick={() => onAbrirDemo("/notas")}
+                                className="btn btn-primary btn-sm self-start sm:self-auto shrink-0"
+                              >
+                                <FileText
+                                  className="w-3.5 h-3.5"
+                                  aria-hidden="true"
+                                />
+                                <span>Ver Recibos e Notas</span>
+                              </button>
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <div className="space-y-4">
+                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-aux">
+                                {[
+                                  {
+                                    passo: "1. Arquivo local",
+                                    detalhe: `Você seleciona o .${formatoSelecionado.id}`,
+                                  },
+                                  {
+                                    passo: "2. Leitura no navegador",
+                                    detalhe: "Zero envio a servidores externos",
+                                  },
+                                  {
+                                    passo: "3. Classificação rápida",
+                                    detalhe: "Separa conta do CNPJ da pessoal",
+                                  },
+                                ].map((etapa) => (
+                                  <div
+                                    key={etapa.passo}
+                                    className="rounded-ctl bg-surface border border-line p-3 space-y-0.5"
                                   >
-                                    {formatoSelecionado.valorExemplo >= 0
-                                      ? `+${money(formatoSelecionado.valorExemplo)}`
-                                      : money(formatoSelecionado.valorExemplo)}
-                                  </span>
-                                </div>
+                                    <p className="font-semibold text-ink num">
+                                      {etapa.passo}
+                                    </p>
+                                    <p className="text-ink3">{etapa.detalhe}</p>
+                                  </div>
+                                ))}
                               </div>
 
-                              <div className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
-                                <div className="min-w-0">
-                                  <p className="text-body font-medium text-ink leading-snug">
-                                    Compra supermercado família (Exemplo)
-                                  </p>
-                                  <p className="text-aux text-ink3">
-                                    Sugestão: manter fora do caixa do CNPJ
-                                  </p>
+                              <div className="rounded-ctl bg-surface border border-line divide-y divide-line">
+                                <div className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+                                  <div className="min-w-0">
+                                    <p className="text-body font-medium text-ink leading-snug">
+                                      {formatoSelecionado.origemExemplo}
+                                    </p>
+                                    <p className="text-aux text-ink3">
+                                      {formatoSelecionado.tagExemplo}
+                                    </p>
+                                  </div>
+                                  <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
+                                    <StatusChip tone="pos">
+                                      Identificado
+                                    </StatusChip>
+                                    <span
+                                      className={`text-body font-semibold num ${
+                                        formatoSelecionado.valorExemplo >= 0
+                                          ? "text-pos"
+                                          : "text-ink"
+                                      }`}
+                                    >
+                                      {formatoSelecionado.valorExemplo >= 0
+                                        ? `+${money(formatoSelecionado.valorExemplo)}`
+                                        : money(
+                                            formatoSelecionado.valorExemplo,
+                                          )}
+                                    </span>
+                                  </div>
                                 </div>
-                                <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
-                                  <StatusChip tone="warn">
-                                    Conta pessoal?
-                                  </StatusChip>
-                                  <span className="text-body font-semibold text-ink2 num">
-                                    {money(-148.5)}
-                                  </span>
+
+                                <div className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+                                  <div className="min-w-0">
+                                    <p className="text-body font-medium text-ink leading-snug">
+                                      Compra supermercado família (Exemplo)
+                                    </p>
+                                    <p className="text-aux text-ink3">
+                                      Sugestão: manter fora do caixa do CNPJ
+                                    </p>
+                                  </div>
+                                  <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
+                                    <StatusChip tone="warn">
+                                      Conta pessoal?
+                                    </StatusChip>
+                                    <span className="text-body font-semibold text-ink2 num">
+                                      {money(-148.5)}
+                                    </span>
+                                  </div>
                                 </div>
                               </div>
                             </div>
-                          </div>
 
-                          <div className="pt-4 border-t border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                            <p className="text-aux text-ink3">
-                              Seus arquivos são processados localmente e os
-                              registros ficam salvos no navegador.
-                            </p>
-                            <button
-                              type="button"
-                              onClick={() => onAbrirDemo("/financeiro")}
-                              className="btn btn-primary btn-sm self-start sm:self-auto shrink-0"
-                            >
-                              <Wallet
-                                className="w-3.5 h-3.5"
-                                aria-hidden="true"
-                              />
-                              <span>Ver Faturamento e Extratos</span>
-                            </button>
-                          </div>
-                        </>
-                      )}
+                            <div className="pt-4 border-t border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                              <p className="text-aux text-ink3">
+                                Seus arquivos são processados localmente e os
+                                registros ficam salvos no navegador.
+                              </p>
+                              <button
+                                type="button"
+                                onClick={() => onAbrirDemo("/financeiro")}
+                                className="btn btn-primary btn-sm self-start sm:self-auto shrink-0"
+                              >
+                                <Wallet
+                                  className="w-3.5 h-3.5"
+                                  aria-hidden="true"
+                                />
+                                <span>Ver Faturamento e Extratos</span>
+                              </button>
+                            </div>
+                          </>
+                        )}
+                      </motion.div>
                     </motion.div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </motion.div>
+                  )}
+                </AnimatePresence>
+              </motion.div>
             </div>
           </section>
 
@@ -1815,7 +1839,9 @@ export function LandingDetails({ onAbrirDemo, prefersReducedMotion }) {
                   <motion.span
                     key={idx}
                     initial={
-                      prefersReducedMotion ? { scale: 1, opacity: 1 } : { scale: 0, opacity: 0 }
+                      prefersReducedMotion
+                        ? { scale: 1, opacity: 1 }
+                        : { scale: 0, opacity: 0 }
                     }
                     whileInView={{ scale: 1, opacity: 1 }}
                     viewport={{ once: true, amount: 0.25 }}
@@ -1832,108 +1858,109 @@ export function LandingDetails({ onAbrirDemo, prefersReducedMotion }) {
 
               <div className="grid grid-cols-1 lg:grid-cols-3 border-y border-line divide-y lg:divide-y-0 lg:divide-x divide-line">
                 {/* Cadência 01 — Diária */}
-              <motion.div
-                style={f3Col1Layer}
-                className="py-5 sm:py-7 lg:py-8 lg:pr-8 flex flex-col justify-between gap-3.5 sm:gap-5 will-change-transform"
-              >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2 text-aux num">
-                    <span className="font-semibold text-accent">
-                      01 · No dia a dia
-                    </span>
-                    <span className="text-ink3">Entre atendimentos</span>
+                <motion.div
+                  style={f3Col1Layer}
+                  className="py-5 sm:py-7 lg:py-8 lg:pr-8 flex flex-col justify-between gap-3.5 sm:gap-5 will-change-transform"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2 text-aux num">
+                      <span className="font-semibold text-accent">
+                        01 · No dia a dia
+                      </span>
+                      <span className="text-ink3">Entre atendimentos</span>
+                    </div>
+                    <h3 className="text-[18px] leading-[24px] font-semibold text-ink">
+                      Anote a venda e feche com recibo no celular
+                    </h3>
+                    <p className="text-body text-ink2 leading-relaxed">
+                      Registre entradas em PIX, dinheiro ou cartão em segundos,
+                      acompanhe serviços em andamento e gere recibos em PDF para
+                      enviar direto pelo WhatsApp.
+                    </p>
                   </div>
-                  <h3 className="text-[18px] leading-[24px] font-semibold text-ink">
-                    Anote a venda e feche com recibo no celular
-                  </h3>
-                  <p className="text-body text-ink2 leading-relaxed">
-                    Registre entradas em PIX, dinheiro ou cartão em segundos,
-                    acompanhe serviços em andamento e gere recibos em PDF para
-                    enviar direto pelo WhatsApp.
-                  </p>
-                </div>
-                <div>
-                  <button
-                    type="button"
-                    onClick={() => onAbrirDemo("/financeiro")}
-                    className="btn btn-link text-aux inline-flex items-center gap-1.5"
-                  >
-                    <span>Explorar caixa diário</span>
-                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
-                </div>
-              </motion.div>
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => onAbrirDemo("/financeiro")}
+                      className="btn btn-link text-aux inline-flex items-center gap-1.5"
+                    >
+                      <span>Explorar caixa diário</span>
+                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                </motion.div>
 
-              {/* Cadência 02 — Mensal */}
-              <motion.div
-                style={f3Col2Layer}
-                className="py-5 sm:py-7 lg:py-8 lg:px-8 flex flex-col justify-between gap-3.5 sm:gap-5 will-change-transform"
-              >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2 text-aux num">
-                    <span className="font-semibold text-accent">
-                      02 · Todo dia {fiscalConfig.diaVencimentoDAS}
-                    </span>
-                    <span className="text-ink3">Guia mensal</span>
+                {/* Cadência 02 — Mensal */}
+                <motion.div
+                  style={f3Col2Layer}
+                  className="py-5 sm:py-7 lg:py-8 lg:px-8 flex flex-col justify-between gap-3.5 sm:gap-5 will-change-transform"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2 text-aux num">
+                      <span className="font-semibold text-accent">
+                        02 · Todo dia {fiscalConfig.diaVencimentoDAS}
+                      </span>
+                      <span className="text-ink3">Guia mensal</span>
+                    </div>
+                    <h3 className="text-[18px] leading-[24px] font-semibold text-ink">
+                      Pague o DAS sem caçar link e guarde o comprovante
+                    </h3>
+                    <p className="text-body text-ink2 leading-relaxed">
+                      Confira o valor esperado, copie o CNPJ com um toque para
+                      emitir a guia no portal oficial, anexe o comprovante pago
+                      e adicione lembrete{" "}
+                      <span className="font-medium text-ink">.ics</span> à
+                      agenda.
+                    </p>
                   </div>
-                  <h3 className="text-[18px] leading-[24px] font-semibold text-ink">
-                    Pague o DAS sem caçar link e guarde o comprovante
-                  </h3>
-                  <p className="text-body text-ink2 leading-relaxed">
-                    Confira o valor esperado, copie o CNPJ com um toque para
-                    emitir a guia no portal oficial, anexe o comprovante pago e
-                    adicione lembrete{" "}
-                    <span className="font-medium text-ink">.ics</span> à agenda.
-                  </p>
-                </div>
-                <div>
-                  <button
-                    type="button"
-                    onClick={() => onAbrirDemo("/das")}
-                    className="btn btn-link text-aux inline-flex items-center gap-1.5"
-                  >
-                    <span>Ver Central do DAS</span>
-                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
-                </div>
-              </motion.div>
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => onAbrirDemo("/das")}
+                      className="btn btn-link text-aux inline-flex items-center gap-1.5"
+                    >
+                      <span>Ver Central do DAS</span>
+                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                </motion.div>
 
-              {/* Cadência 03 — Anual */}
-              <motion.div
-                style={f3Col3Layer}
-                className="py-5 sm:py-7 lg:py-8 lg:pl-8 flex flex-col justify-between gap-3.5 sm:gap-5 will-change-transform"
-              >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2 text-aux num">
-                    <span className="font-semibold text-accent">
-                      03 · Até {PRAZO_DASN}
-                    </span>
-                    <span className="text-ink3">Fechamento anual</span>
+                {/* Cadência 03 — Anual */}
+                <motion.div
+                  style={f3Col3Layer}
+                  className="py-5 sm:py-7 lg:py-8 lg:pl-8 flex flex-col justify-between gap-3.5 sm:gap-5 will-change-transform"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2 text-aux num">
+                      <span className="font-semibold text-accent">
+                        03 · Até {PRAZO_DASN}
+                      </span>
+                      <span className="text-ink3">Fechamento anual</span>
+                    </div>
+                    <h3 className="text-[18px] leading-[24px] font-semibold text-ink">
+                      Entregue a Declaração Anual sem correr atrás de papel
+                    </h3>
+                    <p className="text-body text-ink2 leading-relaxed">
+                      Quando maio chegar, todas as receitas do ano já estarão
+                      consolidadas por mês e o termômetro do limite evita
+                      surpresas perto do teto de{" "}
+                      <span className="num">
+                        {money(fiscalConfig.limiteAnual)}
+                      </span>
+                      .
+                    </p>
                   </div>
-                  <h3 className="text-[18px] leading-[24px] font-semibold text-ink">
-                    Entregue a Declaração Anual sem correr atrás de papel
-                  </h3>
-                  <p className="text-body text-ink2 leading-relaxed">
-                    Quando maio chegar, todas as receitas do ano já estarão
-                    consolidadas por mês e o termômetro do limite evita
-                    surpresas perto do teto de{" "}
-                    <span className="num">
-                      {money(fiscalConfig.limiteAnual)}
-                    </span>
-                    .
-                  </p>
-                </div>
-                <div>
-                  <button
-                    type="button"
-                    onClick={() => onAbrirDemo("/declaracao")}
-                    className="btn btn-link text-aux inline-flex items-center gap-1.5"
-                  >
-                    <span>Conferir resumo da DASN</span>
-                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
-                </div>
-              </motion.div>
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => onAbrirDemo("/declaracao")}
+                      className="btn btn-link text-aux inline-flex items-center gap-1.5"
+                    >
+                      <span>Conferir resumo da DASN</span>
+                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                </motion.div>
               </div>
             </div>
 
@@ -2002,7 +2029,7 @@ export function LandingDetails({ onAbrirDemo, prefersReducedMotion }) {
           >
             <motion.div
               style={f4DockLayer}
-              className="card relative overflow-hidden p-5 sm:p-10 lg:p-12 will-change-transform"
+              className="rounded-card relative overflow-hidden bg-sunken/45 border border-line backdrop-blur-md p-5 sm:p-10 lg:p-12 will-change-transform"
             >
               {/* Rosa dos ventos geométrica vinculada ao scroll nos dois sentidos */}
               <motion.svg
@@ -2076,7 +2103,7 @@ export function LandingDetails({ onAbrirDemo, prefersReducedMotion }) {
       {/* =====================================================================
           RODAPÉ ESTRUTURAL ALINHADO AO PRODUCT.MD
          ===================================================================== */}
-      <footer className="relative z-20 w-full bg-surface/60 border-t border-line">
+      <footer className="relative z-10 w-full bg-surface/55 dark:bg-surface/45 backdrop-blur-md border-t border-line">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-10 py-10 space-y-6">
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-5 pb-6 border-b border-line">
             <div className="space-y-1.5">
@@ -2149,6 +2176,6 @@ export function LandingDetails({ onAbrirDemo, prefersReducedMotion }) {
           </div>
         </div>
       </footer>
-    </>
+    </div>
   );
 }

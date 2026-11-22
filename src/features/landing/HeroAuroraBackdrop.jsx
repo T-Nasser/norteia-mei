@@ -8,7 +8,7 @@ import { motion, useTransform } from "framer-motion";
  */
 export function HeroAuroraBackdrop({ scrollProgress, prefersReducedMotion }) {
   const canvasRef = useRef(null);
-  const opacity = useTransform(scrollProgress, [0, 0.72, 0.98], [1, 0.78, 0]);
+  const opacity = useTransform(scrollProgress, [0, 0.55, 0.92], [1, 0.72, 0]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -71,67 +71,95 @@ export function HeroAuroraBackdrop({ scrollProgress, prefersReducedMotion }) {
       if (!width || !height) return;
       ctx.clearRect(0, 0, width, height);
 
-      const t = prefersReducedMotion ? 0 : (now - startTime) * 0.00028;
+      const t = prefersReducedMotion ? 0 : (now - startTime) * 0.00055;
 
       // Camada 1: Véus suaves estilo Aurora Boreal (azul-petróleo, farol e verde-esmeralda)
-      const orb1X = width * (0.28 + Math.sin(t * 0.9) * 0.08);
-      const orb1Y = height * (0.24 + Math.cos(t * 0.7) * 0.06);
-      drawAuroraOrb(orb1X, orb1Y, Math.max(width, height) * 0.44, isDark
-        ? [
-            [0, "rgba(14, 116, 144, 0.20)"],
-            [0.45, "rgba(29, 78, 137, 0.11)"],
-            [1, "rgba(14, 23, 38, 0)"],
-          ]
-        : [
-            [0, "rgba(29, 78, 137, 0.09)"],
-            [0.5, "rgba(14, 116, 144, 0.04)"],
-            [1, "rgba(243, 245, 248, 0)"],
-          ]);
+      const orb1X = width * (0.26 + Math.sin(t * 0.95) * 0.12);
+      const orb1Y = height * (0.24 + Math.cos(t * 0.75) * 0.08);
+      drawAuroraOrb(
+        orb1X,
+        orb1Y,
+        Math.max(width, height) * 0.44,
+        isDark
+          ? [
+              [0, "rgba(14, 116, 144, 0.20)"],
+              [0.45, "rgba(29, 78, 137, 0.11)"],
+              [1, "rgba(14, 23, 38, 0)"],
+            ]
+          : [
+              [0, "rgba(29, 78, 137, 0.09)"],
+              [0.5, "rgba(14, 116, 144, 0.04)"],
+              [1, "rgba(243, 245, 248, 0)"],
+            ],
+      );
 
-      const orb2X = width * (0.72 + Math.cos(t * 0.8) * 0.09);
-      const orb2Y = height * (0.34 + Math.sin(t * 0.65) * 0.08);
-      drawAuroraOrb(orb2X, orb2Y, Math.max(width, height) * 0.4, isDark
-        ? [
-            [0, "rgba(61, 190, 139, 0.14)"],
-            [0.45, "rgba(15, 118, 110, 0.08)"],
-            [1, "rgba(14, 23, 38, 0)"],
-          ]
-        : [
-            [0, "rgba(27, 127, 92, 0.075)"],
-            [0.5, "rgba(27, 127, 92, 0.025)"],
-            [1, "rgba(243, 245, 248, 0)"],
-          ]);
+      const orb2X = width * (0.74 + Math.cos(t * 0.85) * 0.12);
+      const orb2Y = height * (0.34 + Math.sin(t * 0.7) * 0.1);
+      drawAuroraOrb(
+        orb2X,
+        orb2Y,
+        Math.max(width, height) * 0.4,
+        isDark
+          ? [
+              [0, "rgba(61, 190, 139, 0.15)"],
+              [0.45, "rgba(15, 118, 110, 0.08)"],
+              [1, "rgba(14, 23, 38, 0)"],
+            ]
+          : [
+              [0, "rgba(27, 127, 92, 0.075)"],
+              [0.5, "rgba(27, 127, 92, 0.025)"],
+              [1, "rgba(243, 245, 248, 0)"],
+            ],
+      );
 
-      const orb3X = width * (0.5 + Math.sin(t * 0.55 + 1.4) * 0.12);
-      const orb3Y = height * (0.78 + Math.cos(t * 0.6) * 0.06);
-      drawAuroraOrb(orb3X, orb3Y, Math.max(width, height) * 0.42, isDark
-        ? [
-            [0, "rgba(111, 168, 232, 0.13)"],
-            [0.5, "rgba(20, 83, 128, 0.07)"],
-            [1, "rgba(14, 23, 38, 0)"],
-          ]
-        : [
-            [0, "rgba(29, 78, 137, 0.06)"],
-            [0.55, "rgba(29, 78, 137, 0.02)"],
-            [1, "rgba(243, 245, 248, 0)"],
-          ]);
+      const orb3X = width * (0.5 + Math.sin(t * 0.65 + 1.4) * 0.14);
+      const orb3Y = height * (0.78 + Math.cos(t * 0.65) * 0.08);
+      drawAuroraOrb(
+        orb3X,
+        orb3Y,
+        Math.max(width, height) * 0.42,
+        isDark
+          ? [
+              [0, "rgba(111, 168, 232, 0.13)"],
+              [0.5, "rgba(20, 83, 128, 0.07)"],
+              [1, "rgba(14, 23, 38, 0)"],
+            ]
+          : [
+              [0, "rgba(29, 78, 137, 0.06)"],
+              [0.55, "rgba(29, 78, 137, 0.02)"],
+              [1, "rgba(243, 245, 248, 0)"],
+            ],
+      );
 
-      // Camada 2: Faixas onduladas difusas de aurora (sem borda marcada)
-      const drawAuroraWave = ({ yFrac, ampA, ampB, speed, bandHeight, stops }) => {
+      // Camada 2: Cortinas ondulantes de Aurora Boreal com respiração orgânica
+      const drawAuroraWave = ({
+        yFrac,
+        ampA,
+        ampB,
+        speed,
+        bandHeight,
+        phaseOffset,
+        stops,
+      }) => {
         ctx.save();
+        ctx.globalCompositeOperation = isDark ? "screen" : "source-over";
         if ("filter" in ctx) {
-          ctx.filter = "blur(28px)";
+          ctx.filter = "blur(24px)";
         }
         const baseY = height * yFrac;
         const topPoints = [];
         const bottomPoints = [];
-        for (let x = -64; x <= width + 64; x += 64) {
+        for (let x = -64; x <= width + 64; x += 48) {
           const wave =
-            Math.sin(x * 0.0035 + t * speed) * ampA +
-            Math.cos(x * 0.0022 - t * (speed * 0.65)) * ampB;
+            Math.sin(x * 0.0036 + t * speed + phaseOffset) * ampA +
+            Math.cos(x * 0.0021 - t * (speed * 0.65)) * ampB +
+            Math.sin(x * 0.0075 + t * (speed * 1.35)) * 12;
+          const swell =
+            0.65 + 0.35 * Math.sin(x * 0.0045 - t * 1.4 + phaseOffset);
+          const halfH = bandHeight * 0.5 * swell;
           const cy = baseY + wave;
-          topPoints.push([x, cy - bandHeight * 0.5]);
-          bottomPoints.push([x, cy + bandHeight * 0.5]);
+          topPoints.push([x, cy - halfH]);
+          bottomPoints.push([x, cy + halfH]);
         }
 
         ctx.beginPath();
@@ -141,16 +169,18 @@ export function HeroAuroraBackdrop({ scrollProgress, prefersReducedMotion }) {
           const [cx, cy] = topPoints[i];
           ctx.quadraticCurveTo(px, py, (px + cx) * 0.5, (py + cy) * 0.5);
         }
-        for (let i = bottomPoints.length - 1; i >= 0; i -= 1) {
-          ctx.lineTo(bottomPoints[i][0], bottomPoints[i][1]);
+        for (let i = bottomPoints.length - 1; i >= 1; i -= 1) {
+          const [px, py] = bottomPoints[i];
+          const [cx, cy] = bottomPoints[i - 1];
+          ctx.quadraticCurveTo(px, py, (px + cx) * 0.5, (py + cy) * 0.5);
         }
         ctx.closePath();
 
         const grad = ctx.createLinearGradient(
           0,
-          baseY - bandHeight * 0.65,
+          baseY - bandHeight * 0.75,
           0,
-          baseY + bandHeight * 0.65,
+          baseY + bandHeight * 0.75,
         );
         for (const [offset, color] of stops) {
           grad.addColorStop(offset, color);
@@ -161,60 +191,115 @@ export function HeroAuroraBackdrop({ scrollProgress, prefersReducedMotion }) {
       };
 
       drawAuroraWave({
-        yFrac: 0.36,
-        ampA: 26,
-        ampB: 16,
-        speed: 2.0,
-        bandHeight: Math.max(180, height * 0.28),
+        yFrac: 0.31,
+        ampA: 48,
+        ampB: 26,
+        speed: 1.85,
+        phaseOffset: 0,
+        bandHeight: Math.max(190, height * 0.28),
         stops: isDark
           ? [
               [0, "rgba(20, 184, 166, 0)"],
-              [0.32, "rgba(20, 184, 166, 0.045)"],
-              [0.52, "rgba(61, 190, 139, 0.065)"],
-              [0.75, "rgba(111, 168, 232, 0.035)"],
+              [0.32, "rgba(20, 184, 166, 0.09)"],
+              [0.52, "rgba(61, 190, 139, 0.13)"],
+              [0.75, "rgba(111, 168, 232, 0.065)"],
               [1, "rgba(14, 23, 38, 0)"],
             ]
           : [
               [0, "rgba(29, 78, 137, 0)"],
-              [0.35, "rgba(29, 78, 137, 0.024)"],
-              [0.55, "rgba(27, 127, 92, 0.032)"],
+              [0.35, "rgba(29, 78, 137, 0.042)"],
+              [0.55, "rgba(27, 127, 92, 0.055)"],
               [1, "rgba(243, 245, 248, 0)"],
             ],
       });
 
       drawAuroraWave({
-        yFrac: 0.46,
-        ampA: 22,
-        ampB: 14,
-        speed: -1.5,
-        bandHeight: Math.max(150, height * 0.22),
+        yFrac: 0.42,
+        ampA: 40,
+        ampB: 22,
+        speed: -1.45,
+        phaseOffset: 2.1,
+        bandHeight: Math.max(165, height * 0.24),
         stops: isDark
           ? [
               [0, "rgba(111, 168, 232, 0)"],
-              [0.45, "rgba(14, 116, 144, 0.05)"],
-              [0.65, "rgba(61, 190, 139, 0.035)"],
+              [0.42, "rgba(14, 116, 144, 0.10)"],
+              [0.65, "rgba(61, 190, 139, 0.075)"],
               [1, "rgba(14, 23, 38, 0)"],
             ]
           : [
               [0, "rgba(27, 127, 92, 0)"],
-              [0.5, "rgba(27, 127, 92, 0.022)"],
+              [0.5, "rgba(27, 127, 92, 0.04)"],
               [1, "rgba(243, 245, 248, 0)"],
             ],
       });
+
+      drawAuroraWave({
+        yFrac: 0.23,
+        ampA: 34,
+        ampB: 18,
+        speed: 1.2,
+        phaseOffset: 4.2,
+        bandHeight: Math.max(140, height * 0.19),
+        stops: isDark
+          ? [
+              [0, "rgba(61, 190, 139, 0)"],
+              [0.5, "rgba(111, 168, 232, 0.085)"],
+              [1, "rgba(14, 23, 38, 0)"],
+            ]
+          : [
+              [0, "rgba(29, 78, 137, 0)"],
+              [0.5, "rgba(29, 78, 137, 0.032)"],
+              [1, "rgba(243, 245, 248, 0)"],
+            ],
+      });
+
+      // Colunas verticais suaves de cortina boreal deslizando ao longo das ondas
+      const curtainCount = width < 768 ? 3 : 5;
+      for (let i = 0; i < curtainCount; i += 1) {
+        const frac = (i + 0.5) / curtainCount;
+        const cxCurtain = width * (frac + Math.sin(t * 0.8 + i * 1.7) * 0.09);
+        const cyCurtain = height * (0.28 + Math.cos(t * 0.7 + i * 1.3) * 0.07);
+        const radius = Math.max(140, height * 0.24);
+        ctx.save();
+        ctx.globalCompositeOperation = isDark ? "screen" : "source-over";
+        ctx.translate(cxCurtain, cyCurtain);
+        ctx.scale(0.45, 1.35);
+        const pulse = 0.7 + 0.3 * Math.sin(t * 1.9 + i * 2.1);
+        const cAlpha = (isDark ? 0.085 : 0.035) * pulse;
+        const cGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
+        if (i % 2 === 0) {
+          cGrad.addColorStop(0, `rgba(61, 190, 139, ${cAlpha})`);
+          cGrad.addColorStop(0.55, `rgba(20, 184, 166, ${cAlpha * 0.45})`);
+        } else {
+          cGrad.addColorStop(0, `rgba(111, 168, 232, ${cAlpha})`);
+          cGrad.addColorStop(0.55, `rgba(14, 116, 144, ${cAlpha * 0.45})`);
+        }
+        cGrad.addColorStop(1, "rgba(14, 23, 38, 0)");
+        ctx.fillStyle = cGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
 
       // Camada 3: Arcos náuticos e retículo sutil de coordenadas
       const cx = width * 0.5;
       const cy = height * 0.5;
       const baseRadius = Math.min(width, height) * 0.44;
       ctx.save();
-      ctx.strokeStyle = isDark ? "rgba(169, 190, 220, 0.055)" : "rgba(31, 45, 61, 0.045)";
+      ctx.strokeStyle = isDark
+        ? "rgba(169, 190, 220, 0.055)"
+        : "rgba(31, 45, 61, 0.045)";
       ctx.lineWidth = 1;
       ctx.setLineDash([4, 8]);
       ctx.beginPath();
       ctx.arc(cx, cy, baseRadius, t * 0.4, t * 0.4 + Math.PI * 1.45);
       ctx.stroke();
 
-      ctx.strokeStyle = isDark ? "rgba(61, 190, 139, 0.06)" : "rgba(27, 127, 92, 0.045)";
+      ctx.strokeStyle = isDark
+        ? "rgba(61, 190, 139, 0.06)"
+        : "rgba(27, 127, 92, 0.045)";
       ctx.setLineDash([2, 10]);
       ctx.beginPath();
       ctx.arc(cx, cy, baseRadius * 0.72, -t * 0.35, -t * 0.35 + Math.PI * 1.2);
@@ -268,7 +353,11 @@ export function HeroAuroraBackdrop({ scrollProgress, prefersReducedMotion }) {
       const dtSec = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
       lastTime = now;
       drawFrame(now, dtSec);
-      if (!prefersReducedMotion && !document.hidden && scrollProgress.get() < 0.98) {
+      if (
+        !prefersReducedMotion &&
+        !document.hidden &&
+        scrollProgress.get() < 0.92
+      ) {
         rafId = requestAnimationFrame(tick);
       } else {
         rafId = null;
@@ -280,7 +369,7 @@ export function HeroAuroraBackdrop({ scrollProgress, prefersReducedMotion }) {
         drawFrame(performance.now(), 0);
         return;
       }
-      if (rafId === null && !document.hidden && scrollProgress.get() < 0.98) {
+      if (rafId === null && !document.hidden && scrollProgress.get() < 0.92) {
         lastTime = performance.now();
         rafId = requestAnimationFrame(tick);
       }
@@ -296,13 +385,13 @@ export function HeroAuroraBackdrop({ scrollProgress, prefersReducedMotion }) {
 
     const onResize = () => {
       resize();
-      if (prefersReducedMotion || scrollProgress.get() >= 0.98) {
+      if (prefersReducedMotion || scrollProgress.get() >= 0.92) {
         drawFrame(performance.now(), 0);
       }
     };
 
     const unsubScroll = scrollProgress.on("change", (v) => {
-      if (v >= 0.98) stopLoop();
+      if (v >= 0.92) stopLoop();
       else startLoop();
     });
 
