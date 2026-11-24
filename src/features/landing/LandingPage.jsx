@@ -4,6 +4,7 @@ import {
   AnimatePresence,
   LayoutGroup,
   motion,
+  useMotionValue,
   useReducedMotion,
   useScroll,
   useSpring,
@@ -195,7 +196,7 @@ function CardinalPillarCard({
       onMouseEnter={() => onActivate(direction)}
       onClick={abrirDetalhes}
       style={cardHighlightStyle}
-      className={`card group cursor-pointer relative overflow-hidden text-left transition-all duration-300 select-none ${
+      className={`card group cursor-pointer relative overflow-hidden text-left transition-[transform,border-color,box-shadow,opacity] duration-300 select-none ${
         compact ? "p-3.5 sm:p-4" : "p-3 xl:p-3.5"
       } ${hoverAccentClass} ${
         active
@@ -520,12 +521,72 @@ export function LandingPage() {
   }, []);
 
   const [faseHero, setFaseHero] = useState("intro");
+  const [heroFlipping, setHeroFlipping] = useState(false);
+  useEffect(() => {
+    if (prefersReducedMotion) return undefined;
+    setHeroFlipping(true);
+    const id = window.setTimeout(() => setHeroFlipping(false), 600);
+    return () => window.clearTimeout(id);
+  }, [faseHero, prefersReducedMotion]);
   const [direcaoAtiva, setDirecaoAtiva] = useState("north");
   const [modoDetalhe, setModoDetalhe] = useState(false);
   const [abaSimulador, setAbaSimulador] = useState("preco");
   const [pausado, setPausado] = useState(false);
 
+  const introCompassRef = useRef(null);
+  const mobileCompassRef = useRef(null);
+  const westCardRef = useRef(null);
+  const eastCardRef = useRef(null);
+
+  // Ângulo contínuo e vetor de inclinação da bússola compartilhados sem re-renders com Halo Solar, Parélio e Nuvens (Modo Claro)
+  const compassBaseAngleRef = useRef(0);
+  const compassRotationRaw = useMotionValue(0);
+  const compassRotation = useSpring(compassRotationRaw, {
+    stiffness: 64,
+    damping: 20,
+    mass: 0.55,
+  });
+  const compassTiltXRaw = useMotionValue(0);
+  const compassTiltYRaw = useMotionValue(-0.3);
+  const compassTiltX = useSpring(compassTiltXRaw, {
+    stiffness: 90,
+    damping: 22,
+    mass: 0.45,
+  });
+  const compassTiltY = useSpring(compassTiltYRaw, {
+    stiffness: 90,
+    damping: 22,
+    mass: 0.45,
+  });
+
+  const getCardinalTiltVector = useCallback((dir) => {
+    if (dir === "east") return { x: 0.45, y: 0 };
+    if (dir === "west") return { x: -0.45, y: 0 };
+    if (dir === "south") return { x: 0, y: 0.3 };
+    return { x: 0, y: -0.3 };
+  }, []);
+
+  useEffect(() => {
+    const target = CARDINAL_CONFIGS[direcaoAtiva]?.angulo ?? 0;
+    const prev = compassBaseAngleRef.current;
+    const wrapped = ((prev % 360) + 360) % 360;
+    const delta = ((target - wrapped + 540) % 360) - 180;
+    const next = prev + (delta === -180 ? 180 : delta);
+    compassBaseAngleRef.current = next;
+    compassRotationRaw.set(next);
+    const vec = getCardinalTiltVector(direcaoAtiva);
+    compassTiltXRaw.set(vec.x);
+    compassTiltYRaw.set(vec.y);
+  }, [
+    direcaoAtiva,
+    compassRotationRaw,
+    compassTiltXRaw,
+    compassTiltYRaw,
+    getCardinalTiltVector,
+  ]);
+
   const mostrarBussola = useCallback(() => {
+    setHeroFlipping(true);
     setFaseHero("bussola");
   }, []);
 
@@ -678,6 +739,9 @@ export function LandingPage() {
           setGyroTilt(nextTilt);
         });
       }
+      compassRotationRaw.set(-continuousHeadingRef.current);
+      compassTiltXRaw.set(Math.max(-1, Math.min(1, gamma / 45)));
+      compassTiltYRaw.set(Math.max(-1, Math.min(1, (beta - 45) / 45)));
 
       if (lastCardinalHeadingRef.current === null) {
         lastCardinalHeadingRef.current = heading;
@@ -801,12 +865,17 @@ export function LandingPage() {
       scale: 1.05,
     };
 
-    if (!tiltRafRef.current) {
-      tiltRafRef.current = requestAnimationFrame(() => {
-        tiltRafRef.current = null;
-        setTiltOverride(nextTilt);
-      });
-    }
+      if (!tiltRafRef.current) {
+        tiltRafRef.current = requestAnimationFrame(() => {
+          tiltRafRef.current = null;
+          setTiltOverride(nextTilt);
+        });
+      }
+      compassRotationRaw.set(
+        compassBaseAngleRef.current + deltaX * 24 - deltaY * 14,
+      );
+      compassTiltXRaw.set(deltaX);
+      compassTiltYRaw.set(deltaY);
 
     if (!modoDetalhe) {
       if (Math.abs(deltaY) > Math.abs(deltaX)) {
@@ -828,6 +897,10 @@ export function LandingPage() {
     setHoveringCompass(false);
     setPausado(false);
     setTiltOverride(null);
+    compassRotationRaw.set(compassBaseAngleRef.current);
+    const vec = getCardinalTiltVector(direcaoAtiva);
+    compassTiltXRaw.set(vec.x);
+    compassTiltYRaw.set(vec.y);
   };
 
   const handleMobileTouchStart = (e) => {
@@ -962,8 +1035,7 @@ export function LandingPage() {
             scale: 1.03,
           });
 
-  const isDetailVertical =
-    direcaoAtiva === "north" || direcaoAtiva === "south";
+  const isDetailVertical = direcaoAtiva === "north" || direcaoAtiva === "south";
   const detailFlexDir =
     direcaoAtiva === "north"
       ? "flex-col"
@@ -986,12 +1058,23 @@ export function LandingPage() {
         className={`mobile-snap-section relative w-full min-h-[100dvh] ${
           modoDetalhe
             ? "lg:min-h-[100dvh]"
-            : "lg:h-[100dvh] lg:min-h-[640px] lg:max-h-[1040px]"
+            : "lg:h-[100dvh] lg:min-h-[640px]"
         } flex flex-col justify-between items-center overflow-hidden px-4 sm:px-6 lg:px-8 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-[calc(0.75rem+env(safe-area-inset-bottom))]`}
       >
         {/* Fundo vivo cinematográfico contínuo compartilhado entre Tela 1 e Tela 2 */}
         <HeroAuroraBackdrop
           scrollProgress={smoothHeroScroll}
+          compassRotation={compassRotation}
+          compassTiltX={compassTiltX}
+          compassTiltY={compassTiltY}
+          faseHero={faseHero}
+          modoDetalhe={modoDetalhe}
+          isDesktop={isDesktop}
+          introCompassRef={introCompassRef}
+          desktopCompassRef={compassWrapperRef}
+          mobileCompassRef={mobileCompassRef}
+          westCardRef={westCardRef}
+          eastCardRef={eastCardRef}
           prefersReducedMotion={prefersReducedMotion}
         />
 
@@ -1077,15 +1160,7 @@ export function LandingPage() {
                   <span>Entrar</span>
                 </Link>
 
-                <div
-                  className="w-10 h-10 rounded-full bg-surface flex items-center justify-center overflow-hidden shrink-0"
-                  style={{
-                    border: "1px solid var(--card-border)",
-                    boxShadow: "var(--card-highlight)",
-                  }}
-                >
-                  <ThemeToggle className="!min-w-0 !min-h-0 w-10 h-10 !rounded-full" />
-                </div>
+                <ThemeToggle />
               </nav>
             </motion.header>
           )}
@@ -1106,7 +1181,7 @@ export function LandingPage() {
               {/* Silhueta monumental de rosa dos ventos no canto inferior direito */}
               <svg
                 viewBox="0 0 400 400"
-                className="absolute -right-24 -bottom-28 sm:-right-14 sm:-bottom-32 w-[310px] h-[310px] sm:w-[460px] sm:h-[460px] text-ink opacity-[0.06] dark:opacity-[0.08]"
+                className="absolute -right-24 -bottom-28 sm:-right-14 sm:-bottom-32 w-[310px] h-[310px] sm:w-[460px] sm:h-[460px] text-ink opacity-[0.0] dark:opacity-[0.08]"
                 fill="none"
                 stroke="currentColor"
               >
@@ -1150,7 +1225,7 @@ export function LandingPage() {
               </svg>
 
               {/* Silhuetas sutis de cards no canto inferior esquerdo remetendo aos pilares cardeais */}
-              <div className="hidden sm:flex items-end gap-3 absolute left-6 lg:left-10 -bottom-6 opacity-[0.055] dark:opacity-[0.075]">
+              <div className="hidden sm:flex items-end gap-3 absolute left-6 lg:left-10 -bottom-6 opacity-[0.0] dark:opacity-[0.075]">
                 <div className="w-44 h-24 rounded-card border border-ink bg-surface/40 p-3.5 space-y-2.5">
                   <div className="flex items-center gap-2">
                     <span className="w-5 h-5 rounded-ctl bg-ink/35" />
@@ -1173,7 +1248,7 @@ export function LandingPage() {
           className={`relative z-20 w-full max-w-7xl mx-auto flex-1 flex flex-col items-center justify-center min-h-0 ${
             faseHero === "bussola" ? "py-0" : "py-2"
           }`}
-          style={{ perspective: "1600px" }}
+          style={heroFlipping ? { perspective: "1600px" } : undefined}
         >
           <AnimatePresence mode="wait" initial={false}>
             {faseHero === "intro" ? (
@@ -1200,6 +1275,7 @@ export function LandingPage() {
               >
                 {/* Emblema com silhueta de bússola graduada e pontos cardeais */}
                 <div
+                  ref={introCompassRef}
                   aria-hidden="true"
                   className="relative w-36 h-36 sm:w-40 sm:h-40 flex items-center justify-center select-none"
                 >
@@ -1378,13 +1454,16 @@ export function LandingPage() {
                     ? { opacity: 0 }
                     : { rotateY: -90, scale: 0.94, opacity: 0 }
                 }
+                onAnimationComplete={() => setHeroFlipping(false)}
                 transition={
                   prefersReducedMotion
                     ? { duration: 0.2 }
                     : { duration: 0.48, ease: [0.16, 1, 0.3, 1] }
                 }
                 className={`w-full flex flex-col items-center min-h-0 ${
-                  !modoDetalhe ? "lg:flex-1 lg:justify-between" : "justify-center"
+                  !modoDetalhe
+                    ? "lg:flex-1 lg:justify-center"
+                    : "justify-center"
                 }`}
               >
                 <h1 className="sr-only">
@@ -1394,7 +1473,7 @@ export function LandingPage() {
                 {/* Desktop (lg+): Cruz Cardeal simétrica em torno da Bússola ou Modo Detalhe */}
                 <LayoutGroup id="compass-stage-desktop">
                   {!modoDetalhe ? (
-                    <div className="hidden lg:flex flex-col items-center justify-between gap-2 w-full flex-1">
+                    <div className="hidden lg:flex flex-col items-center justify-center gap-3 xl:gap-4 w-full flex-1">
                       {/* NORTE (N) */}
                       <motion.div
                         initial={
@@ -1427,6 +1506,7 @@ export function LandingPage() {
                       {/* LINHA CENTRAL: OESTE (O) — BÚSSOLA 3D — LESTE (L) */}
                       <div className="flex items-center justify-center gap-4 xl:gap-8 w-full">
                         <motion.div
+                          ref={westCardRef}
                           initial={
                             prefersReducedMotion
                               ? false
@@ -1489,6 +1569,7 @@ export function LandingPage() {
                         </motion.div>
 
                         <motion.div
+                          ref={eastCardRef}
                           initial={
                             prefersReducedMotion
                               ? false
@@ -1551,9 +1632,7 @@ export function LandingPage() {
                   ) : (
                     <div
                       className={`hidden lg:flex items-center justify-center w-full max-w-6xl mx-auto ${
-                        isDetailVertical
-                          ? "gap-5 xl:gap-6"
-                          : "gap-8 xl:gap-12"
+                        isDetailVertical ? "gap-5 xl:gap-6" : "gap-8 xl:gap-12"
                       } ${detailFlexDir}`}
                     >
                       {/* Painel de Detalhes posicionado conforme a direção cardeal */}
@@ -1628,6 +1707,7 @@ export function LandingPage() {
                 {/* Mobile & Tablet (< lg): Bússola sempre visível + seletor cardeal + card ativo ou detalhe */}
                 <div className="flex lg:hidden flex-col items-center gap-3 w-full max-w-lg mx-auto">
                   <CompassStage
+                    wrapperRef={mobileCompassRef}
                     direcaoAtiva={direcaoAtiva}
                     activeConfig={activeConfig}
                     activeTilt={activeTilt}
@@ -1846,6 +1926,7 @@ export function LandingPage() {
         prefersReducedMotion={prefersReducedMotion}
         abaBancada={abaSimulador}
         onChangeAbaBancada={setAbaSimulador}
+        compassRotation={compassRotation}
       />
 
       {/* HUD de Navegação da Bússola após sair da Dobra 1 */}
@@ -1879,8 +1960,7 @@ function CardinalDetailPanel({
         borderColor: isAccent
           ? "rgb(var(--accent) / 0.38)"
           : "rgb(var(--pos) / 0.38)",
-        boxShadow:
-          "var(--card-highlight), 0 18px 42px rgba(0, 0, 0, 0.22)",
+        boxShadow: "var(--card-highlight), 0 18px 42px rgba(0, 0, 0, 0.22)",
       }}
     >
       {/* Barra superior discreta com retorno ao mapa completo e azimute */}
@@ -1918,9 +1998,7 @@ function CardinalDetailPanel({
               className={`icon-tile shrink-0 ${
                 compact ? "w-9 h-9" : "w-11 h-11"
               } ${
-                isAccent
-                  ? "bg-accent-soft text-accent"
-                  : "bg-pos-soft text-pos"
+                isAccent ? "bg-accent-soft text-accent" : "bg-pos-soft text-pos"
               }`}
             >
               <Icon
@@ -1930,7 +2008,9 @@ function CardinalDetailPanel({
             </div>
             <h2
               className={`${
-                compact ? "text-[19px] sm:text-[22px]" : "text-[24px] xl:text-[28px]"
+                compact
+                  ? "text-[19px] sm:text-[22px]"
+                  : "text-[24px] xl:text-[28px]"
               } leading-tight font-semibold text-ink tracking-tight pt-0.5`}
             >
               {cfg.titulo}
@@ -1965,10 +2045,7 @@ function CardinalDetailPanel({
               className="btn btn-secondary hero-cta-glow min-h-[44px] inline-flex items-center gap-2"
             >
               <span>{cfg.ctaSimulador}</span>
-              <ArrowRight
-                className="w-4 h-4 text-accent"
-                aria-hidden="true"
-              />
+              <ArrowRight className="w-4 h-4 text-accent" aria-hidden="true" />
             </button>
 
             <span className="hidden lg:inline text-aux text-ink3">

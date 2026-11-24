@@ -1,14 +1,295 @@
 import { useEffect, useRef } from "react";
-import { motion, useTransform } from "framer-motion";
+import { motion, useMotionValue, useTransform } from "framer-motion";
+
+const CORNER_TICKS = [11.25, 22.5, 33.75, 45, 56.25, 67.5, 78.75];
+const CORNER_DOTS = [15, 35, 55, 75];
+
+/** Ornamento náutico de quina com arcos graduados e ponteiro diagonal apontando para o centro. */
+export function CornerCompassOrnament({ className = "" }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 220 220"
+      className={`pointer-events-none absolute w-28 h-28 sm:w-40 sm:h-40 lg:w-48 lg:h-48 text-slate-700 opacity-[0.11] select-none ${className}`}
+      fill="none"
+      stroke="currentColor"
+    >
+      {/* Arcos concêntricos graduados */}
+      <circle cx="0" cy="0" r="54" strokeWidth="1" />
+      <circle cx="0" cy="0" r="78" strokeWidth="0.9" />
+      <circle cx="0" cy="0" r="108" strokeWidth="1" />
+      <circle cx="0" cy="0" r="120" strokeWidth="0.85" />
+      <circle cx="0" cy="0" r="150" strokeWidth="1" />
+
+      {/* Marcações radiais no anel intermediário */}
+      {CORNER_TICKS.map((deg) => (
+        <line
+          key={deg}
+          x1="108"
+          y1="0"
+          x2="115"
+          y2="0"
+          strokeWidth="0.9"
+          transform={`rotate(${deg})`}
+        />
+      ))}
+
+      {/* Pontos externos sutis */}
+      {CORNER_DOTS.map((deg) => (
+        <circle
+          key={deg}
+          cx="166"
+          cy="0"
+          r="1.35"
+          fill="currentColor"
+          stroke="none"
+          transform={`rotate(${deg})`}
+        />
+      ))}
+
+      {/* Eixo diagonal até a borda externa */}
+      <line x1="0" y1="0" x2="178" y2="178" strokeWidth="0.85" />
+
+      {/* Ponteiro diagonal bipartido e raios de borda apontando para o centro */}
+      <path d="M 0 0 L 122 122 L 26 10 Z" strokeWidth="1" fill="currentColor" fillOpacity="0.03" />
+      <path d="M 0 0 L 122 122 L 10 26 Z" strokeWidth="1" />
+      <path d="M 0 0 L 196 4 L 18 10 Z" strokeWidth="0.85" />
+      <path d="M 0 0 L 4 196 L 10 18 Z" strokeWidth="0.85" />
+    </svg>
+  );
+}
 
 /**
  * Fundo vivo cinematográfico contínuo para a Tela 1 (Abertura) e Tela 2 (Bússola 3D).
- * Usa Canvas 2D leve com ondas estilo aurora, arcos náuticos discretos e partículas suaves.
+ * Modo Escuro: Canvas 2D leve com ondas estilo Aurora Boreal, arcos náuticos e partículas.
+ * Modo Claro: Halo Solar (22° + 46°) + Parélio (Sundogs) sincronizados com o giro da bússola.
  * Desvanece para opacidade 0 ao rolar para fora da Tela 2 e pausa o loop fora da viewport.
  */
-export function HeroAuroraBackdrop({ scrollProgress, prefersReducedMotion }) {
+export function HeroAuroraBackdrop({
+  scrollProgress,
+  compassRotation,
+  compassTiltX,
+  compassTiltY,
+  faseHero = "bussola",
+  modoDetalhe = false,
+  isDesktop = true,
+  introCompassRef,
+  desktopCompassRef,
+  mobileCompassRef,
+  westCardRef,
+  eastCardRef,
+  prefersReducedMotion,
+}) {
   const canvasRef = useRef(null);
+  const lightLayerRef = useRef(null);
+  const fallbackRotation = useMotionValue(0);
+  const fallbackTiltX = useMotionValue(0);
+  const fallbackTiltY = useMotionValue(0);
+  const activeRotation = compassRotation || fallbackRotation;
+  const activeTiltX = compassTiltX || fallbackTiltX;
+  const activeTiltY = compassTiltY || fallbackTiltY;
+
   const opacity = useTransform(scrollProgress, [0, 0.55, 0.92], [1, 0.72, 0]);
+  const haloRotate = useTransform(
+    [activeRotation, scrollProgress],
+    ([rot = 0, scr = 0]) =>
+      prefersReducedMotion ? 0 : rot * 0.75 + scr * 36,
+  );
+  const outerHaloRotate = useTransform(
+    [activeRotation, scrollProgress],
+    ([rot = 0, scr = 0]) =>
+      prefersReducedMotion ? 0 : -rot * 0.35 - scr * 22,
+  );
+  const haloShiftX = useTransform(activeTiltX, (tx = 0) =>
+    prefersReducedMotion ? 0 : tx * 10,
+  );
+  const haloShiftY = useTransform(activeTiltY, (ty = 0) =>
+    prefersReducedMotion ? 0 : ty * 6,
+  );
+  const sundogLeftX = useTransform(
+    [activeTiltX, activeRotation],
+    ([tx = 0, rot = 0]) =>
+      prefersReducedMotion
+        ? 0
+        : tx * -10 + Math.sin((rot * Math.PI) / 180) * 8,
+  );
+  const sundogRightX = useTransform(
+    [activeTiltX, activeRotation],
+    ([tx = 0, rot = 0]) =>
+      prefersReducedMotion
+        ? 0
+        : tx * -10 - Math.sin((rot * Math.PI) / 180) * 8,
+  );
+  const sundogShiftY = useTransform(
+    [activeTiltY, activeRotation],
+    ([ty = 0, rot = 0]) =>
+      prefersReducedMotion
+        ? 0
+        : ty * 6 + Math.cos((rot * Math.PI) / 180) * 4,
+  );
+  const sundogLeftScale = useTransform(activeTiltX, (tx = 0) =>
+    prefersReducedMotion ? 1 : 1 - tx * 0.08,
+  );
+  const sundogRightScale = useTransform(activeTiltX, (tx = 0) =>
+    prefersReducedMotion ? 1 : 1 + tx * 0.08,
+  );
+  const sundogLeftOpacity = useTransform(activeTiltX, (tx = 0) =>
+    prefersReducedMotion ? 0.92 : Math.max(0.55, Math.min(1, 0.85 - tx * 0.25)),
+  );
+  const sundogRightOpacity = useTransform(activeTiltX, (tx = 0) =>
+    prefersReducedMotion ? 0.92 : Math.max(0.55, Math.min(1, 0.85 + tx * 0.25)),
+  );
+
+  // Rastreia a posição real da bússola ativa no DOM via CSS variables (sem re-renders React)
+  useEffect(() => {
+    const layer = lightLayerRef.current;
+    if (!layer || typeof window === "undefined") return undefined;
+
+    let rafSettleId = null;
+    let rafEventId = null;
+    let resizeObserver = null;
+    let observedEl = null;
+
+    const getTargetEl = () => {
+      if (faseHero === "intro") return introCompassRef?.current || null;
+      return isDesktop
+        ? desktopCompassRef?.current || null
+        : mobileCompassRef?.current || null;
+    };
+
+    const syncHaloGeometry = () => {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const desktopView = isDesktop && vw >= 1024;
+      const el = getTargetEl();
+
+      if (el && el !== observedEl && typeof ResizeObserver !== "undefined") {
+        if (resizeObserver) resizeObserver.disconnect();
+        resizeObserver = new ResizeObserver(scheduleSync);
+        resizeObserver.observe(el);
+        observedEl = el;
+      }
+
+      // Desktop Intro mantém o enquadramento clássico amplo centralizado no Hero
+      if (desktopView && faseHero === "intro") {
+        const haloSize = Math.round(Math.min(740, Math.max(580, vw * 0.52)));
+        const cx = vw * 0.5;
+        const cy = vh * 0.48;
+        const sundogDx = Math.min(vw * 0.4, Math.max(haloSize * 0.54, vw * 0.34));
+        layer.style.setProperty("--halo-cx", `${cx}px`);
+        layer.style.setProperty("--halo-cy", `${cy}px`);
+        layer.style.setProperty("--halo-size", `${haloSize}px`);
+        layer.style.setProperty("--sundog-left", `${cx - sundogDx}px`);
+        layer.style.setProperty("--sundog-right", `${cx + sundogDx}px`);
+        return;
+      }
+
+      const rect = el ? el.getBoundingClientRect() : null;
+      const hasValidRect = rect && rect.width > 20 && rect.height > 20;
+
+      const cx = hasValidRect ? rect.left + rect.width / 2 : vw * 0.5;
+      const cy = hasValidRect
+        ? rect.top + rect.height / 2
+        : desktopView
+          ? vh * 0.48
+          : vh * 0.34;
+      const diameter = hasValidRect
+        ? Math.max(rect.width, rect.height)
+        : desktopView
+          ? 340
+          : faseHero === "intro"
+            ? 148
+            : 280;
+
+      let haloSize;
+      if (desktopView) {
+        haloSize = modoDetalhe
+          ? Math.round(Math.min(640, Math.max(460, diameter * 1.92)))
+          : 740;
+      } else if (faseHero === "intro") {
+        haloSize = Math.round(Math.min(vw * 0.94, diameter * 1.95));
+      } else if (modoDetalhe) {
+        haloSize = Math.round(Math.min(vw * 1.06, diameter * 1.72));
+      } else {
+        haloSize = Math.round(Math.min(vw * 1.16, diameter * 1.62));
+      }
+
+      const sundogDx = desktopView
+        ? Math.min(vw * 0.42, Math.max(haloSize * 0.52, vw * 0.32))
+        : faseHero === "intro"
+          ? Math.min(vw * 0.44, haloSize * 0.5)
+          : Math.min(vw * 0.45, haloSize * 0.44);
+
+      let leftPos = Math.max(18, cx - sundogDx);
+      let rightPos = Math.min(vw - 18, cx + sundogDx);
+
+      // No Desktop com os cards Oeste e Leste visíveis, posiciona o Parélio depois das bordas externas dos cards
+      if (desktopView && faseHero === "bussola" && !modoDetalhe) {
+        const westRect = westCardRef?.current?.getBoundingClientRect();
+        const eastRect = eastCardRef?.current?.getBoundingClientRect();
+        if (westRect && westRect.width > 40) {
+          leftPos = Math.max(22, westRect.left - 24);
+        } else {
+          leftPos = Math.max(22, cx - Math.min(vw * 0.47, Math.max(haloSize * 0.62, 540)));
+        }
+        if (eastRect && eastRect.width > 40) {
+          rightPos = Math.min(vw - 22, eastRect.right + 24);
+        } else {
+          rightPos = Math.min(vw - 22, cx + Math.min(vw * 0.47, Math.max(haloSize * 0.62, 540)));
+        }
+      }
+
+      layer.style.setProperty("--halo-cx", `${cx}px`);
+      layer.style.setProperty("--halo-cy", `${cy}px`);
+      layer.style.setProperty("--halo-size", `${haloSize}px`);
+      layer.style.setProperty("--sundog-left", `${leftPos}px`);
+      layer.style.setProperty("--sundog-right", `${rightPos}px`);
+    };
+
+    const scheduleSync = () => {
+      if (rafEventId) return;
+      rafEventId = window.requestAnimationFrame(() => {
+        rafEventId = null;
+        syncHaloGeometry();
+      });
+    };
+
+    // Loop curto durante transições (giro 3D intro -> bússola e troca de modoDetalhe)
+    const settleStart = performance.now();
+    const runSettleLoop = (now) => {
+      syncHaloGeometry();
+      if (now - settleStart < 950) {
+        rafSettleId = window.requestAnimationFrame(runSettleLoop);
+      } else {
+        rafSettleId = null;
+      }
+    };
+
+    syncHaloGeometry();
+    rafSettleId = window.requestAnimationFrame(runSettleLoop);
+
+    window.addEventListener("resize", scheduleSync, { passive: true });
+    window.addEventListener("scroll", scheduleSync, { passive: true });
+    window.addEventListener("norteia:theme-sync", syncHaloGeometry);
+
+    return () => {
+      if (rafSettleId) window.cancelAnimationFrame(rafSettleId);
+      if (rafEventId) window.cancelAnimationFrame(rafEventId);
+      if (resizeObserver) resizeObserver.disconnect();
+      window.removeEventListener("resize", scheduleSync);
+      window.removeEventListener("scroll", scheduleSync);
+      window.removeEventListener("norteia:theme-sync", syncHaloGeometry);
+    };
+  }, [
+    faseHero,
+    modoDetalhe,
+    isDesktop,
+    introCompassRef,
+    desktopCompassRef,
+    mobileCompassRef,
+    westCardRef,
+    eastCardRef,
+  ]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -70,6 +351,7 @@ export function HeroAuroraBackdrop({ scrollProgress, prefersReducedMotion }) {
     const drawFrame = (now, dtSec) => {
       if (!width || !height) return;
       ctx.clearRect(0, 0, width, height);
+      if (!isDark) return;
 
       const t = prefersReducedMotion ? 0 : (now - startTime) * 0.00055;
 
@@ -354,6 +636,7 @@ export function HeroAuroraBackdrop({ scrollProgress, prefersReducedMotion }) {
       lastTime = now;
       drawFrame(now, dtSec);
       if (
+        isDark &&
         !prefersReducedMotion &&
         !document.hidden &&
         scrollProgress.get() < 0.92
@@ -365,6 +648,11 @@ export function HeroAuroraBackdrop({ scrollProgress, prefersReducedMotion }) {
     };
 
     const startLoop = () => {
+      if (!isDark) {
+        stopLoop();
+        ctx.clearRect(0, 0, width, height);
+        return;
+      }
       if (prefersReducedMotion) {
         drawFrame(performance.now(), 0);
         return;
@@ -385,27 +673,39 @@ export function HeroAuroraBackdrop({ scrollProgress, prefersReducedMotion }) {
 
     const onResize = () => {
       resize();
+      if (!isDark) {
+        ctx.clearRect(0, 0, width, height);
+        return;
+      }
       if (prefersReducedMotion || scrollProgress.get() >= 0.92) {
         drawFrame(performance.now(), 0);
       }
     };
 
     const unsubScroll = scrollProgress.on("change", (v) => {
-      if (v >= 0.92) stopLoop();
+      if (!isDark || v >= 0.92) stopLoop();
       else startLoop();
     });
 
-    const themeObserver = new MutationObserver(() => {
+    const syncCanvasTheme = () => {
       isDark = document.documentElement.classList.contains("dark");
-      if (prefersReducedMotion || rafId === null) {
+      if (isDark) {
+        if (!width || !height) resize();
         drawFrame(performance.now(), 0);
+        startLoop();
+      } else {
+        stopLoop();
+        ctx.clearRect(0, 0, width, height);
       }
-    });
+    };
+
+    const themeObserver = new MutationObserver(syncCanvasTheme);
     themeObserver.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ["class"],
     });
 
+    window.addEventListener("norteia:theme-sync", syncCanvasTheme);
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("resize", onResize, { passive: true });
 
@@ -413,6 +713,7 @@ export function HeroAuroraBackdrop({ scrollProgress, prefersReducedMotion }) {
       stopLoop();
       unsubScroll();
       themeObserver.disconnect();
+      window.removeEventListener("norteia:theme-sync", syncCanvasTheme);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("resize", onResize);
     };
@@ -424,7 +725,276 @@ export function HeroAuroraBackdrop({ scrollProgress, prefersReducedMotion }) {
       style={{ opacity }}
       className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
     >
-      <canvas ref={canvasRef} className="block w-full h-full" />
+      {/* Modo Escuro: Aurora Boreal original preservada em Canvas 2D */}
+      <canvas ref={canvasRef} className="hidden dark:block w-full h-full" />
+
+      {/* Modo Claro: Halo Solar concêntrico + arcos de Parélio sincronizados com a bússola */}
+      <div
+        ref={lightLayerRef}
+        className="block dark:hidden absolute inset-0 overflow-hidden select-none"
+      >
+        {(() => {
+          const isIntro = faseHero === "intro";
+          const sundogSizeClass = isIntro
+            ? "w-14 h-32 sm:w-20 sm:h-40 lg:w-36 lg:h-80"
+            : "w-16 h-36 sm:w-24 sm:h-52 lg:w-36 lg:h-80";
+
+          return (
+            <>
+        {/* Base celeste clara e centro branco luminoso preservando leitura WCAG AA+ */}
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              "radial-gradient(ellipse 84% 72% at 50% 42%, rgba(255, 255, 255, 0.90) 0%, rgba(245, 249, 253, 0.72) 50%, rgba(237, 244, 251, 0.56) 100%)",
+          }}
+        />
+
+        {/* Ornamentos de bússola náutica nas 4 quinas do Hero */}
+        <CornerCompassOrnament className="top-0 left-0" />
+        <CornerCompassOrnament className="top-0 right-0 -scale-x-100" />
+        <CornerCompassOrnament className="bottom-0 left-0 -scale-y-100" />
+        <CornerCompassOrnament className="bottom-0 right-0 -scale-x-100 -scale-y-100" />
+
+        {/* Grande Halo Solar concêntrico ancorado no centro exato da bússola ativa */}
+        <div
+          className="absolute -translate-x-1/2 -translate-y-1/2 pointer-events-none"
+          style={{
+            left: "var(--halo-cx, 50%)",
+            top: "var(--halo-cy, 48%)",
+            width: "var(--halo-size, 740px)",
+            height: "var(--halo-size, 740px)",
+          }}
+        >
+          <motion.div
+            style={{ x: haloShiftX, y: haloShiftY }}
+            className="relative w-full h-full will-change-transform"
+          >
+          {/* Faixa interna azul-celeste (#BAE6FD/#E0F2FE) -> borda externa dourado-champanhe (#FDE68A/#FCD34D) */}
+          <div
+            className="absolute inset-0 rounded-full blur-[3px]"
+            style={{
+              background:
+                "radial-gradient(circle, rgba(255, 255, 255, 0) 48%, rgba(186, 230, 253, 0.36) 56%, rgba(147, 197, 253, 0.34) 61%, rgba(255, 255, 255, 0.72) 64.5%, rgba(253, 230, 138, 0.56) 67.5%, rgba(252, 211, 77, 0.34) 70.5%, transparent 76%)",
+            }}
+          />
+
+          {/* Brilho cônico prismático rotacionado diretamente pelo giro da bússola */}
+          <motion.div
+            style={{
+              rotate: haloRotate,
+              background:
+                "conic-gradient(from 0deg, rgba(253, 230, 138, 0.55) 0deg, rgba(255, 255, 255, 0.65) 50deg, rgba(186, 230, 253, 0.42) 120deg, rgba(253, 230, 138, 0.45) 185deg, rgba(255, 255, 255, 0.60) 245deg, rgba(186, 230, 253, 0.48) 310deg, rgba(253, 230, 138, 0.55) 360deg)",
+              maskImage:
+                "radial-gradient(circle, transparent 53%, rgba(0,0,0,0.55) 58%, black 65%, rgba(0,0,0,0.55) 70%, transparent 74%)",
+              WebkitMaskImage:
+                "radial-gradient(circle, transparent 53%, rgba(0,0,0,0.55) 58%, black 65%, rgba(0,0,0,0.55) 70%, transparent 74%)",
+            }}
+            className="absolute inset-0 rounded-full blur-[2px] opacity-85 will-change-transform"
+          />
+
+          {/* 5 Anéis ópticos concêntricos nítidos em SVG (azul-celeste interno + dourado-solar externo) */}
+          <motion.svg
+            viewBox="0 0 740 740"
+            style={{ rotate: outerHaloRotate }}
+            className="absolute inset-0 w-full h-full will-change-transform"
+            fill="none"
+          >
+            <defs>
+              <linearGradient
+                id="norteia-halo-sky"
+                x1="0%"
+                y1="0%"
+                x2="100%"
+                y2="100%"
+              >
+                <stop offset="0%" stopColor="rgba(147, 197, 253, 0.36)" />
+                <stop offset="50%" stopColor="rgba(186, 230, 253, 0.44)" />
+                <stop offset="100%" stopColor="rgba(147, 197, 253, 0.30)" />
+              </linearGradient>
+              <linearGradient
+                id="norteia-halo-champagne"
+                x1="100%"
+                y1="0%"
+                x2="0%"
+                y2="100%"
+              >
+                <stop offset="0%" stopColor="rgba(252, 211, 77, 0.42)" />
+                <stop offset="50%" stopColor="rgba(253, 230, 138, 0.52)" />
+                <stop offset="100%" stopColor="rgba(245, 158, 11, 0.34)" />
+              </linearGradient>
+            </defs>
+
+            {/* 3 anéis internos em azul-celeste suave */}
+            <circle
+              cx="370"
+              cy="370"
+              r="214"
+              stroke="url(#norteia-halo-sky)"
+              strokeWidth="1.15"
+            />
+            <circle
+              cx="370"
+              cy="370"
+              r="224"
+              stroke="url(#norteia-halo-sky)"
+              strokeWidth="1.25"
+            />
+            <circle
+              cx="370"
+              cy="370"
+              r="235"
+              stroke="url(#norteia-halo-sky)"
+              strokeWidth="1.1"
+            />
+
+            {/* 2 anéis externos em dourado-champanhe solar */}
+            <circle
+              cx="370"
+              cy="370"
+              r="248"
+              stroke="url(#norteia-halo-champagne)"
+              strokeWidth="1.35"
+            />
+            <circle
+              cx="370"
+              cy="370"
+              r="258"
+              stroke="url(#norteia-halo-champagne)"
+              strokeWidth="1"
+              strokeDasharray="4 6"
+            />
+          </motion.svg>
+          </motion.div>
+        </div>
+
+        {/* Feixe parélico horizontal ultrafino ligando os arcos laterais ao halo */}
+        <div
+          className="absolute inset-x-0 -translate-y-1/2 h-[2px] opacity-60 pointer-events-none"
+          style={{
+            top: "var(--halo-cy, 48%)",
+            background:
+              "linear-gradient(90deg, transparent 0%, rgba(186, 230, 253, 0.55) 6%, rgba(253, 230, 138, 0.45) 18%, transparent 34%, transparent 66%, rgba(253, 230, 138, 0.45) 82%, rgba(186, 230, 253, 0.55) 94%, transparent 100%)",
+          }}
+        />
+
+        {/* Parélio Esquerdo (Arco crescente vertical à esquerda do halo) */}
+        <div
+          className={`absolute -translate-x-1/2 -translate-y-1/2 pointer-events-none ${sundogSizeClass}`}
+          style={{
+            left: "var(--sundog-left, 10%)",
+            top: "var(--halo-cy, 48%)",
+          }}
+        >
+          <motion.div
+            style={{
+              x: sundogLeftX,
+              y: sundogShiftY,
+              scale: sundogLeftScale,
+              opacity: sundogLeftOpacity,
+            }}
+            className="w-full h-full will-change-transform"
+          >
+          <svg viewBox="0 0 140 320" className="w-full h-full overflow-visible" fill="none">
+            <defs>
+              <radialGradient id="norteia-sundog-left-glow" cx="56%" cy="50%" r="52%">
+                <stop offset="0%" stopColor="rgba(255, 255, 255, 0.92)" />
+                <stop offset="32%" stopColor="rgba(253, 230, 138, 0.55)" />
+                <stop offset="68%" stopColor="rgba(186, 230, 253, 0.34)" />
+                <stop offset="100%" stopColor="rgba(186, 230, 253, 0)" />
+              </radialGradient>
+              <linearGradient id="norteia-sundog-left-arc" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stopColor="rgba(253, 230, 138, 0)" />
+                <stop offset="28%" stopColor="rgba(252, 211, 77, 0.52)" />
+                <stop offset="50%" stopColor="rgba(255, 255, 255, 0.96)" />
+                <stop offset="72%" stopColor="rgba(252, 211, 77, 0.52)" />
+                <stop offset="100%" stopColor="rgba(253, 230, 138, 0)" />
+              </linearGradient>
+              <linearGradient id="norteia-sundog-cyan-arc" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stopColor="rgba(186, 230, 253, 0)" />
+                <stop offset="50%" stopColor="rgba(186, 230, 253, 0.65)" />
+                <stop offset="100%" stopColor="rgba(186, 230, 253, 0)" />
+              </linearGradient>
+            </defs>
+            <ellipse cx="78" cy="160" rx="56" ry="118" fill="url(#norteia-sundog-left-glow)" style={{ filter: "blur(8px)" }} />
+            <path
+              d="M 102 36 Q 48 160 102 284"
+              stroke="url(#norteia-sundog-cyan-arc)"
+              strokeWidth="12"
+              strokeLinecap="round"
+              style={{ filter: "blur(5px)" }}
+            />
+            <path
+              d="M 108 42 Q 56 160 108 278"
+              stroke="url(#norteia-sundog-left-arc)"
+              strokeWidth="4.5"
+              strokeLinecap="round"
+              style={{ filter: "blur(1.5px)" }}
+            />
+          </svg>
+          </motion.div>
+        </div>
+
+        {/* Parélio Direito (Arco crescente vertical à direita do halo) */}
+        <div
+          className={`absolute -translate-x-1/2 -translate-y-1/2 pointer-events-none ${sundogSizeClass}`}
+          style={{
+            left: "var(--sundog-right, 90%)",
+            top: "var(--halo-cy, 48%)",
+          }}
+        >
+          <motion.div
+            style={{
+              x: sundogRightX,
+              y: sundogShiftY,
+              scale: sundogRightScale,
+              opacity: sundogRightOpacity,
+            }}
+            className="w-full h-full will-change-transform"
+          >
+          <svg viewBox="0 0 140 320" className="w-full h-full overflow-visible" fill="none">
+            <defs>
+              <radialGradient id="norteia-sundog-right-glow" cx="44%" cy="50%" r="52%">
+                <stop offset="0%" stopColor="rgba(255, 255, 255, 0.92)" />
+                <stop offset="32%" stopColor="rgba(253, 230, 138, 0.55)" />
+                <stop offset="68%" stopColor="rgba(186, 230, 253, 0.34)" />
+                <stop offset="100%" stopColor="rgba(186, 230, 253, 0)" />
+              </radialGradient>
+              <linearGradient id="norteia-sundog-right-arc" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stopColor="rgba(253, 230, 138, 0)" />
+                <stop offset="28%" stopColor="rgba(252, 211, 77, 0.52)" />
+                <stop offset="50%" stopColor="rgba(255, 255, 255, 0.96)" />
+                <stop offset="72%" stopColor="rgba(252, 211, 77, 0.52)" />
+                <stop offset="100%" stopColor="rgba(253, 230, 138, 0)" />
+              </linearGradient>
+              <linearGradient id="norteia-sundog-right-cyan" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stopColor="rgba(186, 230, 253, 0)" />
+                <stop offset="50%" stopColor="rgba(186, 230, 253, 0.65)" />
+                <stop offset="100%" stopColor="rgba(186, 230, 253, 0)" />
+              </linearGradient>
+            </defs>
+            <ellipse cx="62" cy="160" rx="56" ry="118" fill="url(#norteia-sundog-right-glow)" style={{ filter: "blur(8px)" }} />
+            <path
+              d="M 38 36 Q 92 160 38 284"
+              stroke="url(#norteia-sundog-right-cyan)"
+              strokeWidth="12"
+              strokeLinecap="round"
+              style={{ filter: "blur(5px)" }}
+            />
+            <path
+              d="M 32 42 Q 84 160 32 278"
+              stroke="url(#norteia-sundog-right-arc)"
+              strokeWidth="4.5"
+              strokeLinecap="round"
+              style={{ filter: "blur(1.5px)" }}
+            />
+          </svg>
+          </motion.div>
+        </div>
+            </>
+          );
+        })()}
+      </div>
     </motion.div>
   );
 }

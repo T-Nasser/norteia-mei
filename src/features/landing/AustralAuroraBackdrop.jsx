@@ -1,13 +1,27 @@
 import { useEffect, useRef } from "react";
-import { motion, useScroll, useSpring, useTransform } from "framer-motion";
+import {
+  motion,
+  useMotionValue,
+  useScroll,
+  useSpring,
+  useTransform,
+} from "framer-motion";
+import { CornerCompassOrnament } from "./HeroAuroraBackdrop";
 
 /**
- * Fundo vivo cinematográfico de Aurora Austral para a metade inferior da landing page
- * (a partir da seção Rotina até o rodapé), preservando o meio da página limpo.
- * Entra suavemente por scroll, aplica máscara vertical difusa e pausa fora da viewport.
+ * Fundo vivo cinematográfico para a metade inferior da landing page
+ * (a partir do meio do Simulador até o rodapé), preservando o meio da página limpo.
+ * Modo Escuro: Canvas 2D com Aurora Austral original.
+ * Modo Claro: Nuvens Iridescentes peroladas em paralaxe ligada à bússola e ao scroll.
  */
-export function AustralAuroraBackdrop({ targetRef, prefersReducedMotion }) {
+export function AustralAuroraBackdrop({
+  targetRef,
+  compassRotation,
+  prefersReducedMotion,
+}) {
   const canvasRef = useRef(null);
+  const fallbackRotation = useMotionValue(0);
+  const activeRotation = compassRotation || fallbackRotation;
 
   const { scrollYProgress } = useScroll({
     target: targetRef,
@@ -21,6 +35,38 @@ export function AustralAuroraBackdrop({ targetRef, prefersReducedMotion }) {
   });
 
   const opacity = useTransform(smoothProgress, [0, 0.35, 1], [0, 0.48, 1]);
+
+  const cloudBand1X = useTransform(
+    [activeRotation, smoothProgress],
+    ([rot = 0, scr = 0]) =>
+      prefersReducedMotion
+        ? 0
+        : Math.sin((rot * Math.PI) / 180) * 28 + (scr - 0.5) * 48,
+  );
+  const cloudBand1Y = useTransform(
+    smoothProgress,
+    [0, 1],
+    prefersReducedMotion ? [0, 0] : [20, -14],
+  );
+  const cloudBand2X = useTransform(
+    [activeRotation, smoothProgress],
+    ([rot = 0, scr = 0]) =>
+      prefersReducedMotion
+        ? 0
+        : -Math.cos((rot * Math.PI) / 180) * 24 - (scr - 0.5) * 38,
+  );
+  const cloudBand2Y = useTransform(
+    smoothProgress,
+    [0, 1],
+    prefersReducedMotion ? [0, 0] : [14, -18],
+  );
+  const cloudBand3X = useTransform(
+    [activeRotation, smoothProgress],
+    ([rot = 0, scr = 0]) =>
+      prefersReducedMotion
+        ? 0
+        : Math.sin((rot * Math.PI) / 180 + 1.2) * 18 + (scr - 0.5) * 28,
+  );
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -82,6 +128,7 @@ export function AustralAuroraBackdrop({ targetRef, prefersReducedMotion }) {
     const drawFrame = (now, dtSec) => {
       if (!width || !height) return;
       ctx.clearRect(0, 0, width, height);
+      if (!isDark) return;
 
       const t = prefersReducedMotion ? 0 : (now - startTime) * 0.00052;
 
@@ -346,6 +393,7 @@ export function AustralAuroraBackdrop({ targetRef, prefersReducedMotion }) {
       lastTime = now;
       drawFrame(now, dtSec);
       if (
+        isDark &&
         !prefersReducedMotion &&
         !document.hidden &&
         smoothProgress.get() > 0.01
@@ -357,6 +405,11 @@ export function AustralAuroraBackdrop({ targetRef, prefersReducedMotion }) {
     };
 
     const startLoop = () => {
+      if (!isDark) {
+        stopLoop();
+        ctx.clearRect(0, 0, width, height);
+        return;
+      }
       if (prefersReducedMotion) {
         drawFrame(performance.now(), 0);
         return;
@@ -368,7 +421,7 @@ export function AustralAuroraBackdrop({ targetRef, prefersReducedMotion }) {
     };
 
     resize();
-    if (prefersReducedMotion || smoothProgress.get() > 0.01) {
+    if (isDark && (prefersReducedMotion || smoothProgress.get() > 0.01)) {
       startLoop();
     }
 
@@ -379,27 +432,41 @@ export function AustralAuroraBackdrop({ targetRef, prefersReducedMotion }) {
 
     const onResize = () => {
       resize();
+      if (!isDark) {
+        ctx.clearRect(0, 0, width, height);
+        return;
+      }
       if (prefersReducedMotion || smoothProgress.get() > 0.01) {
         drawFrame(performance.now(), 0);
       }
     };
 
     const unsubScroll = smoothProgress.on("change", (v) => {
-      if (v <= 0.01) stopLoop();
+      if (!isDark || v <= 0.01) stopLoop();
       else startLoop();
     });
 
-    const themeObserver = new MutationObserver(() => {
+    const syncCanvasTheme = () => {
       isDark = document.documentElement.classList.contains("dark");
-      if (prefersReducedMotion || rafId === null) {
-        drawFrame(performance.now(), 0);
+      if (isDark) {
+        if (prefersReducedMotion || smoothProgress.get() > 0.01) {
+          if (!width || !height) resize();
+          drawFrame(performance.now(), 0);
+          startLoop();
+        }
+      } else {
+        stopLoop();
+        ctx.clearRect(0, 0, width, height);
       }
-    });
+    };
+
+    const themeObserver = new MutationObserver(syncCanvasTheme);
     themeObserver.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ["class"],
     });
 
+    window.addEventListener("norteia:theme-sync", syncCanvasTheme);
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("resize", onResize, { passive: true });
 
@@ -407,6 +474,7 @@ export function AustralAuroraBackdrop({ targetRef, prefersReducedMotion }) {
       stopLoop();
       unsubScroll();
       themeObserver.disconnect();
+      window.removeEventListener("norteia:theme-sync", syncCanvasTheme);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("resize", onResize);
     };
@@ -424,7 +492,186 @@ export function AustralAuroraBackdrop({ targetRef, prefersReducedMotion }) {
       }}
       className="pointer-events-none fixed inset-0 z-[1] overflow-hidden"
     >
-      <canvas ref={canvasRef} className="block w-full h-full" />
+      {/* Modo Escuro: Aurora Austral original preservada em Canvas 2D */}
+      <canvas ref={canvasRef} className="hidden dark:block w-full h-full" />
+
+      {/* Modo Claro: Nuvens Iridescentes vibrantes com ondulação suave contínua + quinas náuticas */}
+      <div className="block dark:hidden absolute inset-0 overflow-hidden select-none">
+        {/* Ornamentos de quina nas bordas inferiores do rodapé */}
+        <CornerCompassOrnament className="bottom-0 left-0 -scale-y-100" />
+        <CornerCompassOrnament className="bottom-0 right-0 -scale-x-100 -scale-y-100" />
+
+        {/* Fita principal ciano-turquesa & celeste subindo do canto inferior esquerdo ao meio direito */}
+        <motion.div
+          style={{ x: cloudBand1X, y: cloudBand1Y }}
+          className="absolute inset-x-[-8%] bottom-[-6%] w-[116%] h-[62vh] sm:h-[68vh] will-change-transform"
+        >
+          <motion.svg
+            viewBox="0 0 1440 620"
+            preserveAspectRatio="none"
+            animate={
+              prefersReducedMotion
+                ? undefined
+                : {
+                    y: [0, -10, 0, 8, 0],
+                    scaleY: [1, 1.035, 0.985, 1.02, 1],
+                    x: [0, 10, 0, -10, 0],
+                  }
+            }
+            transition={{
+              duration: 15,
+              repeat: Infinity,
+              ease: "easeInOut",
+            }}
+            className="w-full h-full blur-[20px] will-change-transform"
+            fill="none"
+          >
+            <defs>
+              <linearGradient
+                id="norteia-cloud-cyan"
+                x1="0%"
+                y1="90%"
+                x2="100%"
+                y2="15%"
+              >
+                <stop offset="0%" stopColor="rgba(45, 212, 191, 0.44)" />
+                <stop offset="30%" stopColor="rgba(56, 189, 248, 0.56)" />
+                <stop offset="62%" stopColor="rgba(125, 211, 252, 0.52)" />
+                <stop offset="100%" stopColor="rgba(192, 132, 252, 0.34)" />
+              </linearGradient>
+              <linearGradient
+                id="norteia-cloud-peach"
+                x1="5%"
+                y1="95%"
+                x2="95%"
+                y2="10%"
+              >
+                <stop offset="0%" stopColor="rgba(251, 146, 60, 0.34)" />
+                <stop offset="38%" stopColor="rgba(250, 204, 21, 0.42)" />
+                <stop offset="72%" stopColor="rgba(244, 114, 182, 0.46)" />
+                <stop offset="100%" stopColor="rgba(255, 255, 255, 0.25)" />
+              </linearGradient>
+            </defs>
+
+            <path
+              d="M-80 560 C 210 470, 440 310, 760 320 C 1060 330, 1260 155, 1520 85 L 1520 620 L -80 620 Z"
+              fill="url(#norteia-cloud-cyan)"
+            />
+            <path
+              d="M-40 600 C 250 510, 520 420, 840 395 C 1120 375, 1310 250, 1520 185 L 1520 620 L -40 620 Z"
+              fill="url(#norteia-cloud-peach)"
+            />
+          </motion.svg>
+        </motion.div>
+
+        {/* Camada 2: Fita rosa-quartzo e lavanda perolada entrelaçada com ondulação defasada */}
+        <motion.div
+          style={{ x: cloudBand2X, y: cloudBand2Y }}
+          className="absolute inset-x-[-8%] bottom-[-4%] w-[116%] h-[58vh] sm:h-[64vh] will-change-transform"
+        >
+          <motion.svg
+            viewBox="0 0 1440 620"
+            preserveAspectRatio="none"
+            animate={
+              prefersReducedMotion
+                ? undefined
+                : {
+                    y: [0, 9, 0, -11, 0],
+                    scaleY: [1, 0.98, 1.04, 0.99, 1],
+                    x: [0, -12, 0, 10, 0],
+                  }
+            }
+            transition={{
+              duration: 18,
+              repeat: Infinity,
+              ease: "easeInOut",
+            }}
+            className="w-full h-full blur-[18px] will-change-transform"
+            fill="none"
+          >
+            <defs>
+              <linearGradient
+                id="norteia-cloud-rose"
+                x1="0%"
+                y1="80%"
+                x2="100%"
+                y2="20%"
+              >
+                <stop offset="0%" stopColor="rgba(244, 114, 182, 0.48)" />
+                <stop offset="36%" stopColor="rgba(192, 132, 252, 0.46)" />
+                <stop offset="68%" stopColor="rgba(232, 121, 249, 0.42)" />
+                <stop offset="100%" stopColor="rgba(56, 189, 248, 0.36)" />
+              </linearGradient>
+              <linearGradient
+                id="norteia-cloud-silk-white"
+                x1="0%"
+                y1="100%"
+                x2="100%"
+                y2="0%"
+              >
+                <stop offset="0%" stopColor="rgba(255, 255, 255, 0.15)" />
+                <stop offset="45%" stopColor="rgba(255, 255, 255, 0.78)" />
+                <stop offset="100%" stopColor="rgba(255, 255, 255, 0.25)" />
+              </linearGradient>
+            </defs>
+
+            <path
+              d="M-60 440 C 180 390, 420 205, 760 245 C 1050 280, 1290 120, 1520 55 L 1520 430 C 1220 450, 960 355, 670 395 C 380 435, 160 540, -60 560 Z"
+              fill="url(#norteia-cloud-rose)"
+            />
+            <path
+              d="M-80 495 C 210 420, 480 285, 810 305 C 1090 320, 1300 180, 1520 125 L 1520 265 C 1260 305, 1010 385, 720 380 C 420 375, 180 515, -80 565 Z"
+              fill="url(#norteia-cloud-silk-white)"
+            />
+          </motion.svg>
+        </motion.div>
+
+        {/* Camada 3: Véus nacarados finais com ondulação serena */}
+        <motion.div
+          style={{ x: cloudBand3X }}
+          className="absolute inset-x-[-6%] bottom-0 w-[112%] h-[50vh] sm:h-[56vh] will-change-transform"
+        >
+          <motion.svg
+            viewBox="0 0 1440 560"
+            preserveAspectRatio="none"
+            animate={
+              prefersReducedMotion
+                ? undefined
+                : {
+                    y: [0, -6, 0, 6, 0],
+                    scaleY: [1, 1.025, 0.985, 1.015, 1],
+                  }
+            }
+            transition={{
+              duration: 13,
+              repeat: Infinity,
+              ease: "easeInOut",
+            }}
+            className="w-full h-full blur-[14px] will-change-transform"
+            fill="none"
+          >
+            <defs>
+              <linearGradient
+                id="norteia-pearl-veil"
+                x1="0%"
+                y1="95%"
+                x2="100%"
+                y2="5%"
+              >
+                <stop offset="0%" stopColor="rgba(255, 255, 255, 0.65)" />
+                <stop offset="42%" stopColor="rgba(255, 255, 255, 0.80)" />
+                <stop offset="76%" stopColor="rgba(253, 186, 116, 0.36)" />
+                <stop offset="100%" stopColor="rgba(255, 255, 255, 0.55)" />
+              </linearGradient>
+            </defs>
+            <path
+              d="M-60 465 C 240 415, 510 340, 860 375 C 1150 405, 1330 295, 1500 245 L 1500 560 L -60 560 Z"
+              fill="url(#norteia-pearl-veil)"
+              opacity="0.72"
+            />
+          </motion.svg>
+        </motion.div>
+      </div>
     </motion.div>
   );
 }

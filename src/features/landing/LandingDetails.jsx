@@ -236,6 +236,7 @@ export function LandingDetails({
   prefersReducedMotion,
   abaBancada: abaBancadaControlada,
   onChangeAbaBancada,
+  compassRotation,
 }) {
   useEffect(() => {
     const root = document.documentElement;
@@ -533,9 +534,10 @@ export function LandingDetails({
       {/* Fundo de Carta Náutica (grade de coordenadas + linhas topográficas sutis) */}
       <NauticalChartBackdrop />
 
-      {/* Hemisfério Sul: Aurora Austral surgindo suavemente a partir do meio do Simulador até o rodapé */}
+      {/* Hemisfério Sul: Aurora Austral (escuro) / Nuvens Iridescentes (claro) surgindo a partir do meio do Simulador */}
       <AustralAuroraBackdrop
         targetRef={faixa2Ref}
+        compassRotation={compassRotation}
         prefersReducedMotion={prefersReducedMotion}
       />
 
@@ -1779,7 +1781,7 @@ export function LandingDetails({
           >
             <motion.div
               style={compromissosLayer}
-              className="rounded-card bg-sunken/45 border border-line p-4 sm:p-6 grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 will-change-transform"
+              className="rounded-card bg-white/90 dark:bg-sunken/45 backdrop-blur-md border border-slate-200/90 dark:border-line shadow-[0_8px_28px_rgba(15,23,42,0.06)] dark:shadow-none p-4 sm:p-6 grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 will-change-transform"
             >
               <div className="flex items-start gap-3">
                 <div className="icon-tile w-9 h-9 mt-0.5">
@@ -1839,7 +1841,7 @@ export function LandingDetails({
           >
             <motion.div
               style={f4DockLayer}
-              className="rounded-card relative overflow-hidden bg-sunken/45 border border-line backdrop-blur-md p-5 sm:p-10 lg:p-12 will-change-transform"
+              className="rounded-card relative overflow-hidden bg-white/90 dark:bg-sunken/45 border border-slate-200/90 dark:border-line shadow-[0_12px_36px_rgba(15,23,42,0.08)] dark:shadow-none backdrop-blur-md p-5 sm:p-10 lg:p-12 will-change-transform"
             >
               {/* Rosa dos ventos geométrica vinculada ao scroll nos dois sentidos */}
               <motion.svg
