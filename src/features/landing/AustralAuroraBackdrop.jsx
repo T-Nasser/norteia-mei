@@ -6,7 +6,10 @@ import {
   useSpring,
   useTransform,
 } from "framer-motion";
-import { CornerCompassOrnament } from "./HeroAuroraBackdrop";
+import {
+  CornerCompassOrnament,
+  DarkOrbitalCornerOrnament,
+} from "./HeroAuroraBackdrop";
 
 /**
  * Fundo vivo cinematográfico para a metade inferior da landing page
@@ -494,6 +497,12 @@ export function AustralAuroraBackdrop({
     >
       {/* Modo Escuro: Aurora Austral original preservada em Canvas 2D */}
       <canvas ref={canvasRef} className="hidden dark:block w-full h-full" />
+
+      {/* Modo Escuro: Decorações orbitais sutis nas quinas inferiores do rodapé */}
+      <div className="hidden dark:block absolute inset-0 overflow-hidden select-none">
+        <DarkOrbitalCornerOrnament className="bottom-0 left-0 -scale-y-100" />
+        <DarkOrbitalCornerOrnament className="bottom-0 right-0 -scale-x-100 -scale-y-100" />
+      </div>
 
       {/* Modo Claro: Nuvens Iridescentes vibrantes com ondulação suave contínua + quinas náuticas */}
       <div className="block dark:hidden absolute inset-0 overflow-hidden select-none">

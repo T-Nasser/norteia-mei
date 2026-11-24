@@ -59,6 +59,275 @@ export function CornerCompassOrnament({ className = "" }) {
   );
 }
 
+const DARK_CORNER_TICKS = [12, 24, 36, 48, 60, 72];
+const ASTRO_SCALE_TICKS = Array.from({ length: 72 }, (_, i) => i * 5);
+const ASTRO_RAYS = [15, 35, 55, 75, 90, 105, 125, 145, 165, 195, 215, 235, 255, 270, 285, 305, 325, 345];
+const SUN_CROWN_ANGLES = [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330];
+
+/** Ornamento orbital celeste minimalista nas quinas exclusivo do Modo Escuro. */
+export function DarkOrbitalCornerOrnament({ className = "" }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 220 220"
+      className={`pointer-events-none absolute w-28 h-28 sm:w-40 sm:h-40 lg:w-48 lg:h-48 opacity-[0.12] select-none ${className}`}
+      fill="none"
+    >
+      {/* Órbitas concêntricas e excêntricas em prateado (#E2E8F0) e azul-gelo (#7DD3FC) */}
+      <circle cx="0" cy="0" r="64" stroke="#E2E8F0" strokeWidth="0.85" />
+      <circle cx="0" cy="0" r="102" stroke="#7DD3FC" strokeWidth="0.8" />
+      <circle cx="0" cy="0" r="142" stroke="#E2E8F0" strokeWidth="0.75" strokeDasharray="3 5" />
+      <circle cx="38" cy="24" r="78" stroke="#7DD3FC" strokeWidth="0.75" strokeOpacity="0.85" />
+      <circle cx="88" cy="64" r="34" stroke="#E2E8F0" strokeWidth="0.7" strokeOpacity="0.7" />
+      <line x1="0" y1="0" x2="175" y2="175" stroke="#7DD3FC" strokeWidth="0.7" strokeOpacity="0.65" />
+
+      {/* Marcações orbitais graduadas */}
+      {DARK_CORNER_TICKS.map((deg) => (
+        <line
+          key={deg}
+          x1="100"
+          y1="0"
+          x2="106"
+          y2="0"
+          stroke="#E2E8F0"
+          strokeWidth="0.8"
+          transform={`rotate(${deg})`}
+        />
+      ))}
+
+      {/* Pontos estelares sutis */}
+      <circle cx="52" cy="112" r="1.4" fill="#7DD3FC" />
+      <circle cx="116" cy="46" r="1.2" fill="#E2E8F0" />
+      <path d="M 78 75 L 79.2 78 L 82.2 79.2 L 79.2 80.4 L 78 83.4 L 76.8 80.4 L 73.8 79.2 L 76.8 78 Z" fill="#E2E8F0" />
+    </svg>
+  );
+}
+
+/** Sol Orbital Náutico Minimalista fixado no topo-centro no Modo Claro (apenas metade inferior visível). */
+function TopOrbitalSun({ compassRotate, prefersReducedMotion }) {
+  return (
+    <div
+      className="pointer-events-none absolute inset-x-0 top-0 h-[340px] overflow-hidden opacity-75 sm:opacity-90 lg:opacity-100 select-none"
+      style={{
+        maskImage: "radial-gradient(ellipse 68% 98% at 50% 0%, black 42%, transparent 94%)",
+        WebkitMaskImage: "radial-gradient(ellipse 68% 98% at 50% 0%, black 42%, transparent 94%)",
+      }}
+    >
+      {/* Camada de luz estática atrás do SVG rotativo */}
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 h-[340px]"
+        style={{
+          background:
+            "radial-gradient(ellipse 460px 240px at 50% 0%, rgba(253, 230, 138, 0.55) 0%, rgba(186, 230, 253, 0.22) 45%, transparent 75%)",
+        }}
+      />
+
+      {/* Wrapper de posicionamento estático (sem rotate) */}
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-2/3 w-[240px] h-[240px] sm:w-[320px] sm:h-[320px] lg:w-[440px] lg:h-[440px]">
+        <motion.svg
+          viewBox="0 0 440 440"
+          style={{ rotate: compassRotate, transformOrigin: "50% 50%" }}
+          className="w-full h-full origin-center overflow-visible will-change-transform"
+          fill="none"
+        >
+          {/* Anel externo orbital com rotação contínua imperceptível */}
+          <motion.g
+            style={{ transformOrigin: "220px 220px" }}
+            animate={prefersReducedMotion ? undefined : { rotate: 360 }}
+            transition={
+              prefersReducedMotion
+                ? undefined
+                : { duration: 180, repeat: Infinity, ease: "linear" }
+            }
+          >
+            {/* Faixa celeste pálida externa */}
+            <circle
+              cx="220"
+              cy="220"
+              r="158"
+              stroke="#38BDF8"
+              strokeWidth="18"
+              strokeOpacity="0.06"
+            />
+            <circle cx="220" cy="220" r="172" stroke="#D97706" strokeWidth="0.75" strokeOpacity="0.24" />
+            <circle cx="220" cy="220" r="164" stroke="#38BDF8" strokeWidth="0.8" strokeOpacity="0.30" />
+            <circle cx="220" cy="220" r="150" stroke="#F59E0B" strokeWidth="0.85" strokeOpacity="0.26" />
+            <circle cx="220" cy="220" r="138" stroke="#38BDF8" strokeWidth="0.7" strokeOpacity="0.22" strokeDasharray="3 5" />
+
+            {/* Escala delicada de graus de bússola */}
+            {ASTRO_SCALE_TICKS.map((deg) => {
+              const major = deg % 30 === 0;
+              const mid = deg % 15 === 0;
+              return (
+                <line
+                  key={deg}
+                  x1="220"
+                  y1={major ? "44" : mid ? "48" : "51"}
+                  x2="220"
+                  y2="56"
+                  stroke={major ? "#D97706" : "#38BDF8"}
+                  strokeWidth={major ? "0.9" : "0.65"}
+                  strokeOpacity={major ? "0.38" : "0.26"}
+                  transform={`rotate(${deg} 220 220)`}
+                />
+              );
+            })}
+
+            {/* Finas linhas radiais saindo do centro */}
+            {ASTRO_RAYS.map((deg) => (
+              <line
+                key={deg}
+                x1="220"
+                y1="24"
+                x2="220"
+                y2="48"
+                stroke="#D97706"
+                strokeWidth="0.65"
+                strokeOpacity="0.20"
+                transform={`rotate(${deg} 220 220)`}
+              />
+            ))}
+          </motion.g>
+
+          {/* Coroa solar geométrica interna em dourado suave */}
+          <circle cx="220" cy="220" r="112" stroke="#F59E0B" strokeWidth="0.8" strokeOpacity="0.28" />
+          <circle cx="220" cy="220" r="88" stroke="#D97706" strokeWidth="0.75" strokeOpacity="0.24" />
+          {SUN_CROWN_ANGLES.map((deg) => (
+            <g key={deg} transform={`rotate(${deg} 220 220)`}>
+              <polygon
+                points="220,66 206,118 234,118"
+                stroke="#D97706"
+                strokeWidth="0.8"
+                strokeOpacity="0.30"
+                fill="#FDE68A"
+                fillOpacity="0.08"
+              />
+              <circle cx="220" cy="136" r="1.4" fill="#F59E0B" fillOpacity="0.35" />
+            </g>
+          ))}
+        </motion.svg>
+      </div>
+    </div>
+  );
+}
+
+/** Lua Orbital Náutica Minimalista fixada no topo-centro no Modo Escuro (apenas metade inferior visível). */
+function TopOrbitalMoon({ compassRotate, prefersReducedMotion }) {
+  return (
+    <div
+      className="pointer-events-none absolute inset-x-0 top-0 h-[340px] overflow-hidden opacity-75 sm:opacity-90 lg:opacity-100 select-none"
+      style={{
+        maskImage: "radial-gradient(ellipse 68% 98% at 50% 0%, black 42%, transparent 94%)",
+        WebkitMaskImage: "radial-gradient(ellipse 68% 98% at 50% 0%, black 42%, transparent 94%)",
+      }}
+    >
+      {/* Camada de luz estática atrás do SVG rotativo */}
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 h-[340px]"
+        style={{
+          background:
+            "radial-gradient(ellipse 460px 240px at 50% 0%, rgba(226, 232, 240, 0.22) 0%, rgba(125, 211, 252, 0.14) 45%, transparent 75%)",
+        }}
+      />
+
+      {/* Wrapper de posicionamento estático (sem rotate) */}
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-2/3 w-[240px] h-[240px] sm:w-[320px] sm:h-[320px] lg:w-[440px] lg:h-[440px]">
+        <motion.svg
+          viewBox="0 0 440 440"
+          style={{ rotate: compassRotate, transformOrigin: "50% 50%" }}
+          className="w-full h-full origin-center overflow-visible will-change-transform"
+          fill="none"
+        >
+          {/* Anéis orbitais externos com rotação contínua imperceptível */}
+          <motion.g
+            style={{ transformOrigin: "220px 220px" }}
+            animate={prefersReducedMotion ? undefined : { rotate: 360 }}
+            transition={
+              prefersReducedMotion
+                ? undefined
+                : { duration: 180, repeat: Infinity, ease: "linear" }
+            }
+          >
+            <circle cx="220" cy="220" r="172" stroke="#7DD3FC" strokeWidth="0.9" strokeOpacity="0.28" />
+            <circle cx="220" cy="220" r="160" stroke="#E2E8F0" strokeWidth="0.75" strokeOpacity="0.22" />
+            <circle cx="220" cy="220" r="146" stroke="#7DD3FC" strokeWidth="0.75" strokeOpacity="0.18" />
+            <circle cx="220" cy="220" r="132" stroke="#E2E8F0" strokeWidth="0.7" strokeOpacity="0.16" strokeDasharray="2 5" />
+
+            {/* Escala celeste e raios de luz estelar */}
+            {ASTRO_SCALE_TICKS.map((deg) => {
+              const major = deg % 30 === 0;
+              return (
+                <line
+                  key={deg}
+                  x1="220"
+                  y1={major ? "44" : "49"}
+                  x2="220"
+                  y2="55"
+                  stroke={major ? "#E2E8F0" : "#7DD3FC"}
+                  strokeWidth={major ? "0.85" : "0.6"}
+                  strokeOpacity={major ? "0.30" : "0.18"}
+                  transform={`rotate(${deg} 220 220)`}
+                />
+              );
+            })}
+
+            {ASTRO_RAYS.map((deg) => (
+              <line
+                key={deg}
+                x1="220"
+                y1="20"
+                x2="220"
+                y2="44"
+                stroke="#E2E8F0"
+                strokeWidth="0.65"
+                strokeOpacity="0.20"
+                transform={`rotate(${deg} 220 220)`}
+              />
+            ))}
+          </motion.g>
+
+          {/* Arco interno de fases lunares no semicírculo inferior */}
+          <circle cx="220" cy="220" r="110" stroke="#E2E8F0" strokeWidth="0.8" strokeOpacity="0.28" />
+          <line x1="220" y1="220" x2="220" y2="412" stroke="#7DD3FC" strokeWidth="0.6" strokeOpacity="0.22" />
+
+          {/* 5 fases lunares minimalistas distribuídas ao longo do semicírculo inferior (r = 110) */}
+          {/* 1. Crescente côncava esquerda (150°) */}
+          <g transform="translate(124.7, 275)">
+            <circle cx="0" cy="0" r="4.8" stroke="#E2E8F0" strokeWidth="0.7" strokeOpacity="0.45" />
+            <path d="M -0.8 -4.4 A 4.5 4.5 0 0 0 -0.8 4.4 A 2.8 4.5 0 0 1 -0.8 -4.4 Z" fill="#E2E8F0" fillOpacity="0.78" />
+          </g>
+
+          {/* 2. Quarto esquerdo (120°) */}
+          <g transform="translate(165, 315.3)">
+            <circle cx="0" cy="0" r="5" fill="#0F172A" stroke="#7DD3FC" strokeWidth="0.75" strokeOpacity="0.55" />
+            <path d="M 0 -5 A 5 5 0 0 0 0 5 Z" fill="#E2E8F0" fillOpacity="0.85" />
+          </g>
+
+          {/* 3. Lua nova central com anel prateado (90°) */}
+          <circle cx="220" cy="330" r="5.4" fill="#0E1726" stroke="#7DD3FC" strokeWidth="0.9" strokeOpacity="0.65" />
+
+          {/* 4. Quarto direito (60°) */}
+          <g transform="translate(275, 315.3)">
+            <circle cx="0" cy="0" r="5" fill="#0F172A" stroke="#7DD3FC" strokeWidth="0.75" strokeOpacity="0.55" />
+            <path d="M 0 -5 A 5 5 0 0 1 0 5 Z" fill="#E2E8F0" fillOpacity="0.85" />
+          </g>
+
+          {/* 5. Minguante direita (30°) */}
+          <g transform="translate(315.3, 275)">
+            <circle cx="0" cy="0" r="4.8" stroke="#E2E8F0" strokeWidth="0.7" strokeOpacity="0.45" />
+            <path d="M 0.8 -4.4 A 4.5 4.5 0 0 1 0.8 4.4 A 2.8 4.5 0 0 0 0.8 -4.4 Z" fill="#E2E8F0" fillOpacity="0.78" />
+          </g>
+
+          {/* Pontos celestes ao longo do eixo meridiano vertical */}
+          <circle cx="220" cy="356" r="3.4" fill="#E2E8F0" fillOpacity="0.65" />
+          <circle cx="220" cy="378" r="2.6" fill="#7DD3FC" fillOpacity="0.55" />
+          <circle cx="220" cy="398" r="1.8" fill="#E2E8F0" fillOpacity="0.40" />
+        </motion.svg>
+      </div>
+    </div>
+  );
+}
+
 /**
  * Fundo vivo cinematográfico contínuo para a Tela 1 (Abertura) e Tela 2 (Bússola 3D).
  * Modo Escuro: Canvas 2D leve com ondas estilo Aurora Boreal, arcos náuticos e partículas.
@@ -139,6 +408,9 @@ export function HeroAuroraBackdrop({
   const sundogRightOpacity = useTransform(activeTiltX, (tx = 0) =>
     prefersReducedMotion ? 0.92 : Math.max(0.55, Math.min(1, 0.85 + tx * 0.25)),
   );
+  const astroRotate = useTransform(activeRotation, (rot = 0) =>
+    prefersReducedMotion ? 0 : rot * 0.14,
+  );
 
   // Rastreia a posição real da bússola ativa no DOM via CSS variables (sem re-renders React)
   useEffect(() => {
@@ -172,10 +444,11 @@ export function HeroAuroraBackdrop({
 
       // Desktop Intro mantém o enquadramento clássico amplo centralizado no Hero
       if (desktopView && faseHero === "intro") {
-        const haloSize = Math.round(Math.min(740, Math.max(580, vw * 0.52)));
+        const haloSize = Math.round(Math.min(460, Math.max(365, vw * 0.33)));
+        const sundogRefSize = Math.round(Math.min(740, Math.max(580, vw * 0.52)));
         const cx = vw * 0.5;
         const cy = vh * 0.48;
-        const sundogDx = Math.min(vw * 0.4, Math.max(haloSize * 0.54, vw * 0.34));
+        const sundogDx = Math.min(vw * 0.4, Math.max(sundogRefSize * 0.54, vw * 0.34));
         layer.style.setProperty("--halo-cx", `${cx}px`);
         layer.style.setProperty("--halo-cy", `${cy}px`);
         layer.style.setProperty("--halo-size", `${haloSize}px`);
@@ -202,23 +475,30 @@ export function HeroAuroraBackdrop({
             : 280;
 
       let haloSize;
+      let sundogRefSize;
       if (desktopView) {
-        haloSize = modoDetalhe
+        sundogRefSize = modoDetalhe
           ? Math.round(Math.min(640, Math.max(460, diameter * 1.92)))
           : 740;
+        haloSize = modoDetalhe
+          ? Math.round(Math.min(410, Math.max(300, diameter * 1.22)))
+          : 460;
       } else if (faseHero === "intro") {
-        haloSize = Math.round(Math.min(vw * 0.94, diameter * 1.95));
+        sundogRefSize = Math.round(Math.min(vw * 0.94, diameter * 1.95));
+        haloSize = Math.round(Math.min(vw * 0.6, diameter * 1.24));
       } else if (modoDetalhe) {
-        haloSize = Math.round(Math.min(vw * 1.06, diameter * 1.72));
+        sundogRefSize = Math.round(Math.min(vw * 1.06, diameter * 1.72));
+        haloSize = Math.round(Math.min(vw * 0.68, diameter * 1.1));
       } else {
-        haloSize = Math.round(Math.min(vw * 1.16, diameter * 1.62));
+        sundogRefSize = Math.round(Math.min(vw * 1.16, diameter * 1.62));
+        haloSize = Math.round(Math.min(vw * 0.74, diameter * 1.04));
       }
 
       const sundogDx = desktopView
-        ? Math.min(vw * 0.42, Math.max(haloSize * 0.52, vw * 0.32))
+        ? Math.min(vw * 0.42, Math.max(sundogRefSize * 0.52, vw * 0.32))
         : faseHero === "intro"
-          ? Math.min(vw * 0.44, haloSize * 0.5)
-          : Math.min(vw * 0.45, haloSize * 0.44);
+          ? Math.min(vw * 0.44, sundogRefSize * 0.5)
+          : Math.min(vw * 0.45, sundogRefSize * 0.44);
 
       let leftPos = Math.max(18, cx - sundogDx);
       let rightPos = Math.min(vw - 18, cx + sundogDx);
@@ -230,12 +510,12 @@ export function HeroAuroraBackdrop({
         if (westRect && westRect.width > 40) {
           leftPos = Math.max(22, westRect.left - 24);
         } else {
-          leftPos = Math.max(22, cx - Math.min(vw * 0.47, Math.max(haloSize * 0.62, 540)));
+          leftPos = Math.max(22, cx - Math.min(vw * 0.47, Math.max(sundogRefSize * 0.62, 540)));
         }
         if (eastRect && eastRect.width > 40) {
           rightPos = Math.min(vw - 22, eastRect.right + 24);
         } else {
-          rightPos = Math.min(vw - 22, cx + Math.min(vw * 0.47, Math.max(haloSize * 0.62, 540)));
+          rightPos = Math.min(vw - 22, cx + Math.min(vw * 0.47, Math.max(sundogRefSize * 0.62, 540)));
         }
       }
 
@@ -728,6 +1008,18 @@ export function HeroAuroraBackdrop({
       {/* Modo Escuro: Aurora Boreal original preservada em Canvas 2D */}
       <canvas ref={canvasRef} className="hidden dark:block w-full h-full" />
 
+      {/* Modo Escuro: Lua Orbital no topo-centro e decorações orbitais sutis nas 4 quinas */}
+      <div className="hidden dark:block absolute inset-0 overflow-hidden select-none">
+        <DarkOrbitalCornerOrnament className="top-0 left-0" />
+        <DarkOrbitalCornerOrnament className="top-0 right-0 -scale-x-100" />
+        <DarkOrbitalCornerOrnament className="bottom-0 left-0 -scale-y-100" />
+        <DarkOrbitalCornerOrnament className="bottom-0 right-0 -scale-x-100 -scale-y-100" />
+        <TopOrbitalMoon
+          compassRotate={astroRotate}
+          prefersReducedMotion={prefersReducedMotion}
+        />
+      </div>
+
       {/* Modo Claro: Halo Solar concêntrico + arcos de Parélio sincronizados com a bússola */}
       <div
         ref={lightLayerRef}
@@ -756,6 +1048,12 @@ export function HeroAuroraBackdrop({
         <CornerCompassOrnament className="bottom-0 left-0 -scale-y-100" />
         <CornerCompassOrnament className="bottom-0 right-0 -scale-x-100 -scale-y-100" />
 
+        {/* Sol Orbital no topo-centro com fade inferior preservando Header e Card Norte */}
+        <TopOrbitalSun
+          compassRotate={astroRotate}
+          prefersReducedMotion={prefersReducedMotion}
+        />
+
         {/* Grande Halo Solar concêntrico ancorado no centro exato da bússola ativa */}
         <div
           className="absolute -translate-x-1/2 -translate-y-1/2 pointer-events-none"
@@ -772,10 +1070,10 @@ export function HeroAuroraBackdrop({
           >
           {/* Faixa interna azul-celeste (#BAE6FD/#E0F2FE) -> borda externa dourado-champanhe (#FDE68A/#FCD34D) */}
           <div
-            className="absolute inset-0 rounded-full blur-[3px]"
+            className="absolute inset-0 rounded-full blur-[2.5px]"
             style={{
               background:
-                "radial-gradient(circle, rgba(255, 255, 255, 0) 48%, rgba(186, 230, 253, 0.36) 56%, rgba(147, 197, 253, 0.34) 61%, rgba(255, 255, 255, 0.72) 64.5%, rgba(253, 230, 138, 0.56) 67.5%, rgba(252, 211, 77, 0.34) 70.5%, transparent 76%)",
+                "radial-gradient(circle, rgba(255, 255, 255, 0) 53%, rgba(186, 230, 253, 0.29) 58.5%, rgba(147, 197, 253, 0.27) 61.5%, rgba(255, 255, 255, 0.58) 64%, rgba(253, 230, 138, 0.45) 66.5%, rgba(252, 211, 77, 0.27) 69%, transparent 72.5%)",
             }}
           />
 
@@ -784,13 +1082,13 @@ export function HeroAuroraBackdrop({
             style={{
               rotate: haloRotate,
               background:
-                "conic-gradient(from 0deg, rgba(253, 230, 138, 0.55) 0deg, rgba(255, 255, 255, 0.65) 50deg, rgba(186, 230, 253, 0.42) 120deg, rgba(253, 230, 138, 0.45) 185deg, rgba(255, 255, 255, 0.60) 245deg, rgba(186, 230, 253, 0.48) 310deg, rgba(253, 230, 138, 0.55) 360deg)",
+                "conic-gradient(from 0deg, rgba(253, 230, 138, 0.46) 0deg, rgba(255, 255, 255, 0.54) 50deg, rgba(186, 230, 253, 0.34) 120deg, rgba(253, 230, 138, 0.36) 185deg, rgba(255, 255, 255, 0.50) 245deg, rgba(186, 230, 253, 0.40) 310deg, rgba(253, 230, 138, 0.46) 360deg)",
               maskImage:
-                "radial-gradient(circle, transparent 53%, rgba(0,0,0,0.55) 58%, black 65%, rgba(0,0,0,0.55) 70%, transparent 74%)",
+                "radial-gradient(circle, transparent 56%, rgba(0,0,0,0.5) 60%, black 64.5%, rgba(0,0,0,0.5) 68.5%, transparent 71.5%)",
               WebkitMaskImage:
-                "radial-gradient(circle, transparent 53%, rgba(0,0,0,0.55) 58%, black 65%, rgba(0,0,0,0.55) 70%, transparent 74%)",
+                "radial-gradient(circle, transparent 56%, rgba(0,0,0,0.5) 60%, black 64.5%, rgba(0,0,0,0.5) 68.5%, transparent 71.5%)",
             }}
-            className="absolute inset-0 rounded-full blur-[2px] opacity-85 will-change-transform"
+            className="absolute inset-0 rounded-full blur-[2px] opacity-70 will-change-transform"
           />
 
           {/* 5 Anéis ópticos concêntricos nítidos em SVG (azul-celeste interno + dourado-solar externo) */}
@@ -808,9 +1106,9 @@ export function HeroAuroraBackdrop({
                 x2="100%"
                 y2="100%"
               >
-                <stop offset="0%" stopColor="rgba(147, 197, 253, 0.36)" />
-                <stop offset="50%" stopColor="rgba(186, 230, 253, 0.44)" />
-                <stop offset="100%" stopColor="rgba(147, 197, 253, 0.30)" />
+                <stop offset="0%" stopColor="rgba(147, 197, 253, 0.30)" />
+                <stop offset="50%" stopColor="rgba(186, 230, 253, 0.36)" />
+                <stop offset="100%" stopColor="rgba(147, 197, 253, 0.24)" />
               </linearGradient>
               <linearGradient
                 id="norteia-halo-champagne"
@@ -819,9 +1117,9 @@ export function HeroAuroraBackdrop({
                 x2="0%"
                 y2="100%"
               >
-                <stop offset="0%" stopColor="rgba(252, 211, 77, 0.42)" />
-                <stop offset="50%" stopColor="rgba(253, 230, 138, 0.52)" />
-                <stop offset="100%" stopColor="rgba(245, 158, 11, 0.34)" />
+                <stop offset="0%" stopColor="rgba(252, 211, 77, 0.34)" />
+                <stop offset="50%" stopColor="rgba(253, 230, 138, 0.42)" />
+                <stop offset="100%" stopColor="rgba(245, 158, 11, 0.28)" />
               </linearGradient>
             </defs>
 
@@ -831,21 +1129,21 @@ export function HeroAuroraBackdrop({
               cy="370"
               r="214"
               stroke="url(#norteia-halo-sky)"
-              strokeWidth="1.15"
+              strokeWidth="0.95"
             />
             <circle
               cx="370"
               cy="370"
               r="224"
               stroke="url(#norteia-halo-sky)"
-              strokeWidth="1.25"
+              strokeWidth="1.05"
             />
             <circle
               cx="370"
               cy="370"
               r="235"
               stroke="url(#norteia-halo-sky)"
-              strokeWidth="1.1"
+              strokeWidth="0.9"
             />
 
             {/* 2 anéis externos em dourado-champanhe solar */}
@@ -854,14 +1152,14 @@ export function HeroAuroraBackdrop({
               cy="370"
               r="248"
               stroke="url(#norteia-halo-champagne)"
-              strokeWidth="1.35"
+              strokeWidth="1.1"
             />
             <circle
               cx="370"
               cy="370"
               r="258"
               stroke="url(#norteia-halo-champagne)"
-              strokeWidth="1"
+              strokeWidth="0.85"
               strokeDasharray="4 6"
             />
           </motion.svg>

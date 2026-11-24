@@ -865,17 +865,17 @@ export function LandingPage() {
       scale: 1.05,
     };
 
-      if (!tiltRafRef.current) {
-        tiltRafRef.current = requestAnimationFrame(() => {
-          tiltRafRef.current = null;
-          setTiltOverride(nextTilt);
-        });
-      }
-      compassRotationRaw.set(
-        compassBaseAngleRef.current + deltaX * 24 - deltaY * 14,
-      );
-      compassTiltXRaw.set(deltaX);
-      compassTiltYRaw.set(deltaY);
+    if (!tiltRafRef.current) {
+      tiltRafRef.current = requestAnimationFrame(() => {
+        tiltRafRef.current = null;
+        setTiltOverride(nextTilt);
+      });
+    }
+    compassRotationRaw.set(
+      compassBaseAngleRef.current + deltaX * 24 - deltaY * 14,
+    );
+    compassTiltXRaw.set(deltaX);
+    compassTiltYRaw.set(deltaY);
 
     if (!modoDetalhe) {
       if (Math.abs(deltaY) > Math.abs(deltaX)) {
@@ -894,6 +894,10 @@ export function LandingPage() {
   };
 
   const handleCompassMouseLeave = () => {
+    if (tiltRafRef.current) {
+      cancelAnimationFrame(tiltRafRef.current);
+      tiltRafRef.current = null;
+    }
     setHoveringCompass(false);
     setPausado(false);
     setTiltOverride(null);
@@ -1025,7 +1029,7 @@ export function LandingPage() {
   const activeConfig = CARDINAL_CONFIGS[direcaoAtiva] || CARDINAL_CONFIGS.north;
   const activeTilt = prefersReducedMotion
     ? { rotateX: 0, rotateY: 0, rotateZ: 0, scale: 1 }
-    : tiltOverride ||
+    : (hoveringCompass && tiltOverride) ||
       (gyroAtivo && gyroTilt
         ? gyroTilt
         : {
@@ -1056,9 +1060,7 @@ export function LandingPage() {
         onMouseEnter={() => setPausado(true)}
         onMouseLeave={() => setPausado(false)}
         className={`mobile-snap-section relative w-full min-h-[100dvh] ${
-          modoDetalhe
-            ? "lg:min-h-[100dvh]"
-            : "lg:h-[100dvh] lg:min-h-[640px]"
+          modoDetalhe ? "lg:min-h-[100dvh]" : "lg:h-[100dvh] lg:min-h-[640px]"
         } flex flex-col justify-between items-center overflow-hidden px-4 sm:px-6 lg:px-8 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-[calc(0.75rem+env(safe-area-inset-bottom))]`}
       >
         {/* Fundo vivo cinematográfico contínuo compartilhado entre Tela 1 e Tela 2 */}
