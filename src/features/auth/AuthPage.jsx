@@ -316,21 +316,17 @@ export function AuthPage() {
           />
         </Link>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2 sm:gap-3">
           <Link
             to="/"
             className="btn btn-ghost btn-sm inline-flex items-center gap-1.5"
           >
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-            <span>Voltar à apresentação</span>
+            <span className="sm:hidden">Voltar</span>
+            <span className="hidden sm:inline">Voltar à apresentação</span>
           </Link>
 
-          <div
-            className="w-11 h-11 sm:w-10 sm:h-10 rounded-full bg-surface flex items-center justify-center overflow-hidden"
-            style={{ border: '1px solid var(--card-border)', boxShadow: 'var(--card-highlight)' }}
-          >
-            <ThemeToggle className="!min-w-0 !min-h-0 w-11 h-11 sm:w-10 sm:h-10 !rounded-full" />
-          </div>
+          <ThemeToggle />
         </div>
       </header>
 

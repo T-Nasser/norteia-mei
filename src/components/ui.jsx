@@ -1,10 +1,11 @@
 import { useEffect } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
-  Sun, Moon, CheckCircle2, AlertTriangle, AlertCircle, Info, Clock, X, RefreshCw,
+  CheckCircle2, AlertTriangle, AlertCircle, Info, Clock, X, RefreshCw,
 } from 'lucide-react';
-import { useTheme } from './ThemeProvider';
 import { sheetSpring } from '@/lib/motion';
+
+export { ThemeSwitch, ThemeSwitch as ThemeToggle } from './ThemeSwitch';
 
 /** Logo horizontal da plataforma (ícone de bússola + "Norteia MEI" ao lado), adaptada aos modos claro e escuro. */
 export function BrandText({ size = 'base', className = '' }) {
@@ -40,35 +41,6 @@ export function BrandMark({ className = 'w-9 h-9' }) {
         className="hidden dark:block w-full h-full object-contain opacity-95"
       />
     </span>
-  );
-}
-
-/** Botão para alternar entre modo claro e modo escuro (seção 7.7). */
-export function ThemeToggle({ className = '' }) {
-  const { tema, alternar } = useTheme();
-  const isDark = tema === 'escuro';
-  const label = isDark ? 'Alternar para o modo claro' : 'Alternar para o modo escuro';
-  return (
-    <button
-      type="button"
-      onClick={alternar}
-      aria-label={label}
-      title={label}
-      className={`inline-flex items-center justify-center rounded-ctl text-ink2 hover:text-ink hover:bg-sunken/70 transition-colors min-w-[44px] min-h-[44px] md:min-w-[40px] md:min-h-[40px] ${className}`}
-    >
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.span
-          key={tema}
-          initial={{ rotate: -25, opacity: 0, scale: 0.85 }}
-          animate={{ rotate: 0, opacity: 1, scale: 1 }}
-          exit={{ rotate: 25, opacity: 0, scale: 0.85 }}
-          transition={{ duration: 0.16, ease: [0.2, 0, 0, 1] }}
-          className="inline-flex"
-        >
-          {isDark ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
-        </motion.span>
-      </AnimatePresence>
-    </button>
   );
 }
 

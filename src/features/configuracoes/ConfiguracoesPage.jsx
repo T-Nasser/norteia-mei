@@ -537,7 +537,7 @@ export function ConfiguracoesPage() {
           <div className="grid grid-cols-2 gap-3">
             <button
               type="button"
-              onClick={() => definirTema('claro')}
+              onClick={(e) => definirTema('claro', e)}
               className={`rounded-card p-4 border text-left flex flex-col gap-2 transition-all ${
                 tema === 'claro' ? 'border-accent bg-accent-soft/50' : 'border-line hover:bg-sunken/60'
               }`}
@@ -549,7 +549,7 @@ export function ConfiguracoesPage() {
 
             <button
               type="button"
-              onClick={() => definirTema('escuro')}
+              onClick={(e) => definirTema('escuro', e)}
               className={`rounded-card p-4 border text-left flex flex-col gap-2 transition-all ${
                 tema === 'escuro' ? 'border-accent bg-accent-soft/50' : 'border-line hover:bg-sunken/60'
               }`}

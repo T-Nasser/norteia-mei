@@ -456,12 +456,9 @@ export function Layout({ children }) {
               <Search className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </button>
 
-            {/* Alternar modo no celular/tablet (no desktop fica no menu lateral) */}
-            <div
-              className="xl:hidden w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-surface flex items-center justify-center overflow-hidden"
-              style={{ border: '1px solid var(--card-border)', boxShadow: 'var(--card-highlight)' }}
-            >
-              <ThemeToggle className="!min-w-0 !min-h-0 w-8 h-8 sm:w-10 sm:h-10 !rounded-full p-0" />
+            {/* Alternar modo no celular/tablet (no desktop fica na barra lateral vertical) */}
+            <div className="xl:hidden flex items-center">
+              <ThemeToggle />
             </div>
 
             {/* Notificações: botão circular com bolinha âmbar no sino (idêntico à imagem) */}
@@ -652,8 +649,8 @@ export function Layout({ children }) {
             <MessageSquare className="w-4 h-4" />
           </button>
 
-          {/* Alternar modo claro e escuro acima do botão de configuração */}
-          <ThemeToggle className="!min-w-0 !min-h-0 w-10 h-10 !rounded-full text-ink2 hover:text-ink hover:bg-black/5 dark:text-white/75 dark:hover:text-white dark:hover:bg-white/10" />
+          {/* Switch Dia/Noite vertical encaixado na barra lateral */}
+          <ThemeToggle orientation="vertical" className="my-0.5" />
 
           <NavLink
             to="/configuracoes"
