@@ -1019,10 +1019,33 @@ export function HeroAuroraBackdrop({
         <DarkOrbitalCornerOrnament className="top-0 right-0 -scale-x-100" />
         <DarkOrbitalCornerOrnament className="bottom-0 left-0 -scale-y-100" />
         <DarkOrbitalCornerOrnament className="bottom-0 right-0 -scale-x-100 -scale-y-100" />
-        <TopOrbitalMoon
-          compassRotate={astroRotate}
-          prefersReducedMotion={prefersReducedMotion}
-        />
+        <motion.div
+          initial={false}
+          animate={
+            faseHero === "bussola"
+              ? { opacity: 1, y: 0 }
+              : { opacity: 0, y: prefersReducedMotion ? 0 : -40 }
+          }
+          transition={
+            faseHero === "bussola"
+              ? {
+                  duration: prefersReducedMotion ? 0.16 : 0.6,
+                  delay: prefersReducedMotion ? 0 : 1.28,
+                  ease: [0.22, 1, 0.36, 1],
+                }
+              : {
+                  duration: prefersReducedMotion ? 0.14 : 0.24,
+                  delay: 0,
+                  ease: [0.4, 0, 1, 1],
+                }
+          }
+          className="pointer-events-none absolute inset-x-0 top-0 h-[340px]"
+        >
+          <TopOrbitalMoon
+            compassRotate={astroRotate}
+            prefersReducedMotion={prefersReducedMotion}
+          />
+        </motion.div>
       </div>
 
       {/* Modo Claro: Halo Solar concêntrico + arcos de Parélio sincronizados com a bússola */}
@@ -1053,10 +1076,33 @@ export function HeroAuroraBackdrop({
         <CornerCompassOrnament className="bottom-0 right-0 -scale-x-100 -scale-y-100" />
 
         {/* Sol Orbital no topo-centro com fade inferior preservando Header e Card Norte */}
-        <TopOrbitalSun
-          compassRotate={astroRotate}
-          prefersReducedMotion={prefersReducedMotion}
-        />
+        <motion.div
+          initial={false}
+          animate={
+            faseHero === "bussola"
+              ? { opacity: 1, y: 0 }
+              : { opacity: 0, y: prefersReducedMotion ? 0 : -40 }
+          }
+          transition={
+            faseHero === "bussola"
+              ? {
+                  duration: prefersReducedMotion ? 0.16 : 0.6,
+                  delay: prefersReducedMotion ? 0 : 1.28,
+                  ease: [0.22, 1, 0.36, 1],
+                }
+              : {
+                  duration: prefersReducedMotion ? 0.14 : 0.24,
+                  delay: 0,
+                  ease: [0.4, 0, 1, 1],
+                }
+          }
+          className="pointer-events-none absolute inset-x-0 top-0 h-[340px]"
+        >
+          <TopOrbitalSun
+            compassRotate={astroRotate}
+            prefersReducedMotion={prefersReducedMotion}
+          />
+        </motion.div>
 
         {/* Feixe parélico horizontal ultrafino ligando os arcos laterais ao halo */}
         <div

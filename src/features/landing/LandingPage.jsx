@@ -39,6 +39,14 @@ import { LandingDetails } from "./LandingDetails";
 import { HeroAuroraBackdrop } from "./HeroAuroraBackdrop";
 import { CompassScrollHud } from "./CompassScrollHud";
 
+const COMPASS_FLIGHT_TRANSITION = {
+  duration: 0.82,
+  ease: [0.22, 1, 0.36, 1],
+};
+const COMPASS_DETAIL_TRANSITION = {
+  duration: 0.56,
+  ease: [0.22, 1, 0.36, 1],
+};
 const EXEMPLO_SLIDE_PRECO = calcularPrecoCerto(EXEMPLOS_PRECO_CERTO.A);
 const VALOR_DAS_SERVICOS =
   fiscalConfig.salarioMinimo * fiscalConfig.aliquotaINSS +
@@ -522,13 +530,7 @@ export function LandingPage() {
   }, []);
 
   const [faseHero, setFaseHero] = useState("intro");
-  const [heroFlipping, setHeroFlipping] = useState(false);
-  useEffect(() => {
-    if (prefersReducedMotion) return undefined;
-    setHeroFlipping(true);
-    const id = window.setTimeout(() => setHeroFlipping(false), 600);
-    return () => window.clearTimeout(id);
-  }, [faseHero, prefersReducedMotion]);
+  const jaAbriuDetalheRef = useRef(false);
   const [direcaoAtiva, setDirecaoAtiva] = useState("north");
   const [modoDetalhe, setModoDetalhe] = useState(false);
   const [abaSimulador, setAbaSimulador] = useState("preco");
@@ -587,7 +589,6 @@ export function LandingPage() {
   ]);
 
   const mostrarBussola = useCallback(() => {
-    setHeroFlipping(true);
     setFaseHero("bussola");
   }, []);
 
@@ -824,6 +825,7 @@ export function LandingPage() {
 
   const abrirDetalheCardeal = useCallback((dir) => {
     if (CARDINAL_CONFIGS[dir]) {
+      jaAbriuDetalheRef.current = true;
       setDirecaoAtiva(dir);
       setModoDetalhe(true);
     }
@@ -1043,6 +1045,26 @@ export function LandingPage() {
           });
 
   const isDetailVertical = direcaoAtiva === "north" || direcaoAtiva === "south";
+  const cardBaseDelay = prefersReducedMotion
+    ? 0
+    : jaAbriuDetalheRef.current
+      ? 0.06
+      : 0.58;
+  const cardStagger = prefersReducedMotion
+    ? 0
+    : jaAbriuDetalheRef.current
+      ? 0.05
+      : 0.14;
+  const cardEntranceDuration = prefersReducedMotion
+    ? 0.16
+    : jaAbriuDetalheRef.current
+      ? 0.34
+      : 0.48;
+  const compassFlightTransition = prefersReducedMotion
+    ? { duration: 0.15 }
+    : jaAbriuDetalheRef.current
+      ? COMPASS_DETAIL_TRANSITION
+      : COMPASS_FLIGHT_TRANSITION;
   const detailFlexDir =
     direcaoAtiva === "north"
       ? "flex-col"
@@ -1083,7 +1105,7 @@ export function LandingPage() {
           prefersReducedMotion={prefersReducedMotion}
         />
 
-        {/* Header superior — oculto na introdução, surge com movimento ao virar para a bússola */}
+        {/* Header superior — entra por último junto com o Sol/Lua (1280ms–1880ms) */}
         <AnimatePresence>
           {faseHero === "bussola" && (
             <motion.header
@@ -1091,22 +1113,22 @@ export function LandingPage() {
               initial={
                 prefersReducedMotion
                   ? { opacity: 0 }
-                  : { opacity: 0, y: -44, scale: 0.97 }
+                  : { opacity: 0, y: -32 }
               }
-              animate={{ opacity: 1, y: 0, scale: 1 }}
+              animate={{ opacity: 1, y: 0 }}
               exit={
                 prefersReducedMotion
-                  ? { opacity: 0, transition: { duration: 0.16 } }
+                  ? { opacity: 0, transition: { duration: 0.14 } }
                   : {
                       opacity: 0,
                       y: -24,
-                      transition: { duration: 0.24, ease },
+                      transition: { duration: 0.24, ease: [0.4, 0, 1, 1] },
                     }
               }
               transition={{
-                duration: prefersReducedMotion ? 0.2 : 0.72,
-                delay: prefersReducedMotion ? 0 : 0.45,
-                ease: [0.16, 1, 0.3, 1],
+                duration: prefersReducedMotion ? 0.16 : 0.6,
+                delay: prefersReducedMotion ? 0 : 1.28,
+                ease: [0.22, 1, 0.36, 1],
               }}
               className="relative z-30 w-full max-w-7xl mx-auto flex items-center justify-between gap-3 py-0.5 shrink-0"
             >
@@ -1115,6 +1137,7 @@ export function LandingPage() {
                 onClick={(e) => {
                   if (faseHero === "bussola" && window.scrollY < 40) {
                     e.preventDefault();
+                    jaAbriuDetalheRef.current = false;
                     setFaseHero("intro");
                   }
                 }}
@@ -1171,39 +1194,45 @@ export function LandingPage() {
           )}
         </AnimatePresence>
 
-        {/* Palco Central em 2 fases com giro 3D: Introdução -> Bússola em destaque total */}
+        {/* Palco Central em 2 fases com voo compartilhado da bússola (layoutId): Introdução -> Bússola */}
+        <LayoutGroup id="norteia-hero-stage">
         <div
           className={`relative z-20 w-full max-w-7xl mx-auto flex-1 flex flex-col items-center justify-center min-h-0 ${
             faseHero === "bussola" ? "py-0" : "py-2"
           }`}
-          style={heroFlipping ? { perspective: "1600px" } : undefined}
         >
-          <AnimatePresence mode="wait" initial={false}>
+          <AnimatePresence mode="popLayout" initial={false}>
             {faseHero === "intro" ? (
               <motion.div
                 key="hero-intro"
-                initial={
-                  prefersReducedMotion
-                    ? { opacity: 0 }
-                    : { opacity: 0, scale: 0.98 }
-                }
-                animate={{ opacity: 1, scale: 1, rotateY: 0 }}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
                 exit={
                   prefersReducedMotion
-                    ? { opacity: 0, transition: { duration: 0.2 } }
-                    : {
-                        rotateY: -90,
-                        scale: 0.94,
-                        opacity: 0,
-                        transition: { duration: 0.34, ease: [0.4, 0, 1, 1] },
-                      }
+                    ? { opacity: 0, transition: { duration: 0.16 } }
+                    : { opacity: 1, transition: { duration: 0.36 } }
                 }
-                transition={{ duration: 0.38, ease }}
+                transition={{ duration: 0.32, ease }}
+                style={{ pointerEvents: faseHero === "intro" ? "auto" : "none" }}
                 className="w-full max-w-6xl xl:max-w-7xl mx-auto px-2 sm:px-6 lg:px-10 pt-6 sm:pt-8 lg:pt-0 pb-4 lg:pb-0"
               >
                 <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-12 sm:gap-14 lg:gap-6 xl:gap-10">
                   {/* Coluna Esquerda (~55%): Assinatura da Marca, Headline, Subtítulo, Progresso e CTA */}
-                  <div className="lg:col-span-7 flex flex-col items-start text-left max-w-xl mx-auto lg:mx-0 w-full">
+                  <motion.div
+                    initial={false}
+                    animate={{ opacity: 1, x: 0, y: 0 }}
+                    exit={
+                      prefersReducedMotion
+                        ? { opacity: 0, transition: { duration: 0.16 } }
+                        : {
+                            opacity: 0,
+                            x: isDesktop ? -28 : 0,
+                            y: isDesktop ? 0 : -18,
+                            transition: { duration: 0.36, ease: [0.4, 0, 1, 1] },
+                          }
+                    }
+                    className="lg:col-span-7 flex flex-col items-start text-left max-w-xl mx-auto lg:mx-0 w-full"
+                  >
                     <img
                       src="/brand/norteia-mei-nome.png"
                       alt="Norteia MEI"
@@ -1262,7 +1291,7 @@ export function LandingPage() {
                         </span>
                       </motion.button>
                     </div>
-                  </div>
+                  </motion.div>
 
                   {/* Coluna Direita (~45%): Bússola em destaque ampliado com anéis orbitais e halos */}
                   <div className="lg:col-span-5 flex items-center justify-center">
@@ -1279,20 +1308,11 @@ export function LandingPage() {
                 initial={
                   prefersReducedMotion
                     ? { opacity: 0 }
-                    : { rotateY: 90, scale: 0.94, opacity: 0 }
+                    : { opacity: 1 }
                 }
-                animate={{ rotateY: 0, scale: 1, opacity: 1 }}
-                exit={
-                  prefersReducedMotion
-                    ? { opacity: 0 }
-                    : { rotateY: -90, scale: 0.94, opacity: 0 }
-                }
-                onAnimationComplete={() => setHeroFlipping(false)}
-                transition={
-                  prefersReducedMotion
-                    ? { duration: 0.2 }
-                    : { duration: 0.48, ease: [0.16, 1, 0.3, 1] }
-                }
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0, transition: { duration: 0.18 } }}
+                transition={{ duration: prefersReducedMotion ? 0.16 : 0.25 }}
                 className={`w-full flex flex-col items-center min-h-0 ${
                   !modoDetalhe
                     ? "lg:flex-1 lg:justify-center"
@@ -1304,58 +1324,29 @@ export function LandingPage() {
                 </h1>
 
                 {/* Desktop (lg+): Cruz Cardeal simétrica em torno da Bússola ou Modo Detalhe */}
-                <LayoutGroup id="compass-stage-desktop">
                   {!modoDetalhe ? (
                     <div className="hidden lg:flex flex-col items-center justify-center gap-3 xl:gap-4 w-full flex-1">
                       {/* NORTE (N) */}
                       <motion.div
-                        initial={
-                          prefersReducedMotion
-                            ? false
-                            : { opacity: 0, scale: 0.96, y: -10 }
-                        }
-                        animate={{ opacity: 1, scale: 1, y: 0 }}
-                        transition={{
-                          duration: prefersReducedMotion ? 0.15 : 0.34,
-                          ease,
-                        }}
                         style={{ y: cardsParallaxY }}
                         className="w-full max-w-[420px] z-30"
                       >
-                        <CardinalPillarCard
-                          direction="north"
-                          active={direcaoAtiva === "north"}
-                          onActivate={ativarDirecao}
-                          onExplore={abrirDetalheCardeal}
-                          onTestarPrecoCerto={() => irParaSimulador("preco")}
-                          showProgress={
-                            !prefersReducedMotion && faseHero === "bussola"
-                          }
-                          isPaused={rotacaoPausada}
-                          onProgressEnd={isDesktop ? avancarDirecao : undefined}
-                        />
-                      </motion.div>
-
-                      {/* LINHA CENTRAL: OESTE (O) — BÚSSOLA 3D — LESTE (L) */}
-                      <div className="flex items-center justify-center gap-4 xl:gap-8 w-full">
                         <motion.div
-                          ref={westCardRef}
                           initial={
                             prefersReducedMotion
-                              ? false
-                              : { opacity: 0, scale: 0.96, x: -12 }
+                              ? { opacity: 0 }
+                              : { opacity: 0, scale: 0.95, y: 18 }
                           }
-                          animate={{ opacity: 1, scale: 1, x: 0 }}
+                          animate={{ opacity: 1, scale: 1, y: 0 }}
                           transition={{
-                            duration: prefersReducedMotion ? 0.15 : 0.34,
-                            ease,
+                            duration: cardEntranceDuration,
+                            delay: cardBaseDelay,
+                            ease: [0.22, 1, 0.36, 1],
                           }}
-                          style={{ y: cardsParallaxY }}
-                          className="flex-1 min-w-0 z-30"
                         >
                           <CardinalPillarCard
-                            direction="west"
-                            active={direcaoAtiva === "west"}
+                            direction="north"
+                            active={direcaoAtiva === "north"}
                             onActivate={ativarDirecao}
                             onExplore={abrirDetalheCardeal}
                             onTestarPrecoCerto={() => irParaSimulador("preco")}
@@ -1363,23 +1354,61 @@ export function LandingPage() {
                               !prefersReducedMotion && faseHero === "bussola"
                             }
                             isPaused={rotacaoPausada}
-                            onProgressEnd={
-                              isDesktop ? avancarDirecao : undefined
-                            }
+                            onProgressEnd={isDesktop ? avancarDirecao : undefined}
                           />
+                        </motion.div>
+                      </motion.div>
+
+                      {/* LINHA CENTRAL: OESTE (O) — BÚSSOLA 3D — LESTE (L) */}
+                      <div className="flex items-center justify-center gap-4 xl:gap-8 w-full">
+                        <motion.div
+                          ref={westCardRef}
+                          style={{ y: cardsParallaxY }}
+                          className="flex-1 min-w-0 z-30"
+                        >
+                          <motion.div
+                            initial={
+                              prefersReducedMotion
+                                ? { opacity: 0 }
+                                : { opacity: 0, scale: 0.95, x: 18 }
+                            }
+                            animate={{ opacity: 1, scale: 1, x: 0 }}
+                            transition={{
+                              duration: cardEntranceDuration,
+                              delay: cardBaseDelay + cardStagger * 3,
+                              ease: [0.22, 1, 0.36, 1],
+                            }}
+                          >
+                            <CardinalPillarCard
+                              direction="west"
+                              active={direcaoAtiva === "west"}
+                              onActivate={ativarDirecao}
+                              onExplore={abrirDetalheCardeal}
+                              onTestarPrecoCerto={() => irParaSimulador("preco")}
+                              showProgress={
+                                !prefersReducedMotion && faseHero === "bussola"
+                              }
+                              isPaused={rotacaoPausada}
+                              onProgressEnd={
+                                isDesktop ? avancarDirecao : undefined
+                              }
+                            />
+                          </motion.div>
                         </motion.div>
 
                         {/* Bússola 3D Tátil (Desktop) */}
                         <motion.div
-                          layoutId="compass-orb-desktop"
-                          transition={
-                            prefersReducedMotion
-                              ? { duration: 0.15 }
-                              : { duration: 0.5, ease: [0.16, 1, 0.3, 1] }
+                          layout={!prefersReducedMotion}
+                          layoutId={
+                            !prefersReducedMotion && isDesktop
+                              ? "norteia-compass-hero"
+                              : undefined
                           }
-                          className="shrink-0 z-10"
+                          transition={compassFlightTransition}
+                          className="aspect-square shrink-0 z-10"
                         >
                           <motion.div
+                            className="w-full h-full"
                             style={{
                               y: compassParallaxY,
                               scale: compassParallaxScale,
@@ -1404,22 +1433,61 @@ export function LandingPage() {
 
                         <motion.div
                           ref={eastCardRef}
-                          initial={
-                            prefersReducedMotion
-                              ? false
-                              : { opacity: 0, scale: 0.96, x: 12 }
-                          }
-                          animate={{ opacity: 1, scale: 1, x: 0 }}
-                          transition={{
-                            duration: prefersReducedMotion ? 0.15 : 0.34,
-                            ease,
-                          }}
                           style={{ y: cardsParallaxY }}
                           className="flex-1 min-w-0 z-30"
                         >
+                          <motion.div
+                            initial={
+                              prefersReducedMotion
+                                ? { opacity: 0 }
+                                : { opacity: 0, scale: 0.95, x: -18 }
+                            }
+                            animate={{ opacity: 1, scale: 1, x: 0 }}
+                            transition={{
+                              duration: cardEntranceDuration,
+                              delay: cardBaseDelay + cardStagger,
+                              ease: [0.22, 1, 0.36, 1],
+                            }}
+                          >
+                            <CardinalPillarCard
+                              direction="east"
+                              active={direcaoAtiva === "east"}
+                              onActivate={ativarDirecao}
+                              onExplore={abrirDetalheCardeal}
+                              onTestarPrecoCerto={() => irParaSimulador("preco")}
+                              showProgress={
+                                !prefersReducedMotion && faseHero === "bussola"
+                              }
+                              isPaused={rotacaoPausada}
+                              onProgressEnd={
+                                isDesktop ? avancarDirecao : undefined
+                              }
+                            />
+                          </motion.div>
+                        </motion.div>
+                      </div>
+
+                      {/* SUL (S) */}
+                      <motion.div
+                        style={{ y: cardsParallaxY }}
+                        className="w-full max-w-[420px] z-30"
+                      >
+                        <motion.div
+                          initial={
+                            prefersReducedMotion
+                              ? { opacity: 0 }
+                              : { opacity: 0, scale: 0.95, y: -18 }
+                          }
+                          animate={{ opacity: 1, scale: 1, y: 0 }}
+                          transition={{
+                            duration: cardEntranceDuration,
+                            delay: cardBaseDelay + cardStagger * 2,
+                            ease: [0.22, 1, 0.36, 1],
+                          }}
+                        >
                           <CardinalPillarCard
-                            direction="east"
-                            active={direcaoAtiva === "east"}
+                            direction="south"
+                            active={direcaoAtiva === "south"}
                             onActivate={ativarDirecao}
                             onExplore={abrirDetalheCardeal}
                             onTestarPrecoCerto={() => irParaSimulador("preco")}
@@ -1427,40 +1495,9 @@ export function LandingPage() {
                               !prefersReducedMotion && faseHero === "bussola"
                             }
                             isPaused={rotacaoPausada}
-                            onProgressEnd={
-                              isDesktop ? avancarDirecao : undefined
-                            }
+                            onProgressEnd={isDesktop ? avancarDirecao : undefined}
                           />
                         </motion.div>
-                      </div>
-
-                      {/* SUL (S) */}
-                      <motion.div
-                        initial={
-                          prefersReducedMotion
-                            ? false
-                            : { opacity: 0, scale: 0.96, y: 10 }
-                        }
-                        animate={{ opacity: 1, scale: 1, y: 0 }}
-                        transition={{
-                          duration: prefersReducedMotion ? 0.15 : 0.34,
-                          ease,
-                        }}
-                        style={{ y: cardsParallaxY }}
-                        className="w-full max-w-[420px] z-30"
-                      >
-                        <CardinalPillarCard
-                          direction="south"
-                          active={direcaoAtiva === "south"}
-                          onActivate={ativarDirecao}
-                          onExplore={abrirDetalheCardeal}
-                          onTestarPrecoCerto={() => irParaSimulador("preco")}
-                          showProgress={
-                            !prefersReducedMotion && faseHero === "bussola"
-                          }
-                          isPaused={rotacaoPausada}
-                          onProgressEnd={isDesktop ? avancarDirecao : undefined}
-                        />
                       </motion.div>
                     </div>
                   ) : (
@@ -1473,9 +1510,7 @@ export function LandingPage() {
                       <motion.div
                         key="detail-panel-desktop"
                         layout={!prefersReducedMotion}
-                        initial={
-                          prefersReducedMotion ? { opacity: 0 } : { opacity: 0 }
-                        }
+                        initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         transition={{
                           duration: prefersReducedMotion ? 0.15 : 0.42,
@@ -1500,15 +1535,16 @@ export function LandingPage() {
                       {/* Bússola Interativa posicionada no polo oposto ao painel */}
                       <motion.div
                         layout={!prefersReducedMotion}
-                        layoutId="compass-orb-desktop"
-                        transition={
-                          prefersReducedMotion
-                            ? { duration: 0.15 }
-                            : { duration: 0.5, ease: [0.16, 1, 0.3, 1] }
+                        layoutId={
+                          !prefersReducedMotion && isDesktop
+                            ? "norteia-compass-hero"
+                            : undefined
                         }
-                        className="shrink-0 z-10 flex justify-center"
+                        transition={compassFlightTransition}
+                        className="aspect-square shrink-0 z-10 flex justify-center"
                       >
                         <motion.div
+                          className="w-full h-full"
                           style={{
                             y: compassParallaxY,
                             scale: compassParallaxScale,
@@ -1537,25 +1573,35 @@ export function LandingPage() {
                       </motion.div>
                     </div>
                   )}
-                </LayoutGroup>
 
                 {/* Mobile & Tablet (< lg): Bússola sempre visível + seletor cardeal + card ativo ou detalhe */}
                 <div className="flex lg:hidden flex-col items-center gap-3 w-full max-w-lg mx-auto">
-                  <CompassStage
-                    wrapperRef={mobileCompassRef}
-                    direcaoAtiva={direcaoAtiva}
-                    activeConfig={activeConfig}
-                    activeTilt={activeTilt}
-                    prefersReducedMotion={prefersReducedMotion}
-                    isInteracting={gyroAtivo}
-                    modoDetalhe={modoDetalhe}
-                    onActivate={ativarDirecao}
-                    sizeClass={
-                      modoDetalhe
-                        ? "w-[210px] h-[210px] sm:w-[250px] sm:h-[250px]"
-                        : "w-[280px] h-[280px] sm:w-[330px] sm:h-[330px]"
+                  <motion.div
+                    layout={!prefersReducedMotion}
+                    layoutId={
+                      !prefersReducedMotion && !isDesktop
+                        ? "norteia-compass-hero"
+                        : undefined
                     }
-                  />
+                    transition={compassFlightTransition}
+                    className="aspect-square shrink-0 z-10"
+                  >
+                    <CompassStage
+                      wrapperRef={mobileCompassRef}
+                      direcaoAtiva={direcaoAtiva}
+                      activeConfig={activeConfig}
+                      activeTilt={activeTilt}
+                      prefersReducedMotion={prefersReducedMotion}
+                      isInteracting={gyroAtivo}
+                      modoDetalhe={modoDetalhe}
+                      onActivate={ativarDirecao}
+                      sizeClass={
+                        modoDetalhe
+                          ? "w-[210px] h-[210px] sm:w-[250px] sm:h-[250px]"
+                          : "w-[280px] h-[280px] sm:w-[330px] sm:h-[330px]"
+                      }
+                    />
+                  </motion.div>
 
                   {precisaPermissaoGyro && !gyroAtivo && (
                     <button
@@ -1572,9 +1618,20 @@ export function LandingPage() {
                   )}
 
                   {/* Seletor rápido dos 4 pontos cardeais */}
-                  <div
+                  <motion.div
                     role="tablist"
                     aria-label="Pontos cardeais do Norteia MEI"
+                    initial={
+                      prefersReducedMotion
+                        ? { opacity: 0 }
+                        : { opacity: 0, y: 14 }
+                    }
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{
+                      duration: prefersReducedMotion ? 0.16 : 0.3,
+                      delay: cardBaseDelay,
+                      ease: [0.22, 1, 0.36, 1],
+                    }}
                     className="relative z-20 grid grid-cols-4 gap-1.5 w-full mt-2 sm:mt-3"
                   >
                     {[
@@ -1633,13 +1690,24 @@ export function LandingPage() {
                         </button>
                       );
                     })}
-                  </div>
+                  </motion.div>
 
                   {/* Card ativo ou Painel de Detalhes sincronizado com a bússola (suporta deslize lateral no toque) */}
-                  <div
+                  <motion.div
                     id="painel-cardeal-ativo"
                     role="tabpanel"
                     aria-labelledby={`tab-cardeal-${direcaoAtiva}`}
+                    initial={
+                      prefersReducedMotion
+                        ? { opacity: 0 }
+                        : { opacity: 0, y: 14 }
+                    }
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{
+                      duration: prefersReducedMotion ? 0.16 : 0.32,
+                      delay: cardBaseDelay + cardStagger,
+                      ease: [0.22, 1, 0.36, 1],
+                    }}
                     className="relative z-20 w-full min-h-[220px] sm:min-h-[224px] touch-pan-y"
                     onTouchStart={handleMobileTouchStart}
                     onTouchEnd={handleMobileTouchEnd}
@@ -1700,14 +1768,15 @@ export function LandingPage() {
                         </motion.div>
                       )}
                     </AnimatePresence>
-                  </div>
+                  </motion.div>
                 </div>
               </motion.div>
             )}
           </AnimatePresence>
         </div>
+        </LayoutGroup>
 
-        {/* Indicador de rolagem "Role para explorar mais" — oculto na introdução, surge ao virar para a bússola */}
+        {/* Indicador de rolagem "Role para explorar mais" — surge após o Header (1620ms–2000ms) */}
         <AnimatePresence>
           {faseHero === "bussola" && (
             <motion.a
@@ -1717,22 +1786,22 @@ export function LandingPage() {
               initial={
                 prefersReducedMotion
                   ? { opacity: 0 }
-                  : { opacity: 0, y: 36, scale: 0.94 }
+                  : { opacity: 0, y: 10 }
               }
-              animate={{ opacity: 1, y: 0, scale: 1 }}
+              animate={{ opacity: 1, y: 0 }}
               exit={
                 prefersReducedMotion
-                  ? { opacity: 0, transition: { duration: 0.16 } }
+                  ? { opacity: 0, transition: { duration: 0.14 } }
                   : {
                       opacity: 0,
-                      y: 20,
-                      transition: { duration: 0.24, ease },
+                      y: 8,
+                      transition: { duration: 0.18, ease },
                     }
               }
               transition={{
-                duration: prefersReducedMotion ? 0.2 : 0.72,
-                delay: prefersReducedMotion ? 0 : 0.62,
-                ease: [0.16, 1, 0.3, 1],
+                duration: prefersReducedMotion ? 0.16 : 0.38,
+                delay: prefersReducedMotion ? 0 : 1.62,
+                ease: [0.22, 1, 0.36, 1],
               }}
               className="relative z-30 group inline-flex flex-col items-center gap-1 mt-4 lg:mt-1 pt-2 text-ink3 hover:text-accent transition-colors shrink-0"
             >
@@ -2133,10 +2202,16 @@ function CompassOrbitalDialSvg({
 /** Bússola orbital em destaque na coluna direita da tela introdutória (Split Hero). */
 function IntroHeroCompass({ compassRef, prefersReducedMotion }) {
   return (
-    <div
+    <motion.div
       ref={compassRef}
+      layoutId={prefersReducedMotion ? undefined : "norteia-compass-hero"}
+      transition={
+        prefersReducedMotion
+          ? { duration: 0.15 }
+          : COMPASS_FLIGHT_TRANSITION
+      }
       aria-hidden="true"
-      className="relative w-[256px] h-[256px] sm:w-[320px] sm:h-[320px] lg:w-[390px] lg:h-[390px] xl:w-[436px] xl:h-[436px] flex items-center justify-center select-none shrink-0"
+      className="relative aspect-square w-[256px] h-[256px] sm:w-[320px] sm:h-[320px] lg:w-[390px] lg:h-[390px] xl:w-[436px] xl:h-[436px] flex items-center justify-center select-none shrink-0"
     >
       {/* Atmosfera ao redor da bússola — Modo Claro (Halo Solar difuso) */}
       <div className="block dark:hidden pointer-events-none absolute inset-0">
@@ -2200,7 +2275,7 @@ function IntroHeroCompass({ compassRef, prefersReducedMotion }) {
           className="hidden dark:block relative z-10 w-[76%] h-[76%] object-contain drop-shadow-[0_2px_14px_rgba(125,211,252,0.22)]"
         />
       </div>
-    </div>
+    </motion.div>
   );
 }
 
@@ -2229,7 +2304,7 @@ function CompassStage({
       onMouseEnter={onMouseEnter}
       onMouseMove={onMouseMove}
       onMouseLeave={onMouseLeave}
-      className={`relative z-10 flex items-center justify-center select-none ${sizeClass} ${
+      className={`relative z-10 aspect-square flex items-center justify-center select-none ${sizeClass} ${
         onMouseMove ? "cursor-grab active:cursor-grabbing" : ""
       }`}
       style={{
@@ -2242,16 +2317,7 @@ function CompassStage({
         aria-hidden="true"
         className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 -z-10 w-[124%] h-[124%]"
       >
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{
-            duration: prefersReducedMotion ? 0.2 : 0.6,
-            delay: prefersReducedMotion ? 0 : 0.18,
-            ease: [0.16, 1, 0.3, 1],
-          }}
-          className="relative w-full h-full"
-        >
+        <div className="relative w-full h-full">
           {/* Modo Escuro: Anel oco luminoso em esmeralda, ciano e prateado */}
           <div
             className="hidden dark:block absolute inset-0 rounded-full blur-[8px]"
@@ -2312,7 +2378,7 @@ function CompassStage({
               <circle cx="370" cy="370" r="258" stroke={`url(#${haloChampagneId})`} strokeWidth="0.85" strokeDasharray="4 6" />
             </svg>
           </div>
-        </motion.div>
+        </div>
       </div>
 
       {/* Aura radial suave ao redor da bússola */}
