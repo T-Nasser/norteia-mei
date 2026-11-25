@@ -25,7 +25,7 @@ const RULER_MARKS = [
  * Régua de navegação (HUD da Bússola) que surge suavemente quando a Bússola 3D
  * da Tela 2 sai da viewport, sincronizada com o scroll da página.
  */
-export function CompassScrollHud({ heroScrollProgress, prefersReducedMotion }) {
+export function CompassScrollHud({ heroScrollProgress, prefersReducedMotion, ocultoPeloFooter = false }) {
   const [visivel, setVisivel] = useState(() =>
     heroScrollProgress ? heroScrollProgress.get() > 0.82 : false,
   );
@@ -103,7 +103,7 @@ export function CompassScrollHud({ heroScrollProgress, prefersReducedMotion }) {
 
   return (
     <AnimatePresence>
-      {visivel && (
+      {visivel && !ocultoPeloFooter && (
         <motion.aside
           aria-label="Indicador de navegação da página"
           initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -14 }}

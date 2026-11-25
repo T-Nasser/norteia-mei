@@ -104,7 +104,7 @@ export function DarkOrbitalCornerOrnament({ className = "" }) {
 }
 
 /** Sol Orbital Náutico Minimalista fixado no topo-centro no Modo Claro (apenas metade inferior visível). */
-function TopOrbitalSun({ compassRotate, prefersReducedMotion }) {
+export function TopOrbitalSun({ compassRotate, prefersReducedMotion }) {
   return (
     <div
       className="pointer-events-none absolute inset-x-0 top-0 h-[340px] overflow-hidden opacity-75 sm:opacity-90 lg:opacity-100 select-none"
@@ -212,7 +212,7 @@ function TopOrbitalSun({ compassRotate, prefersReducedMotion }) {
 }
 
 /** Lua Orbital Náutica Minimalista fixada no topo-centro no Modo Escuro (apenas metade inferior visível). */
-function TopOrbitalMoon({ compassRotate, prefersReducedMotion }) {
+export function TopOrbitalMoon({ compassRotate, prefersReducedMotion }) {
   return (
     <div
       className="pointer-events-none absolute inset-x-0 top-0 h-[340px] overflow-hidden opacity-75 sm:opacity-90 lg:opacity-100 select-none"

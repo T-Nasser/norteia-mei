@@ -35,6 +35,7 @@ import {
   AmbientLightSpot,
 } from "./NauticalChartBackdrop";
 import { AustralAuroraBackdrop } from "./AustralAuroraBackdrop";
+import { LandingPanoramicFooter } from "./LandingPanoramicFooter";
 
 const PCT_INSS = Math.round(fiscalConfig.aliquotaINSS * 100);
 const PCT_ATENCAO = Math.round(fiscalConfig.zonas.atencao * 100);
@@ -237,6 +238,7 @@ export function LandingDetails({
   abaBancada: abaBancadaControlada,
   onChangeAbaBancada,
   compassRotation,
+  onFooterExpandChange,
 }) {
   useEffect(() => {
     const root = document.documentElement;
@@ -1913,81 +1915,15 @@ export function LandingDetails({
       </main>
 
       {/* =====================================================================
-          RODAPÉ ESTRUTURAL ALINHADO AO PRODUCT.MD
+          FOOTER PANORÂMICO INTERATIVO EXCLUSIVO DA LANDING PAGE
          ===================================================================== */}
-      <footer className="relative z-10 w-full bg-surface/55 dark:bg-surface/45 backdrop-blur-md border-t border-line">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-10 py-10 space-y-6">
-          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-5 pb-6 border-b border-line">
-            <div className="space-y-1.5">
-              <div className="inline-flex items-center select-none">
-                <img
-                  src="/brand/logo-full-light.png"
-                  alt="Norteia MEI"
-                  decoding="async"
-                  className="block dark:hidden h-9 w-auto object-contain opacity-90"
-                />
-                <img
-                  src="/brand/logo-full-dark.png"
-                  alt="Norteia MEI"
-                  decoding="async"
-                  className="hidden dark:block h-9 w-auto object-contain opacity-95"
-                />
-              </div>
-              <p className="text-aux text-ink3">
-                Seu MEI com rumo, sem complicação.
-              </p>
-            </div>
-
-            <nav
-              aria-label="Atalhos do rodapé"
-              className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-x-5 gap-y-1 w-full md:w-auto text-aux text-ink2"
-            >
-              <button
-                type="button"
-                onClick={() => onAbrirDemo("/das")}
-                className="min-h-[40px] inline-flex items-center hover:text-ink transition-colors"
-              >
-                Central do DAS
-              </button>
-              <button
-                type="button"
-                onClick={() => onAbrirDemo("/preco-certo")}
-                className="min-h-[40px] inline-flex items-center hover:text-ink transition-colors"
-              >
-                Preço Certo
-              </button>
-              <button
-                type="button"
-                onClick={() => onAbrirDemo("/notas")}
-                className="min-h-[40px] inline-flex items-center hover:text-ink transition-colors"
-              >
-                Recibos e Notas
-              </button>
-              <button
-                type="button"
-                onClick={() => onAbrirDemo("/financeiro")}
-                className="min-h-[40px] inline-flex items-center hover:text-ink transition-colors"
-              >
-                Faturamento
-              </button>
-              <Link
-                to="/entrar"
-                className="min-h-[40px] inline-flex items-center hover:text-ink transition-colors font-medium text-accent"
-              >
-                Acessar conta
-              </Link>
-            </nav>
-          </div>
-
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-aux text-ink3">
-            <p className="num">
-              Referência fiscal {fiscalConfig.anoReferencia} · Ferramenta
-              independente de organização diária e orientação fiscal.
-            </p>
-            <p>Sem vínculo governamental · Não substitui contabilidade.</p>
-          </div>
-        </div>
-      </footer>
+      <LandingPanoramicFooter
+        onAbrirDemo={onAbrirDemo}
+        onSelectBancada={setAbaBancada}
+        compassRotation={compassRotation}
+        onExpandChange={onFooterExpandChange}
+        prefersReducedMotion={prefersReducedMotion}
+      />
     </div>
   );
 }

@@ -649,6 +649,8 @@ export function LandingPage() {
     offset: ["start start", "end start"],
   });
 
+  const [footerExpandido, setFooterExpandido] = useState(false);
+
   const smoothHeroScroll = useSpring(scrollYProgress, {
     stiffness: 100,
     damping: 24,
@@ -1761,12 +1763,14 @@ export function LandingPage() {
         abaBancada={abaSimulador}
         onChangeAbaBancada={setAbaSimulador}
         compassRotation={compassRotation}
+        onFooterExpandChange={setFooterExpandido}
       />
 
       {/* HUD de Navegação da Bússola após sair da Dobra 1 */}
       <CompassScrollHud
         heroScrollProgress={smoothHeroScroll}
         prefersReducedMotion={prefersReducedMotion}
+        ocultoPeloFooter={footerExpandido}
       />
     </div>
   );
