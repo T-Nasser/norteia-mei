@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   AnimatePresence,
@@ -603,10 +610,50 @@ export function LandingPage() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [modoDetalhe]);
 
+  const mountedAtRef = useRef(
+    typeof performance !== "undefined" ? performance.now() : 0,
+  );
+
+  // No mobile, garante que recarregamentos sempre iniciem no topo exibindo a Intro
+  useLayoutEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    const isMobile = window.matchMedia("(max-width: 1023px)").matches;
+    if (!isMobile) return undefined;
+
+    const prevRestoration =
+      "scrollRestoration" in window.history
+        ? window.history.scrollRestoration
+        : null;
+    if ("scrollRestoration" in window.history) {
+      window.history.scrollRestoration = "manual";
+    }
+
+    window.scrollTo(0, 0);
+    setFaseHero("intro");
+    jaAbriuDetalheRef.current = false;
+
+    const rafId = requestAnimationFrame(() => {
+      if (window.scrollY > 0) {
+        window.scrollTo(0, 0);
+      }
+    });
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      if (prevRestoration && "scrollRestoration" in window.history) {
+        window.history.scrollRestoration = prevRestoration;
+      }
+    };
+  }, []);
+
   useEffect(() => {
     if (faseHero !== "intro") return undefined;
 
-    if (typeof window !== "undefined" && window.scrollY > 40) {
+    const isMobile =
+      typeof window !== "undefined" &&
+      window.matchMedia("(max-width: 1023px)").matches;
+
+    if (typeof window !== "undefined" && window.scrollY > 40 && !isMobile) {
       setFaseHero("bussola");
       return undefined;
     }
@@ -617,6 +664,11 @@ export function LandingPage() {
 
     const handleScrollPastIntro = () => {
       if (window.scrollY > 40) {
+        // Ignora restauração tardia de scroll do navegador mobile logo após reload
+        if (isMobile && performance.now() - mountedAtRef.current < 260) {
+          window.scrollTo(0, 0);
+          return;
+        }
         setFaseHero("bussola");
       }
     };

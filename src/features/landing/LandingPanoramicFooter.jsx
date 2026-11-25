@@ -91,8 +91,10 @@ export function LandingPanoramicFooter({
   const atualizarAlturaPanoramica = useCallback(() => {
     if (typeof window === "undefined") return;
     const editorialH = editorialRef.current?.offsetHeight ?? 300;
-    const pisoImagem = window.innerWidth < 640 ? 280 : 420;
-    setSpacerHeight(Math.max(pisoImagem, window.innerHeight - editorialH));
+    const viewportH =
+      document.documentElement.clientHeight || window.innerHeight;
+    const pisoImagem = window.innerWidth < 640 ? 220 : 420;
+    setSpacerHeight(Math.max(pisoImagem, viewportH - editorialH));
   }, []);
 
   useLayoutEffect(() => {
@@ -327,13 +329,13 @@ export function LandingPanoramicFooter({
           isOpen ? "opacity-100" : "opacity-0"
         }`}
       >
-        {/* Arte panorâmica ancorada na base, subindo suavemente por trás do bloco editorial */}
-        <div className="absolute inset-x-0 bottom-0 h-[84%] sm:h-[88%]">
+        {/* Arte panorâmica ancorada na base; no mobile prioriza o lado direito (veleiro e farol) */}
+        <div className="absolute inset-x-0 bottom-0 h-[74%] sm:h-[88%]">
           <img
             src="/footer-dia.jpg"
             alt=""
             decoding="async"
-            className="block dark:hidden w-full h-full object-cover object-bottom"
+            className="block dark:hidden w-full h-full object-cover object-[88%_bottom] sm:object-bottom"
             style={{
               maskImage: PANORAMA_MASK,
               WebkitMaskImage: PANORAMA_MASK,
@@ -343,7 +345,7 @@ export function LandingPanoramicFooter({
             src="/footer-noite.jpg"
             alt=""
             decoding="async"
-            className="hidden dark:block w-full h-full object-cover object-bottom"
+            className="hidden dark:block w-full h-full object-cover object-[88%_bottom] sm:object-bottom"
             style={{
               maskImage: PANORAMA_MASK,
               WebkitMaskImage: PANORAMA_MASK,
@@ -388,25 +390,25 @@ export function LandingPanoramicFooter({
       {/* Bloco editorial superior flutuando sem divisor sólido */}
       <div
         ref={editorialRef}
-        className="relative z-20 max-w-7xl mx-auto px-6 lg:px-12 pt-14 sm:pt-16 pb-6"
+        className="relative z-20 max-w-7xl mx-auto px-5 sm:px-6 lg:px-12 pt-10 sm:pt-16 pb-4 sm:pb-6"
       >
-        <div className="flex flex-col lg:flex-row items-start justify-between gap-12 lg:gap-16">
+        <div className="flex flex-col lg:flex-row items-start justify-between gap-7 sm:gap-12 lg:gap-16">
           {/* Coluna Esquerda: Marca com presença, slogan e redes sociais rente à margem */}
-          <div className="space-y-4 max-w-sm">
-            <div className="inline-flex items-center gap-3.5 select-none">
+          <div className="space-y-3 sm:space-y-4 max-w-sm">
+            <div className="inline-flex items-center gap-3 sm:gap-3.5 select-none">
               <img
                 src="/brand/logo-icon-light.png"
                 alt=""
                 aria-hidden="true"
                 decoding="async"
-                className="block dark:hidden w-11 h-11 sm:w-12 sm:h-12 object-contain shrink-0"
+                className="block dark:hidden w-10 h-10 sm:w-12 sm:h-12 object-contain shrink-0"
               />
               <img
                 src="/brand/logo-icon-dark.png"
                 alt=""
                 aria-hidden="true"
                 decoding="async"
-                className="hidden dark:block w-11 h-11 sm:w-12 sm:h-12 object-contain shrink-0"
+                className="hidden dark:block w-10 h-10 sm:w-12 sm:h-12 object-contain shrink-0"
               />
               <img
                 src="/brand/norteia-mei-nome.png"
@@ -422,11 +424,11 @@ export function LandingPanoramicFooter({
               />
             </div>
 
-            <p className="text-base text-ink2 leading-relaxed">
+            <p className="text-sm sm:text-base text-ink2 leading-relaxed">
               A bússola financeira que faltava pro seu MEI.
             </p>
 
-            <div className="-ml-[9px] flex items-center gap-2 sm:gap-2.5 pt-1">
+            <div className="-ml-[9px] flex items-center gap-2 sm:gap-2.5 pt-0.5 sm:pt-1">
               {REDES_SOCIAIS.map((rede) => (
                 <button
                   key={rede.id}
@@ -441,16 +443,16 @@ export function LandingPanoramicFooter({
             </div>
           </div>
 
-          {/* Coluna Direita: 3 colunas bem espaçadas */}
+          {/* Coluna Direita: 3 colunas compactas no mobile (1 linha) e amplas no desktop */}
           <nav
             aria-label="Links do rodapé"
-            className="grid grid-cols-2 sm:grid-cols-3 gap-12 lg:gap-20 w-full lg:w-auto"
+            className="grid grid-cols-3 gap-x-4 gap-y-6 sm:gap-12 lg:gap-20 w-full lg:w-auto"
           >
-            <div className="space-y-3.5">
-              <h3 className="text-base font-semibold text-ink tracking-tight">
+            <div className="space-y-2.5 sm:space-y-3.5">
+              <h3 className="text-sm sm:text-base font-semibold text-ink tracking-tight">
                 Ferramentas
               </h3>
-              <ul className="space-y-3 text-[15px] leading-snug text-ink2">
+              <ul className="space-y-2 sm:space-y-3 text-[13px] sm:text-[15px] leading-snug text-ink2">
                 <li>
                   <button
                     type="button"
@@ -490,11 +492,11 @@ export function LandingPanoramicFooter({
               </ul>
             </div>
 
-            <div className="space-y-3.5">
-              <h3 className="text-base font-semibold text-ink tracking-tight">
+            <div className="space-y-2.5 pl-5 sm:pl-0 sm:space-y-3.5">
+              <h3 className="text-sm sm:text-base font-semibold text-ink tracking-tight">
                 Produto
               </h3>
-              <ul className="space-y-3 text-[15px] leading-snug text-ink2">
+              <ul className="space-y-2 sm:space-y-3 text-[13px] sm:text-[15px] leading-snug text-ink2">
                 <li>
                   <button
                     type="button"
@@ -525,11 +527,11 @@ export function LandingPanoramicFooter({
               </ul>
             </div>
 
-            <div className="space-y-3.5 col-span-2 sm:col-span-1">
-              <h3 className="text-base font-semibold text-ink tracking-tight">
+            <div className="space-y-2.5 sm:space-y-3.5">
+              <h3 className="text-sm sm:text-base font-semibold text-ink tracking-tight">
                 Suporte
               </h3>
-              <ul className="space-y-3 text-[15px] leading-snug text-ink2">
+              <ul className="space-y-2 sm:space-y-3 text-[13px] sm:text-[15px] leading-snug text-ink2">
                 <li>
                   <button
                     type="button"
@@ -566,8 +568,8 @@ export function LandingPanoramicFooter({
           </nav>
         </div>
 
-        {/* Linha divisória nítida (100% de max-w-7xl) + Copyright alinhado à direita */}
-        <div className="mt-12 pt-5 border-t border-slate-900/15 dark:border-white/15 flex flex-col sm:flex-row sm:items-center justify-end gap-2 text-sm text-ink3">
+        {/* Linha divisória nítida e Copyright com alto contraste em ambos os temas */}
+        <div className="mt-7 sm:mt-12 pt-4 sm:pt-5 border-t border-slate-900/20 dark:border-white/25 flex flex-col sm:flex-row sm:items-center justify-end gap-2 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-100/95 dark:drop-shadow-[0_1px_10px_rgba(6,12,24,0.85)]">
           <p className="text-left sm:text-right">
             Norteia MEI © 2026. Todos os direitos reservados.
           </p>
