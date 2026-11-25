@@ -442,18 +442,22 @@ export function HeroAuroraBackdrop({
         observedEl = el;
       }
 
-      // Desktop Intro mantém o enquadramento clássico amplo centralizado no Hero
+      // Desktop Intro alinha o Halo Solar ao centro real da bússola na coluna direita (Split Hero)
       if (desktopView && faseHero === "intro") {
-        const haloSize = Math.round(Math.min(460, Math.max(365, vw * 0.33)));
+        const rect = el ? el.getBoundingClientRect() : null;
+        const hasValidRect = rect && rect.width > 20 && rect.height > 20;
+        const cx = hasValidRect ? rect.left + rect.width / 2 : vw * 0.72;
+        const cy = hasValidRect ? rect.top + rect.height / 2 : vh * 0.5;
+        const haloSize = hasValidRect
+          ? Math.round(Math.max(rect.width, rect.height) * 1.28)
+          : Math.round(Math.min(520, Math.max(390, vw * 0.34)));
         const sundogRefSize = Math.round(Math.min(740, Math.max(580, vw * 0.52)));
-        const cx = vw * 0.5;
-        const cy = vh * 0.48;
         const sundogDx = Math.min(vw * 0.4, Math.max(sundogRefSize * 0.54, vw * 0.34));
         layer.style.setProperty("--halo-cx", `${cx}px`);
         layer.style.setProperty("--halo-cy", `${cy}px`);
         layer.style.setProperty("--halo-size", `${haloSize}px`);
-        layer.style.setProperty("--sundog-left", `${cx - sundogDx}px`);
-        layer.style.setProperty("--sundog-right", `${cx + sundogDx}px`);
+        layer.style.setProperty("--sundog-left", `${vw * 0.5 - sundogDx}px`);
+        layer.style.setProperty("--sundog-right", `${vw * 0.5 + sundogDx}px`);
         return;
       }
 
@@ -1001,6 +1005,7 @@ export function HeroAuroraBackdrop({
 
   return (
     <motion.div
+      ref={lightLayerRef}
       aria-hidden="true"
       style={{ opacity }}
       className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
@@ -1022,7 +1027,6 @@ export function HeroAuroraBackdrop({
 
       {/* Modo Claro: Halo Solar concêntrico + arcos de Parélio sincronizados com a bússola */}
       <div
-        ref={lightLayerRef}
         className="block dark:hidden absolute inset-0 overflow-hidden select-none"
       >
         {(() => {
@@ -1053,118 +1057,6 @@ export function HeroAuroraBackdrop({
           compassRotate={astroRotate}
           prefersReducedMotion={prefersReducedMotion}
         />
-
-        {/* Grande Halo Solar concêntrico ancorado no centro exato da bússola ativa */}
-        <div
-          className="absolute -translate-x-1/2 -translate-y-1/2 pointer-events-none"
-          style={{
-            left: "var(--halo-cx, 50%)",
-            top: "var(--halo-cy, 48%)",
-            width: "var(--halo-size, 740px)",
-            height: "var(--halo-size, 740px)",
-          }}
-        >
-          <motion.div
-            style={{ x: haloShiftX, y: haloShiftY }}
-            className="relative w-full h-full will-change-transform"
-          >
-          {/* Faixa interna azul-celeste (#BAE6FD/#E0F2FE) -> borda externa dourado-champanhe (#FDE68A/#FCD34D) */}
-          <div
-            className="absolute inset-0 rounded-full blur-[2.5px]"
-            style={{
-              background:
-                "radial-gradient(circle, rgba(255, 255, 255, 0) 53%, rgba(186, 230, 253, 0.29) 58.5%, rgba(147, 197, 253, 0.27) 61.5%, rgba(255, 255, 255, 0.58) 64%, rgba(253, 230, 138, 0.45) 66.5%, rgba(252, 211, 77, 0.27) 69%, transparent 72.5%)",
-            }}
-          />
-
-          {/* Brilho cônico prismático rotacionado diretamente pelo giro da bússola */}
-          <motion.div
-            style={{
-              rotate: haloRotate,
-              background:
-                "conic-gradient(from 0deg, rgba(253, 230, 138, 0.46) 0deg, rgba(255, 255, 255, 0.54) 50deg, rgba(186, 230, 253, 0.34) 120deg, rgba(253, 230, 138, 0.36) 185deg, rgba(255, 255, 255, 0.50) 245deg, rgba(186, 230, 253, 0.40) 310deg, rgba(253, 230, 138, 0.46) 360deg)",
-              maskImage:
-                "radial-gradient(circle, transparent 56%, rgba(0,0,0,0.5) 60%, black 64.5%, rgba(0,0,0,0.5) 68.5%, transparent 71.5%)",
-              WebkitMaskImage:
-                "radial-gradient(circle, transparent 56%, rgba(0,0,0,0.5) 60%, black 64.5%, rgba(0,0,0,0.5) 68.5%, transparent 71.5%)",
-            }}
-            className="absolute inset-0 rounded-full blur-[2px] opacity-70 will-change-transform"
-          />
-
-          {/* 5 Anéis ópticos concêntricos nítidos em SVG (azul-celeste interno + dourado-solar externo) */}
-          <motion.svg
-            viewBox="0 0 740 740"
-            style={{ rotate: outerHaloRotate }}
-            className="absolute inset-0 w-full h-full will-change-transform"
-            fill="none"
-          >
-            <defs>
-              <linearGradient
-                id="norteia-halo-sky"
-                x1="0%"
-                y1="0%"
-                x2="100%"
-                y2="100%"
-              >
-                <stop offset="0%" stopColor="rgba(147, 197, 253, 0.30)" />
-                <stop offset="50%" stopColor="rgba(186, 230, 253, 0.36)" />
-                <stop offset="100%" stopColor="rgba(147, 197, 253, 0.24)" />
-              </linearGradient>
-              <linearGradient
-                id="norteia-halo-champagne"
-                x1="100%"
-                y1="0%"
-                x2="0%"
-                y2="100%"
-              >
-                <stop offset="0%" stopColor="rgba(252, 211, 77, 0.34)" />
-                <stop offset="50%" stopColor="rgba(253, 230, 138, 0.42)" />
-                <stop offset="100%" stopColor="rgba(245, 158, 11, 0.28)" />
-              </linearGradient>
-            </defs>
-
-            {/* 3 anéis internos em azul-celeste suave */}
-            <circle
-              cx="370"
-              cy="370"
-              r="214"
-              stroke="url(#norteia-halo-sky)"
-              strokeWidth="0.95"
-            />
-            <circle
-              cx="370"
-              cy="370"
-              r="224"
-              stroke="url(#norteia-halo-sky)"
-              strokeWidth="1.05"
-            />
-            <circle
-              cx="370"
-              cy="370"
-              r="235"
-              stroke="url(#norteia-halo-sky)"
-              strokeWidth="0.9"
-            />
-
-            {/* 2 anéis externos em dourado-champanhe solar */}
-            <circle
-              cx="370"
-              cy="370"
-              r="248"
-              stroke="url(#norteia-halo-champagne)"
-              strokeWidth="1.1"
-            />
-            <circle
-              cx="370"
-              cy="370"
-              r="258"
-              stroke="url(#norteia-halo-champagne)"
-              strokeWidth="0.85"
-              strokeDasharray="4 6"
-            />
-          </motion.svg>
-          </motion.div>
-        </div>
 
         {/* Feixe parélico horizontal ultrafino ligando os arcos laterais ao halo */}
         <div

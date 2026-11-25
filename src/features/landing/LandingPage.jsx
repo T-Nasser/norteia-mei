@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   AnimatePresence,
@@ -57,6 +57,7 @@ const TEMPO_INTRO_MS = 7500;
 const TEMPO_TROCA_CARDEAL_MS = 11000;
 
 const COMPASS_DIAL_TICKS = Array.from({ length: 24 }, (_, idx) => idx * 15);
+const INTRO_FINE_TICKS = Array.from({ length: 72 }, (_, idx) => idx * 5);
 
 const CARDINAL_ORDER = ["north", "east", "south", "west"];
 
@@ -1168,83 +1169,6 @@ export function LandingPage() {
           )}
         </AnimatePresence>
 
-        {/* Silhuetas discretas no canto inferior durante a introdução, antecipando a bússola e os cards do verso */}
-        <AnimatePresence>
-          {faseHero === "intro" && (
-            <motion.div
-              key="intro-bottom-silhouette"
-              aria-hidden="true"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.35, ease }}
-              className="pointer-events-none absolute inset-0 overflow-hidden z-10"
-            >
-              {/* Silhueta monumental de rosa dos ventos no canto inferior direito */}
-              <svg
-                viewBox="0 0 400 400"
-                className="absolute -right-24 -bottom-28 sm:-right-14 sm:-bottom-32 w-[310px] h-[310px] sm:w-[460px] sm:h-[460px] text-ink opacity-[0.0] dark:opacity-[0.08]"
-                fill="none"
-                stroke="currentColor"
-              >
-                <circle cx="200" cy="200" r="184" strokeWidth="1.2" />
-                <circle
-                  cx="200"
-                  cy="200"
-                  r="152"
-                  strokeWidth="1"
-                  strokeDasharray="4 6"
-                />
-                <circle cx="200" cy="200" r="106" strokeWidth="1" />
-                {COMPASS_DIAL_TICKS.map((deg) => {
-                  const isMajor = deg % 90 === 0;
-                  const isMid = deg % 45 === 0;
-                  return (
-                    <line
-                      key={deg}
-                      x1="200"
-                      y1={isMajor ? "12" : isMid ? "18" : "22"}
-                      x2="200"
-                      y2="30"
-                      strokeWidth={isMajor ? "2" : "1"}
-                      transform={`rotate(${deg} 200 200)`}
-                    />
-                  );
-                })}
-                <line x1="200" y1="36" x2="200" y2="364" strokeWidth="1" />
-                <line x1="36" y1="200" x2="364" y2="200" strokeWidth="1" />
-                <polygon
-                  points="200,48 218,182 352,200 218,218 200,352 182,218 48,200 182,182"
-                  strokeWidth="1.2"
-                  fill="currentColor"
-                  fillOpacity="0.08"
-                />
-                <polygon
-                  points="200,98 210,190 302,200 210,210 200,302 190,210 98,200 190,190"
-                  strokeWidth="1"
-                  transform="rotate(45 200 200)"
-                />
-              </svg>
-
-              {/* Silhuetas sutis de cards no canto inferior esquerdo remetendo aos pilares cardeais */}
-              <div className="hidden sm:flex items-end gap-3 absolute left-6 lg:left-10 -bottom-6 opacity-[0.0] dark:opacity-[0.075]">
-                <div className="w-44 h-24 rounded-card border border-ink bg-surface/40 p-3.5 space-y-2.5">
-                  <div className="flex items-center gap-2">
-                    <span className="w-5 h-5 rounded-ctl bg-ink/35" />
-                    <span className="h-2.5 w-20 rounded-full bg-ink/35" />
-                  </div>
-                  <span className="block h-2 w-full rounded-full bg-ink/25" />
-                  <span className="block h-2 w-2/3 rounded-full bg-ink/20" />
-                </div>
-                <div className="w-36 h-16 rounded-card border border-ink bg-surface/35 p-3 space-y-2">
-                  <span className="block h-2.5 w-16 rounded-full bg-ink/30" />
-                  <span className="block h-2 w-full rounded-full bg-ink/20" />
-                </div>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
         {/* Palco Central em 2 fases com giro 3D: Introdução -> Bússola em destaque total */}
         <div
           className={`relative z-20 w-full max-w-7xl mx-auto flex-1 flex flex-col items-center justify-center min-h-0 ${
@@ -1273,173 +1197,78 @@ export function LandingPage() {
                       }
                 }
                 transition={{ duration: 0.38, ease }}
-                className="w-full max-w-3xl mx-auto flex flex-col items-center justify-center text-center px-2 sm:px-6 space-y-6 sm:space-y-8"
+                className="w-full max-w-6xl xl:max-w-7xl mx-auto px-2 sm:px-6 lg:px-10 pt-6 sm:pt-8 lg:pt-0 pb-4 lg:pb-0"
               >
-                {/* Emblema com silhueta de bússola graduada e pontos cardeais */}
-                <div
-                  ref={introCompassRef}
-                  aria-hidden="true"
-                  className="relative w-36 h-36 sm:w-40 sm:h-40 flex items-center justify-center select-none"
-                >
-                  {/* Holofote radial suave atrás da bússola do topo */}
-                  <div
-                    className="pointer-events-none absolute -inset-12 sm:-inset-16 rounded-full blur-3xl opacity-80 dark:opacity-90"
-                    style={{
-                      background:
-                        "radial-gradient(circle, rgb(var(--accent) / 0.24) 0%, rgb(var(--pos) / 0.14) 45%, transparent 72%)",
-                    }}
-                  />
-                  <div
-                    className="pointer-events-none absolute inset-1 rounded-full blur-xl opacity-80"
-                    style={{
-                      background:
-                        "radial-gradient(circle, rgb(var(--accent) / 0.26), transparent 70%)",
-                    }}
-                  />
+                <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-12 sm:gap-14 lg:gap-6 xl:gap-10">
+                  {/* Coluna Esquerda (~55%): Assinatura da Marca, Headline, Subtítulo, Progresso e CTA */}
+                  <div className="lg:col-span-7 flex flex-col items-start text-left max-w-xl mx-auto lg:mx-0 w-full">
+                    <img
+                      src="/brand/norteia-mei-nome.png"
+                      alt="Norteia MEI"
+                      decoding="async"
+                      className="block dark:hidden h-10 sm:h-12 lg:h-[54px] xl:h-[60px] w-auto object-contain select-none opacity-[0.88] mb-5 sm:mb-6 lg:mb-7"
+                    />
+                    <img
+                      src="/brand/norteia-mei-nome-branco.png"
+                      alt="Norteia MEI"
+                      decoding="async"
+                      className="hidden dark:block h-10 sm:h-12 lg:h-[54px] xl:h-[60px] w-auto object-contain select-none opacity-95 mb-5 sm:mb-6 lg:mb-7"
+                    />
 
-                  {/* Mostrador graduado com rosa dos ventos em silhueta */}
-                  <svg
-                    viewBox="0 0 160 160"
-                    className="absolute inset-0 w-full h-full text-ink"
-                    fill="none"
-                  >
-                    <circle
-                      cx="80"
-                      cy="80"
-                      r="74"
-                      className="stroke-accent/25"
-                      strokeWidth="1"
-                    />
-                    <circle
-                      cx="80"
-                      cy="80"
-                      r="56"
-                      className="stroke-ink/10"
-                      strokeWidth="1"
-                    />
-                    {COMPASS_DIAL_TICKS.map((deg) => {
-                      const isCardinal = deg % 90 === 0;
-                      const isDiagonal = deg % 45 === 0;
-                      return (
-                        <line
-                          key={deg}
-                          x1="80"
-                          y1={isCardinal ? "6" : isDiagonal ? "8" : "10"}
-                          x2="80"
-                          y2="14"
-                          className={
-                            isCardinal
-                              ? "stroke-accent/70"
-                              : isDiagonal
-                                ? "stroke-ink3/55"
-                                : "stroke-ink3/30"
-                          }
-                          strokeWidth={isCardinal ? "1.6" : "1"}
-                          transform={`rotate(${deg} 80 80)`}
+                    <h1 className="text-[32px] sm:text-[44px] lg:text-[48px] xl:text-[56px] leading-[1.08] font-semibold text-ink tracking-[-0.028em]">
+                      A Bússola que
+                      <br />
+                      faltava pro seu MEI.
+                    </h1>
+
+                    <p className="mt-4 sm:mt-5 text-[15px] sm:text-[17px] lg:text-[18px] leading-[1.55] text-ink2 max-w-[43ch]">
+                      Controle vendas, acerte no preço e mantenha o CNPJ em dia. Sem se perder na burocracia.
+                    </p>
+
+                    <div className="mt-7 sm:mt-8 w-full lg:w-auto flex flex-col items-start gap-3">
+                      {!prefersReducedMotion && (
+                        <div
+                          aria-hidden="true"
+                          className="w-full lg:w-52 h-[2.5px] rounded-full bg-slate-300/75 dark:bg-sunken overflow-hidden"
+                        >
+                          <span
+                            className="block h-full w-full origin-left bg-accent"
+                            style={{
+                              animation: `pilarProgress ${TEMPO_INTRO_MS}ms linear forwards`,
+                            }}
+                          />
+                        </div>
+                      )}
+
+                      <motion.button
+                        type="button"
+                        onClick={mostrarBussola}
+                        whileHover={
+                          prefersReducedMotion ? undefined : { y: -1, scale: 1.01 }
+                        }
+                        whileTap={
+                          prefersReducedMotion ? undefined : { scale: 0.985 }
+                        }
+                        className="btn btn-secondary hero-cta-glow w-full lg:w-auto justify-center min-h-[46px] px-5 rounded-[12px] text-[15px] font-medium inline-flex items-center gap-2.5 bg-white/95 dark:bg-[#142033]/75 dark:backdrop-blur-md"
+                      >
+                        <Compass
+                          className="w-[18px] h-[18px] text-accent relative z-10 shrink-0"
+                          aria-hidden="true"
                         />
-                      );
-                    })}
-                    {/* Estrela de 4 pontas da bússola atrás do medalhão */}
-                    <polygon
-                      points="80,22 86,74 138,80 86,86 80,138 74,86 22,80 74,74"
-                      className="fill-accent/10 stroke-accent/35"
-                      strokeWidth="1"
-                    />
-                  </svg>
+                        <span className="relative z-10">
+                          Explorar a bússola agora
+                        </span>
+                      </motion.button>
+                    </div>
+                  </div>
 
-                  {/* Marcadores cardeais N · L · S · O ao redor do aro (fundo transparente) */}
-                  <span className="absolute -top-3.5 left-1/2 -translate-x-1/2 text-[10px] font-bold tracking-wider text-pos leading-none">
-                    N
-                  </span>
-                  <span className="absolute top-1/2 -right-3.5 -translate-y-1/2 text-[10px] font-bold tracking-wider text-accent/85 leading-none">
-                    L
-                  </span>
-                  <span className="absolute -bottom-3.5 left-1/2 -translate-x-1/2 text-[10px] font-bold tracking-wider text-pos/85 leading-none">
-                    S
-                  </span>
-                  <span className="absolute top-1/2 -left-3.5 -translate-y-1/2 text-[10px] font-bold tracking-wider text-accent/85 leading-none">
-                    O
-                  </span>
-
-                  {/* Medalhão central com a marca */}
-                  <div
-                    className="relative z-10 w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-surface/95 flex items-center justify-center"
-                    style={{
-                      border: "1px solid var(--card-border)",
-                      boxShadow:
-                        "var(--card-highlight), 0 10px 28px rgba(0, 0, 0, 0.22)",
-                    }}
-                  >
-                    <img
-                      src="/brand/logo-icon-light.png"
-                      alt=""
-                      decoding="async"
-                      className="block dark:hidden w-14 h-14 sm:w-16 sm:h-16 object-contain opacity-95"
-                    />
-                    <img
-                      src="/brand/logo-icon-dark.png"
-                      alt=""
-                      decoding="async"
-                      className="hidden dark:block w-14 h-14 sm:w-16 sm:h-16 object-contain"
+                  {/* Coluna Direita (~45%): Bússola em destaque ampliado com anéis orbitais e halos */}
+                  <div className="lg:col-span-5 flex items-center justify-center">
+                    <IntroHeroCompass
+                      compassRef={introCompassRef}
+                      prefersReducedMotion={prefersReducedMotion}
                     />
                   </div>
-                </div>
-
-                <img
-                  src="/brand/norteia-mei-nome-branco.png"
-                  alt=""
-                  className="hidden dark:block h-28 w-auto object-contain opacity-95"
-                />
-                <img
-                  src="/brand/norteia-mei-nome.png"
-                  alt=""
-                  className="block dark:hidden h-28 w-auto object-contain opacity-95"
-                />
-                <div className="space-y-2 sm:space-y-4">
-                  <h1 className="text-[32px] sm:text-[46px] lg:text-[54px] leading-[1.08] font-semibold text-ink tracking-[-0.025em] max-w-[16ch] mx-auto">
-                    A Bússola que faltava pro seu MEI.
-                  </h1>
-                  <p className="text-[15px] sm:text-[19px] leading-relaxed text-ink2 max-w-[46ch] mx-auto">
-                    Controle vendas, acerte no preço e mantenha o CNPJ em dia
-                    <br />
-                    Sem se perder na burocracia.
-                  </p>
-                </div>
-
-                <div className="flex flex-col items-center gap-3.5 pt-1">
-                  {!prefersReducedMotion && (
-                    <div
-                      aria-hidden="true"
-                      className="w-44 sm:w-56 h-[2px] rounded-full bg-sunken overflow-hidden"
-                    >
-                      <span
-                        className="block h-full w-full origin-left bg-accent"
-                        style={{
-                          animation: `pilarProgress ${TEMPO_INTRO_MS}ms linear forwards`,
-                        }}
-                      />
-                    </div>
-                  )}
-
-                  <motion.button
-                    type="button"
-                    onClick={mostrarBussola}
-                    whileHover={
-                      prefersReducedMotion ? undefined : { y: -1, scale: 1.01 }
-                    }
-                    whileTap={
-                      prefersReducedMotion ? undefined : { scale: 0.985 }
-                    }
-                    className="btn btn-secondary hero-cta-glow min-h-[44px] px-5 text-body inline-flex items-center gap-2"
-                  >
-                    <Compass
-                      className="w-4 h-4 text-accent relative z-10"
-                      aria-hidden="true"
-                    />
-                    <span className="relative z-10">
-                      Explorar a bússola agora
-                    </span>
-                  </motion.button>
                 </div>
               </motion.div>
             ) : (
@@ -1546,7 +1375,7 @@ export function LandingPage() {
                               ? { duration: 0.15 }
                               : { duration: 0.5, ease: [0.16, 1, 0.3, 1] }
                           }
-                          className="shrink-0 z-20"
+                          className="shrink-0 z-10"
                         >
                           <motion.div
                             style={{
@@ -1560,6 +1389,7 @@ export function LandingPage() {
                               direcaoAtiva={direcaoAtiva}
                               activeConfig={activeConfig}
                               activeTilt={activeTilt}
+                              prefersReducedMotion={prefersReducedMotion}
                               isInteracting={Boolean(tiltOverride)}
                               onActivate={ativarDirecao}
                               onMouseEnter={() => setHoveringCompass(true)}
@@ -1674,7 +1504,7 @@ export function LandingPage() {
                             ? { duration: 0.15 }
                             : { duration: 0.5, ease: [0.16, 1, 0.3, 1] }
                         }
-                        className="shrink-0 z-20 flex justify-center"
+                        className="shrink-0 z-10 flex justify-center"
                       >
                         <motion.div
                           style={{
@@ -1688,6 +1518,7 @@ export function LandingPage() {
                             direcaoAtiva={direcaoAtiva}
                             activeConfig={activeConfig}
                             activeTilt={activeTilt}
+                            prefersReducedMotion={prefersReducedMotion}
                             isInteracting={Boolean(tiltOverride)}
                             modoDetalhe
                             onActivate={ativarDirecao}
@@ -1713,6 +1544,7 @@ export function LandingPage() {
                     direcaoAtiva={direcaoAtiva}
                     activeConfig={activeConfig}
                     activeTilt={activeTilt}
+                    prefersReducedMotion={prefersReducedMotion}
                     isInteracting={gyroAtivo}
                     modoDetalhe={modoDetalhe}
                     onActivate={ativarDirecao}
@@ -1741,7 +1573,7 @@ export function LandingPage() {
                   <div
                     role="tablist"
                     aria-label="Pontos cardeais do Norteia MEI"
-                    className="grid grid-cols-4 gap-1.5 w-full mt-2 sm:mt-3"
+                    className="relative z-20 grid grid-cols-4 gap-1.5 w-full mt-2 sm:mt-3"
                   >
                     {[
                       { dir: "north", sigla: "N", label: "Teto" },
@@ -1806,7 +1638,7 @@ export function LandingPage() {
                     id="painel-cardeal-ativo"
                     role="tabpanel"
                     aria-labelledby={`tab-cardeal-${direcaoAtiva}`}
-                    className="w-full min-h-[220px] sm:min-h-[224px] touch-pan-y"
+                    className="relative z-20 w-full min-h-[220px] sm:min-h-[224px] touch-pan-y"
                     onTouchStart={handleMobileTouchStart}
                     onTouchEnd={handleMobileTouchEnd}
                     onTouchCancel={handleMobileTouchCancel}
@@ -2060,12 +1892,321 @@ function CardinalDetailPanel({
   );
 }
 
+/** Mostrador orbital SVG compartilhado entre a bússola da Intro e a bússola principal da Landing Page. */
+function CompassOrbitalDialSvg({
+  prefersReducedMotion = false,
+  showLetters = true,
+  extendedHairlines = false,
+  activeDirection = null,
+}) {
+  const uid = useId();
+  const dotLightId = `${uid}-dot-light`;
+  const dotDarkId = `${uid}-dot-dark`;
+  const diagonalDots = [
+    { cx: 321.8, cy: 118.2 },
+    { cx: 321.8, cy: 321.8 },
+    { cx: 118.2, cy: 321.8 },
+    { cx: 118.2, cy: 118.2 },
+  ];
+  const radialHairlines = [30, 60, 120, 150, 210, 240, 300, 330];
+  const cardinalNeedles = [
+    { deg: 0, dir: "north", tone: "pos" },
+    { deg: 90, dir: "east", tone: "accent" },
+    { deg: 180, dir: "south", tone: "pos" },
+    { deg: 270, dir: "west", tone: "accent" },
+  ];
+
+  return (
+    <svg
+      viewBox="0 0 440 440"
+      className="pointer-events-none absolute inset-0 w-full h-full overflow-visible"
+      fill="none"
+    >
+      <defs>
+        <radialGradient id={dotLightId} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#FEF3C7" stopOpacity="0.95" />
+          <stop offset="35%" stopColor="#F59E0B" stopOpacity="0.65" />
+          <stop offset="70%" stopColor="#FBBF24" stopOpacity="0.22" />
+          <stop offset="100%" stopColor="#FBBF24" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id={dotDarkId} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.95" />
+          <stop offset="35%" stopColor="#BAE6FD" stopOpacity="0.65" />
+          <stop offset="70%" stopColor="#38BDF8" stopOpacity="0.22" />
+          <stop offset="100%" stopColor="#38BDF8" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+
+      {/* Linhas radiais estendidas sutis */}
+      {radialHairlines.map((deg) => (
+        <line
+          key={`hair-${deg}`}
+          x1="220"
+          y1={extendedHairlines ? "0" : "14"}
+          x2="220"
+          y2="34"
+          transform={`rotate(${deg} 220 220)`}
+          className="stroke-slate-400/25 dark:stroke-sky-300/20"
+          strokeWidth="0.7"
+        />
+      ))}
+      {[45, 135, 225, 315].map((deg) => (
+        <line
+          key={`diag-hair-${deg}`}
+          x1="220"
+          y1={extendedHairlines ? "-24" : "10"}
+          x2="220"
+          y2={extendedHairlines ? "24" : "30"}
+          transform={`rotate(${deg} 220 220)`}
+          className="stroke-slate-400/20 dark:stroke-sky-300/15"
+          strokeWidth="0.7"
+        />
+      ))}
+
+      {/* Anéis orbitais concêntricos */}
+      <circle
+        cx="220"
+        cy="220"
+        r="196"
+        className="stroke-slate-400/35 dark:stroke-sky-300/30"
+        strokeWidth="0.9"
+      />
+      <circle
+        cx="220"
+        cy="220"
+        r="186"
+        className="stroke-slate-500/40 dark:stroke-slate-200/35"
+        strokeWidth="1"
+      />
+      <circle
+        cx="220"
+        cy="220"
+        r="174"
+        className="stroke-slate-400/30 dark:stroke-slate-300/25"
+        strokeWidth="0.75"
+      />
+      <circle
+        cx="220"
+        cy="220"
+        r="150"
+        className="stroke-amber-600/25 dark:stroke-sky-300/25"
+        strokeWidth="0.8"
+      />
+      <circle
+        cx="220"
+        cy="220"
+        r="138"
+        className="stroke-slate-400/30 dark:stroke-slate-300/20"
+        strokeWidth="0.75"
+        strokeDasharray="3 5"
+      />
+
+      {/* Escala fina de graus com rotação orbital contínua sutil */}
+      <motion.g
+        style={{ transformOrigin: "220px 220px" }}
+        animate={prefersReducedMotion ? undefined : { rotate: 360 }}
+        transition={
+          prefersReducedMotion
+            ? undefined
+            : { duration: 240, repeat: Infinity, ease: "linear" }
+        }
+      >
+        {INTRO_FINE_TICKS.map((deg) => {
+          const major = deg % 30 === 0;
+          const mid = deg % 15 === 0;
+          return (
+            <line
+              key={deg}
+              x1="220"
+              y1={major ? "34" : mid ? "37" : "39"}
+              x2="220"
+              y2="45"
+              transform={`rotate(${deg} 220 220)`}
+              className={
+                major
+                  ? "stroke-slate-500/55 dark:stroke-slate-200/50"
+                  : "stroke-slate-400/35 dark:stroke-sky-200/25"
+              }
+              strokeWidth={major ? "1.1" : "0.7"}
+            />
+          );
+        })}
+      </motion.g>
+
+      {/* Pontas externas e triângulos indicadores nos 4 eixos cardeais */}
+      {cardinalNeedles.map(({ deg, dir, tone }) => {
+        const isActive = activeDirection === dir;
+        const outerCls = isActive
+          ? tone === "pos"
+            ? "fill-pos/30 stroke-pos"
+            : "fill-accent/30 stroke-accent"
+          : "fill-slate-500/25 stroke-slate-600/50 dark:fill-sky-200/20 dark:stroke-slate-200/55";
+        const innerCls = isActive
+          ? tone === "pos"
+            ? "fill-pos"
+            : "fill-accent"
+          : "fill-slate-600/65 dark:fill-slate-200/70";
+        return (
+          <g key={`card-needle-${deg}`} transform={`rotate(${deg} 220 220)`}>
+            <polygon
+              points="220,10 214.5,26 225.5,26"
+              className={`${outerCls} transition-colors duration-300`}
+              strokeWidth="0.85"
+            />
+            <polygon
+              points="220,47 217,52.5 223,52.5"
+              className={`${innerCls} transition-colors duration-300`}
+            />
+          </g>
+        );
+      })}
+
+      {/* Letras cardeais estacionárias N · L · S · O (usadas na Intro; na Landing são botões interativos) */}
+      {showLetters && (
+        <>
+          <text
+            x="220"
+            y="62"
+            textAnchor="middle"
+            dominantBaseline="central"
+            className="fill-slate-700/85 dark:fill-slate-200/85 text-[13px] font-semibold tracking-wider"
+          >
+            N
+          </text>
+          <text
+            x="378"
+            y="220"
+            textAnchor="middle"
+            dominantBaseline="central"
+            className="fill-slate-700/85 dark:fill-slate-200/85 text-[13px] font-semibold tracking-wider"
+          >
+            L
+          </text>
+          <text
+            x="220"
+            y="378"
+            textAnchor="middle"
+            dominantBaseline="central"
+            className="fill-slate-700/85 dark:fill-slate-200/85 text-[13px] font-semibold tracking-wider"
+          >
+            S
+          </text>
+          <text
+            x="62"
+            y="220"
+            textAnchor="middle"
+            dominantBaseline="central"
+            className="fill-slate-700/85 dark:fill-slate-200/85 text-[13px] font-semibold tracking-wider"
+          >
+            O
+          </text>
+        </>
+      )}
+
+      {/* 4 pontos luminosos sutis nas diagonais (NE, SE, SO, NO) */}
+      <g className="opacity-95 dark:opacity-0">
+        {diagonalDots.map((dot, idx) => (
+          <g key={`dot-light-${idx}`}>
+            <circle cx={dot.cx} cy={dot.cy} r="13" fill={`url(#${dotLightId})`} />
+            <circle cx={dot.cx} cy={dot.cy} r="3" fill="#F59E0B" />
+            <circle cx={dot.cx} cy={dot.cy} r="1.4" fill="#FFFBEB" />
+          </g>
+        ))}
+      </g>
+      <g className="opacity-0 dark:opacity-95">
+        {diagonalDots.map((dot, idx) => (
+          <g key={`dot-dark-${idx}`}>
+            <circle cx={dot.cx} cy={dot.cy} r="13" fill={`url(#${dotDarkId})`} />
+            <circle cx={dot.cx} cy={dot.cy} r="3" fill="#E0F2FE" />
+            <circle cx={dot.cx} cy={dot.cy} r="1.4" fill="#FFFFFF" />
+          </g>
+        ))}
+      </g>
+    </svg>
+  );
+}
+
+/** Bússola orbital em destaque na coluna direita da tela introdutória (Split Hero). */
+function IntroHeroCompass({ compassRef, prefersReducedMotion }) {
+  return (
+    <div
+      ref={compassRef}
+      aria-hidden="true"
+      className="relative w-[256px] h-[256px] sm:w-[320px] sm:h-[320px] lg:w-[390px] lg:h-[390px] xl:w-[436px] xl:h-[436px] flex items-center justify-center select-none shrink-0"
+    >
+      {/* Atmosfera ao redor da bússola — Modo Claro (Halo Solar difuso) */}
+      <div className="block dark:hidden pointer-events-none absolute inset-0">
+        <div
+          className="absolute -inset-[8%] rounded-full"
+          style={{
+            background:
+              "radial-gradient(circle, rgba(254, 243, 199, 0.86) 0%, rgba(253, 230, 138, 0.42) 44%, rgba(186, 230, 253, 0.18) 64%, transparent 76%)",
+          }}
+        />
+        <div
+          className="absolute -inset-[22%] rounded-full blur-[6px]"
+          style={{
+            background:
+              "radial-gradient(circle, transparent 44%, rgba(253, 230, 138, 0.24) 52%, rgba(186, 230, 253, 0.34) 59%, rgba(252, 211, 77, 0.26) 65%, transparent 73%)",
+          }}
+        />
+      </div>
+
+      {/* Atmosfera ao redor da bússola — Modo Escuro (Brilho orbital integrado à Aurora) */}
+      <div className="hidden dark:block pointer-events-none absolute inset-0">
+        <div
+          className="absolute -inset-[10%] rounded-full"
+          style={{
+            background:
+              "radial-gradient(circle, rgba(14, 116, 144, 0.28) 0%, rgba(61, 190, 139, 0.14) 46%, rgba(125, 211, 252, 0.10) 62%, transparent 76%)",
+          }}
+        />
+        <div
+          className="absolute -inset-[18%] rounded-full blur-[4px]"
+          style={{
+            background:
+              "radial-gradient(circle, transparent 48%, rgba(56, 189, 248, 0.14) 56%, rgba(226, 232, 240, 0.24) 60.5%, rgba(61, 190, 139, 0.15) 65%, transparent 72%)",
+          }}
+        />
+      </div>
+
+      {/* Anéis orbitais, escala de graus, cardeais N/L/S/O e 4 pontos diagonais luminosos */}
+      <CompassOrbitalDialSvg
+        prefersReducedMotion={prefersReducedMotion}
+        showLetters
+        extendedHairlines
+      />
+
+      {/* Miolo da Bússola fiel ao logo oficial */}
+      <div className="relative z-10 w-[53%] h-[53%] rounded-full flex items-center justify-center bg-gradient-to-b from-white via-[#F8FAFC] to-[#EAEFF5] dark:from-[#16243B]/95 dark:via-[#0D1728]/96 dark:to-[#08101E]/98 dark:backdrop-blur-md border border-white/95 dark:border-sky-300/30 shadow-[0_18px_38px_rgba(15,23,42,0.13),0_4px_12px_rgba(217,119,6,0.09),inset_0_2px_3px_rgba(255,255,255,1),inset_0_-4px_10px_rgba(148,163,184,0.24)] dark:shadow-[0_22px_48px_rgba(2,6,18,0.78),0_0_28px_rgba(56,189,248,0.15),inset_0_1.5px_1px_rgba(226,232,240,0.28),inset_0_-4px_12px_rgba(2,6,23,0.75)]">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-[6.5%] rounded-full border border-slate-200/85 dark:border-sky-200/15 shadow-[inset_0_1px_2px_rgba(255,255,255,0.9)] dark:shadow-none"
+        />
+        <img
+          src="/brand/logo-icon-light.png"
+          alt=""
+          decoding="async"
+          className="block dark:hidden relative z-10 w-[76%] h-[76%] object-contain opacity-90"
+        />
+        <img
+          src="/brand/logo-icon-dark.png"
+          alt=""
+          decoding="async"
+          className="hidden dark:block relative z-10 w-[76%] h-[76%] object-contain drop-shadow-[0_2px_14px_rgba(125,211,252,0.22)]"
+        />
+      </div>
+    </div>
+  );
+}
+
 /** Disco central da Bússola 3D Tátil com anéis, marcadores cardeais e resposta ao mouse ou giroscópio. */
 function CompassStage({
   wrapperRef = null,
   direcaoAtiva,
   activeConfig,
   activeTilt,
+  prefersReducedMotion = false,
   isInteracting = false,
   modoDetalhe = false,
   onActivate,
@@ -2074,13 +2215,17 @@ function CompassStage({
   onMouseLeave,
   sizeClass = "w-[320px] h-[320px] xl:w-[370px] xl:h-[370px]",
 }) {
+  const haloUid = useId();
+  const haloSkyId = `${haloUid}-halo-sky`;
+  const haloChampagneId = `${haloUid}-halo-champagne`;
+
   return (
     <div
       ref={wrapperRef}
       onMouseEnter={onMouseEnter}
       onMouseMove={onMouseMove}
       onMouseLeave={onMouseLeave}
-      className={`relative flex items-center justify-center select-none ${sizeClass} ${
+      className={`relative z-10 flex items-center justify-center select-none ${sizeClass} ${
         onMouseMove ? "cursor-grab active:cursor-grabbing" : ""
       }`}
       style={{
@@ -2088,6 +2233,84 @@ function CompassStage({
         transformStyle: "preserve-3d",
       }}
     >
+      {/* Halo circular acoplado 1:1 ao container de movimento da bússola (atrás dos cards em -z-10) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 -z-10 w-[124%] h-[124%]"
+      >
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{
+            duration: prefersReducedMotion ? 0.2 : 0.6,
+            delay: prefersReducedMotion ? 0 : 0.18,
+            ease: [0.16, 1, 0.3, 1],
+          }}
+          className="relative w-full h-full"
+        >
+          {/* Modo Escuro: Anel oco luminoso em esmeralda, ciano e prateado */}
+          <div
+            className="hidden dark:block absolute inset-0 rounded-full blur-[8px]"
+            style={{
+              background:
+                "radial-gradient(circle, transparent 0%, transparent 46%, rgba(16, 185, 129, 0.16) 54%, rgba(56, 189, 248, 0.24) 61%, rgba(226, 232, 240, 0.14) 65%, transparent 74%)",
+            }}
+          />
+          <div
+            className="hidden dark:block absolute inset-0 rounded-full blur-[2px] opacity-80"
+            style={{
+              background:
+                "conic-gradient(from 0deg, rgba(226, 232, 240, 0.22) 0deg, rgba(56, 189, 248, 0.26) 70deg, rgba(16, 185, 129, 0.22) 150deg, rgba(226, 232, 240, 0.24) 225deg, rgba(56, 189, 248, 0.22) 300deg, rgba(226, 232, 240, 0.22) 360deg)",
+              maskImage:
+                "radial-gradient(circle, transparent 56%, rgba(0,0,0,0.5) 60%, black 64.5%, rgba(0,0,0,0.45) 68.5%, transparent 71.5%)",
+              WebkitMaskImage:
+                "radial-gradient(circle, transparent 56%, rgba(0,0,0,0.5) 60%, black 64.5%, rgba(0,0,0,0.45) 68.5%, transparent 71.5%)",
+            }}
+          />
+
+          {/* Modo Claro: Halo Solar concêntrico (azul-celeste -> dourado-champanhe + 5 anéis ópticos) */}
+          <div className="block dark:hidden absolute inset-0">
+            <div
+              className="absolute inset-0 rounded-full blur-[2.5px]"
+              style={{
+                background:
+                  "radial-gradient(circle, rgba(255, 255, 255, 0) 53%, rgba(186, 230, 253, 0.29) 58.5%, rgba(147, 197, 253, 0.27) 61.5%, rgba(255, 255, 255, 0.58) 64%, rgba(253, 230, 138, 0.45) 66.5%, rgba(252, 211, 77, 0.27) 69%, transparent 72.5%)",
+              }}
+            />
+            <div
+              className="absolute inset-0 rounded-full blur-[2px] opacity-70"
+              style={{
+                background:
+                  "conic-gradient(from 0deg, rgba(253, 230, 138, 0.46) 0deg, rgba(255, 255, 255, 0.54) 50deg, rgba(186, 230, 253, 0.34) 120deg, rgba(253, 230, 138, 0.36) 185deg, rgba(255, 255, 255, 0.50) 245deg, rgba(186, 230, 253, 0.40) 310deg, rgba(253, 230, 138, 0.46) 360deg)",
+                maskImage:
+                  "radial-gradient(circle, transparent 56%, rgba(0,0,0,0.5) 60%, black 64.5%, rgba(0,0,0,0.5) 68.5%, transparent 71.5%)",
+                WebkitMaskImage:
+                  "radial-gradient(circle, transparent 56%, rgba(0,0,0,0.5) 60%, black 64.5%, rgba(0,0,0,0.5) 68.5%, transparent 71.5%)",
+              }}
+            />
+            <svg viewBox="0 0 740 740" className="absolute inset-0 w-full h-full" fill="none">
+              <defs>
+                <linearGradient id={haloSkyId} x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="rgba(147, 197, 253, 0.30)" />
+                  <stop offset="50%" stopColor="rgba(186, 230, 253, 0.36)" />
+                  <stop offset="100%" stopColor="rgba(147, 197, 253, 0.24)" />
+                </linearGradient>
+                <linearGradient id={haloChampagneId} x1="100%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stopColor="rgba(252, 211, 77, 0.34)" />
+                  <stop offset="50%" stopColor="rgba(253, 230, 138, 0.42)" />
+                  <stop offset="100%" stopColor="rgba(245, 158, 11, 0.28)" />
+                </linearGradient>
+              </defs>
+              <circle cx="370" cy="370" r="214" stroke={`url(#${haloSkyId})`} strokeWidth="0.95" />
+              <circle cx="370" cy="370" r="224" stroke={`url(#${haloSkyId})`} strokeWidth="1.05" />
+              <circle cx="370" cy="370" r="235" stroke={`url(#${haloSkyId})`} strokeWidth="0.9" />
+              <circle cx="370" cy="370" r="248" stroke={`url(#${haloChampagneId})`} strokeWidth="1.1" />
+              <circle cx="370" cy="370" r="258" stroke={`url(#${haloChampagneId})`} strokeWidth="0.85" strokeDasharray="4 6" />
+            </svg>
+          </div>
+        </motion.div>
+      </div>
+
       {/* Aura radial suave ao redor da bússola */}
       <div
         aria-hidden="true"
@@ -2097,28 +2320,12 @@ function CompassStage({
         }}
       />
 
-      {/* Anel externo e retículos concêntricos */}
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 rounded-full border border-accent/25 pointer-events-none"
-      />
-      <div
-        aria-hidden="true"
-        className="absolute inset-5 sm:inset-6 rounded-full border border-ink/10 pointer-events-none"
-      />
-      <div
-        aria-hidden="true"
-        className="absolute inset-11 sm:inset-14 rounded-full border border-accent/20 pointer-events-none"
-      />
-
-      {/* Linhas de mira em cruz */}
-      <div
-        aria-hidden="true"
-        className="absolute w-[82%] h-px bg-ink/[0.06] pointer-events-none"
-      />
-      <div
-        aria-hidden="true"
-        className="absolute h-[82%] w-px bg-ink/[0.06] pointer-events-none"
+      {/* Mostrador orbital unificado (anéis concêntricos, escala de graus, ponteiros cardeais e 4 pontos diagonais) */}
+      <CompassOrbitalDialSvg
+        prefersReducedMotion={prefersReducedMotion}
+        showLetters={false}
+        extendedHairlines={false}
+        activeDirection={direcaoAtiva}
       />
 
       {/* Marcador NORTE (N) */}
@@ -2130,24 +2337,17 @@ function CompassStage({
         onClick={() => onActivate("north")}
         aria-pressed={direcaoAtiva === "north"}
         aria-label="Focar Norte: Termômetro do Teto Anual"
-        className="absolute -top-1 left-1/2 -translate-x-1/2 z-30 min-w-[40px] min-h-[40px] flex flex-col items-center justify-center group cursor-pointer transition-transform hover:scale-125 focus:outline-none focus-visible:ring-2 focus-visible:ring-pos rounded"
+        className="absolute top-[14.1%] left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 min-w-[36px] min-h-[36px] flex items-center justify-center group cursor-pointer transition-transform hover:scale-125 focus:outline-none focus-visible:ring-2 focus-visible:ring-pos rounded"
       >
         <span
-          className={`text-sm sm:text-base font-bold transition-all ${
+          className={`text-xs sm:text-[13px] font-semibold tracking-wider leading-none transition-all ${
             direcaoAtiva === "north"
               ? "text-pos drop-shadow-[0_0_8px_rgb(var(--pos)/0.6)]"
-              : "text-ink3 group-hover:text-pos"
+              : "text-slate-700/85 dark:text-slate-200/85 group-hover:text-pos"
           }`}
         >
           N
         </span>
-        <span
-          className={`w-1.5 h-1.5 rounded-full mt-0.5 transition-all ${
-            direcaoAtiva === "north"
-              ? "bg-pos shadow-[0_0_8px_rgb(var(--pos))]"
-              : "bg-pos/40"
-          }`}
-        />
       </button>
 
       {/* Marcador LESTE (L) */}
@@ -2159,20 +2359,13 @@ function CompassStage({
         onClick={() => onActivate("east")}
         aria-pressed={direcaoAtiva === "east"}
         aria-label="Focar Leste: Guia DAS do mês"
-        className="absolute -right-1 top-1/2 -translate-y-1/2 z-30 min-w-[40px] min-h-[40px] flex items-center justify-center gap-1 group cursor-pointer transition-transform hover:scale-125 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"
+        className="absolute right-[14.1%] top-1/2 translate-x-1/2 -translate-y-1/2 z-30 min-w-[36px] min-h-[36px] flex items-center justify-center group cursor-pointer transition-transform hover:scale-125 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"
       >
         <span
-          className={`w-1.5 h-1.5 rounded-full transition-all ${
-            direcaoAtiva === "east"
-              ? "bg-accent shadow-[0_0_8px_rgb(var(--accent))]"
-              : "bg-accent/40"
-          }`}
-        />
-        <span
-          className={`text-sm sm:text-base font-bold transition-all ${
+          className={`text-xs sm:text-[13px] font-semibold tracking-wider leading-none transition-all ${
             direcaoAtiva === "east"
               ? "text-accent drop-shadow-[0_0_8px_rgb(var(--accent)/0.6)]"
-              : "text-ink3 group-hover:text-accent"
+              : "text-slate-700/85 dark:text-slate-200/85 group-hover:text-accent"
           }`}
         >
           L
@@ -2188,20 +2381,13 @@ function CompassStage({
         onClick={() => onActivate("south")}
         aria-pressed={direcaoAtiva === "south"}
         aria-label="Focar Sul: Preço certo, sem prejuízo"
-        className="absolute -bottom-1 left-1/2 -translate-x-1/2 z-30 min-w-[40px] min-h-[40px] flex flex-col items-center justify-center group cursor-pointer transition-transform hover:scale-125 focus:outline-none focus-visible:ring-2 focus-visible:ring-pos rounded"
+        className="absolute bottom-[14.1%] left-1/2 -translate-x-1/2 translate-y-1/2 z-30 min-w-[36px] min-h-[36px] flex items-center justify-center group cursor-pointer transition-transform hover:scale-125 focus:outline-none focus-visible:ring-2 focus-visible:ring-pos rounded"
       >
         <span
-          className={`w-1.5 h-1.5 rounded-full mb-0.5 transition-all ${
-            direcaoAtiva === "south"
-              ? "bg-pos shadow-[0_0_8px_rgb(var(--pos))]"
-              : "bg-pos/40"
-          }`}
-        />
-        <span
-          className={`text-sm sm:text-base font-bold transition-all ${
+          className={`text-xs sm:text-[13px] font-semibold tracking-wider leading-none transition-all ${
             direcaoAtiva === "south"
               ? "text-pos drop-shadow-[0_0_8px_rgb(var(--pos)/0.6)]"
-              : "text-ink3 group-hover:text-pos"
+              : "text-slate-700/85 dark:text-slate-200/85 group-hover:text-pos"
           }`}
         >
           S
@@ -2217,31 +2403,23 @@ function CompassStage({
         onClick={() => onActivate("west")}
         aria-pressed={direcaoAtiva === "west"}
         aria-label="Focar Oeste: Resultado do mês"
-        className="absolute -left-1 top-1/2 -translate-y-1/2 z-30 min-w-[40px] min-h-[40px] flex items-center justify-center gap-1 group cursor-pointer transition-transform hover:scale-125 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"
+        className="absolute left-[14.1%] top-1/2 -translate-x-1/2 -translate-y-1/2 z-30 min-w-[36px] min-h-[36px] flex items-center justify-center group cursor-pointer transition-transform hover:scale-125 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"
       >
         <span
-          className={`text-sm sm:text-base font-bold transition-all ${
+          className={`text-xs sm:text-[13px] font-semibold tracking-wider leading-none transition-all ${
             direcaoAtiva === "west"
               ? "text-accent drop-shadow-[0_0_8px_rgb(var(--accent)/0.6)]"
-              : "text-ink3 group-hover:text-accent"
+              : "text-slate-700/85 dark:text-slate-200/85 group-hover:text-accent"
           }`}
         >
           O
         </span>
-        <span
-          className={`w-1.5 h-1.5 rounded-full transition-all ${
-            direcaoAtiva === "west"
-              ? "bg-accent shadow-[0_0_8px_rgb(var(--accent))]"
-              : "bg-accent/40"
-          }`}
-        />
       </button>
 
-      {/* Prato 3D Tátil da Bússola (Alvo de inclinação) */}
+      {/* Prato 3D Tátil da Bússola (Alvo de inclinação e sombra dinâmica preservadas) */}
       <div
-        className="relative z-20 w-[78%] h-[78%] rounded-full flex items-center justify-center bg-surface/95 will-change-transform"
+        className="relative z-20 w-[55%] h-[55%] rounded-full flex items-center justify-center bg-gradient-to-b from-white via-[#F8FAFC] to-[#EAEFF5] dark:from-[#16243B]/95 dark:via-[#0D1728]/96 dark:to-[#08101E]/98 dark:backdrop-blur-md border border-white/95 dark:border-sky-300/30 will-change-transform"
         style={{
-          border: "1px solid var(--card-border)",
           boxShadow: `var(--card-highlight), 0 12px 36px rgba(0, 0, 0, 0.35), 0 0 24px ${activeConfig.glowVar}`,
           transition: isInteracting
             ? "transform 0.12s ease-out, box-shadow 0.3s ease"
@@ -2251,7 +2429,7 @@ function CompassStage({
       >
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 rounded-full border border-ink/10 opacity-70"
+          className="pointer-events-none absolute inset-[6.5%] rounded-full border border-slate-200/85 dark:border-sky-200/15 shadow-[inset_0_1px_2px_rgba(255,255,255,0.9)] dark:shadow-none"
         />
         <div
           aria-hidden="true"
@@ -2266,13 +2444,13 @@ function CompassStage({
           src="/brand/logo-icon-light.png"
           alt="Bússola Norteia MEI"
           decoding="async"
-          className="block dark:hidden w-[86%] h-[86%] object-contain relative z-10 pointer-events-none select-none opacity-95"
+          className="block dark:hidden w-[76%] h-[76%] object-contain relative z-10 pointer-events-none select-none opacity-90"
         />
         <img
           src="/brand/logo-icon-dark.png"
           alt="Bússola Norteia MEI"
           decoding="async"
-          className="hidden dark:block w-[86%] h-[86%] object-contain relative z-10 pointer-events-none select-none drop-shadow-[0_2px_18px_rgb(var(--pos)/0.25)]"
+          className="hidden dark:block w-[76%] h-[76%] object-contain relative z-10 pointer-events-none select-none drop-shadow-[0_2px_18px_rgb(var(--pos)/0.25)]"
         />
       </div>
     </div>
