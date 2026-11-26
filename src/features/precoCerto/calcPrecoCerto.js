@@ -111,11 +111,9 @@ export const OPCOES_ESFORCO = [
 
 export const PRESETS_TEMPO = [
   { id: '30m', label: '30 min', horas: 0, minutos: 30 },
-  { id: '45m', label: '45 min', horas: 0, minutos: 45 },
   { id: '1h', label: '1h', horas: 1, minutos: 0 },
   { id: '1h30', label: '1h 30m', horas: 1, minutos: 30 },
   { id: '2h', label: '2h', horas: 2, minutos: 0 },
-  { id: '4h', label: '4h', horas: 4, minutos: 0 },
 ];
 
 export const PRESETS_TAXAS = [

@@ -15,6 +15,7 @@ import {
   Edit3,
   ArrowRight,
   ArrowLeft,
+  ChevronDown,
   Search,
   Sparkles,
   Tag,
@@ -331,10 +332,17 @@ export function PrecoCertoPage() {
   const prefersReducedMotion = useReducedMotion();
 
   const abaUrl = searchParams.get("aba");
+  const novoUrl = searchParams.get("novo");
+  const rascunhoInicialRef = useRef(
+    novoUrl === "1" ? null : repository.getPrecoCertoRascunho(),
+  );
   const [abaAtiva, setAbaAtiva] = useState(
     abaUrl === "salvos" ? "salvos" : "calcular",
   );
-  const [passo, setPasso] = useState(1); // 1..4 ou 5 (resultado completo)
+  const [passo, setPasso] = useState(() => {
+    const p = rascunhoInicialRef.current?.passo;
+    return p >= 1 && p <= 5 ? p : 1;
+  }); // 1..4 ou 5 (resultado completo)
   const [direcaoPasso, setDirecaoPasso] = useState(1);
   const [ajudaAberta, setAjudaAberta] = useState(null);
   const [exemplosAberto, setExemplosAberto] = useState(false);
@@ -342,7 +350,10 @@ export function PrecoCertoPage() {
   const [avisoDemoSalvo, setAvisoDemoSalvo] = useState(false);
   const [destacarMinimo, setDestacarMinimo] = useState(false);
   const [compDestaque, setCompDestaque] = useState(null);
-  const [testeHojeAberto, setTesteHojeAberto] = useState(false);
+  const [usuarioInteragiu, setUsuarioInteragiu] = useState(() =>
+    Boolean(rascunhoInicialRef.current?.form),
+  );
+  const [esforcoAvancadoAberto, setEsforcoAvancadoAberto] = useState(false);
   const [mercadoAberto, setMercadoAberto] = useState(false);
   const [ultimoRascunhoLimpo, setUltimoRascunhoLimpo] = useState(null);
 
@@ -371,13 +382,29 @@ export function PrecoCertoPage() {
 
   const matInputRefs = useRef({});
 
-  // Estado do formulário inicia limpo a cada carregamento da página
-  const [form, setForm] = useState(() => criarEstadoInicial());
+  // Restaura rascunho salvo no dispositivo (se houver) para evitar perda no reload mobile
+  const [form, setForm] = useState(() => {
+    const salvo = rascunhoInicialRef.current?.form;
+    if (salvo && typeof salvo === "object") {
+      return {
+        ...criarEstadoInicial(),
+        ...salvo,
+        itensMaterial:
+          Array.isArray(salvo.itensMaterial) && salvo.itensMaterial.length > 0
+            ? salvo.itensMaterial
+            : [{ id: uid("mat"), nome: "", valor: "" }],
+        precosMercado:
+          Array.isArray(salvo.precosMercado) && salvo.precosMercado.length === 3
+            ? salvo.precosMercado
+            : ["", "", ""],
+      };
+    }
+    return criarEstadoInicial();
+  });
 
-  // Marca o selo "Novo" como visto e limpa eventual rascunho antigo no localStorage
+  // Marca o selo "Novo" como visto
   useEffect(() => {
     repository.setPrecoCertoNovoVisto(true);
-    repository.setPrecoCertoRascunho(null);
   }, []);
 
   // Sincroniza parâmetros da URL (?aba=salvos ou ?aba=calcular&novo=1)
@@ -391,6 +418,10 @@ export function PrecoCertoPage() {
       if (novoParam === "1") {
         const limpo = criarEstadoInicial();
         setForm(limpo);
+        repository.setPrecoCertoRascunho(null);
+        setUsuarioInteragiu(false);
+        setEsforcoAvancadoAberto(false);
+        setMercadoAberto(false);
         setDirecaoPasso(-1);
         setPasso(1);
         setSearchParams({ aba: "calcular" }, { replace: true });
@@ -399,6 +430,7 @@ export function PrecoCertoPage() {
   }, [searchParams, setSearchParams]);
 
   const atualizarCampo = useCallback((campo, valor) => {
+    setUsuarioInteragiu(true);
     setForm((prev) => ({ ...prev, [campo]: valor }));
   }, []);
 
@@ -596,9 +628,21 @@ export function PrecoCertoPage() {
         irParaPassoComDirecao(2);
         return;
       }
-      if (num === 5 && resultado.erros.taxasLucro) {
-        toast(resultado.erros.taxasLucro);
-        return;
+      if (num === 5) {
+        if (resultado.erros.rendimento) {
+          toast(resultado.erros.rendimento);
+          irParaPassoComDirecao(2);
+          return;
+        }
+        if (resultado.erros.tempo || resultado.erros.valorHora) {
+          toast(resultado.erros.tempo || resultado.erros.valorHora);
+          irParaPassoComDirecao(3);
+          return;
+        }
+        if (resultado.erros.taxasLucro) {
+          toast(resultado.erros.taxasLucro);
+          return;
+        }
       }
       irParaPassoComDirecao(num);
     },
@@ -606,6 +650,9 @@ export function PrecoCertoPage() {
       form.semMaterial,
       atualizarCampo,
       irParaPassoComDirecao,
+      resultado.erros.rendimento,
+      resultado.erros.tempo,
+      resultado.erros.valorHora,
       resultado.erros.taxasLucro,
       toast,
     ],
@@ -614,6 +661,7 @@ export function PrecoCertoPage() {
   // Gerenciamento de itens de material (Passo 2)
   const adicionarItemMaterial = useCallback(
     (nomeInicial = "", focarValor = false) => {
+      setUsuarioInteragiu(true);
       const novoId = uid("mat");
       let targetId = novoId;
       setForm((prev) => {
@@ -650,6 +698,7 @@ export function PrecoCertoPage() {
   );
 
   const atualizarItemMaterial = useCallback((id, campo, valor) => {
+    setUsuarioInteragiu(true);
     setForm((prev) => ({
       ...prev,
       itensMaterial: (prev.itensMaterial || []).map((item) =>
@@ -758,6 +807,7 @@ export function PrecoCertoPage() {
         precosMercado: [...(ex.precosMercado || ["", "", ""])],
       };
       setForm(novoEstado);
+      setUsuarioInteragiu(true);
       setExemplosAberto(false);
       setAbaAtiva("calcular");
       setDirecaoPasso(1);
@@ -777,6 +827,7 @@ export function PrecoCertoPage() {
           : [{ id: uid("mat"), nome: "", valor: "" }],
       precosMercado: item.precosMercado || ["", "", ""],
     });
+    setUsuarioInteragiu(true);
     setAbaAtiva("calcular");
     setDirecaoPasso(1);
     setPasso(5);
@@ -794,11 +845,13 @@ export function PrecoCertoPage() {
     }
     const novo = criarEstadoInicial();
     setForm(novo);
+    repository.setPrecoCertoRascunho(null);
     setDirecaoPasso(-1);
     setPasso(1);
     setAjudaAberta(null);
     setAvisoDemoSalvo(false);
-    setTesteHojeAberto(false);
+    setUsuarioInteragiu(false);
+    setEsforcoAvancadoAberto(false);
     setMercadoAberto(false);
   }, [form, passo]);
 
@@ -806,6 +859,7 @@ export function PrecoCertoPage() {
     if (!ultimoRascunhoLimpo) return;
     setForm(ultimoRascunhoLimpo.form);
     setPasso(ultimoRascunhoLimpo.passo || 1);
+    setUsuarioInteragiu(true);
     setUltimoRascunhoLimpo(null);
     toast("Cálculo anterior restaurado.");
   }, [ultimoRascunhoLimpo, toast]);
@@ -834,7 +888,7 @@ export function PrecoCertoPage() {
     });
   }, [precosSalvos, buscaSalvos, filtroTipoSalvos]);
 
-  // Barra de progresso do wizard (0%..100%)
+  // Barra de progresso do wizard (fração real dos passos ativos: 25%, 50%, 75%, 100%)
   const progressoPct = useMemo(() => {
     if (passo === 5) return 100;
     const ativos = PASSOS_WIZARD.filter(
@@ -842,7 +896,7 @@ export function PrecoCertoPage() {
     );
     const idx = ativos.findIndex((p) => p.num === passo);
     if (idx === -1) return 25;
-    return Math.round(((idx + 1) / (ativos.length + 1)) * 100);
+    return Math.round(((idx + 1) / ativos.length) * 100);
   }, [passo, form.semMaterial]);
 
   // Barra visual de posicionamento no mercado
@@ -870,6 +924,85 @@ export function PrecoCertoPage() {
   const horasNum = Math.max(0, parseNum(form.horas, 0));
   const minutosNum = Math.max(0, parseNum(form.minutos, 0));
   const taxasNum = Math.max(0, parseNum(form.taxas, 0));
+
+  const temDadosReais = useMemo(() => {
+    if (
+      usuarioInteragiu ||
+      passo > 1 ||
+      Boolean(form.id) ||
+      Boolean((form.nome || "").trim()) ||
+      Boolean(form.profissao) ||
+      Boolean(form.semMaterial) ||
+      form.tipo !== "produto"
+    ) {
+      return true;
+    }
+    const temMaterialPreenchido = (form.itensMaterial || []).some(
+      (m) =>
+        Boolean((m.nome || "").trim()) ||
+        parseNum(m.valor, 0) > 0 ||
+        parseNum(m.precoPacote, 0) > 0 ||
+        parseNum(m.qtdUsada, 0) > 0,
+    );
+    if (temMaterialPreenchido) return true;
+    return (
+      parseNum(form.rendimento, 1) !== 1 ||
+      parseNum(form.horas, 1) !== 1 ||
+      parseNum(form.minutos, 0) !== 0 ||
+      parseNum(form.valorHora, 25) !== 25 ||
+      parseNum(form.ajusteEsforco, 0) !== 0 ||
+      parseNum(form.taxas, 0) !== 0 ||
+      parseNum(form.taxaFixa, 0) !== 0 ||
+      parseNum(form.lucro, 20) !== 20
+    );
+  }, [usuarioInteragiu, passo, form]);
+
+  // Custos/tempo confirmados (evita exibir preço fantasma R$ 31,50 ao digitar apenas o nome no Passo 1)
+  const temCalculoConfirmado = useMemo(() => {
+    if (passo >= 3 || Boolean(form.id)) return true;
+    const temMaterialPreenchido = (form.itensMaterial || []).some(
+      (m) =>
+        Boolean((m.nome || "").trim()) ||
+        parseNum(m.valor, 0) > 0 ||
+        parseNum(m.precoPacote, 0) > 0 ||
+        parseNum(m.qtdUsada, 0) > 0,
+    );
+    if (temMaterialPreenchido) return true;
+    return (
+      parseNum(form.rendimento, 1) !== 1 ||
+      parseNum(form.horas, 1) !== 1 ||
+      parseNum(form.minutos, 0) !== 0 ||
+      parseNum(form.valorHora, 25) !== 25 ||
+      parseNum(form.ajusteEsforco, 0) !== 0 ||
+      parseNum(form.taxas, 0) !== 0 ||
+      parseNum(form.taxaFixa, 0) !== 0 ||
+      parseNum(form.lucro, 20) !== 20
+    );
+  }, [passo, form]);
+
+  // Persiste o rascunho localmente com debounce para não perder dados em reload mobile
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    if (!temDadosReais && passo === 1) {
+      return undefined;
+    }
+    const timer = window.setTimeout(() => {
+      repository.setPrecoCertoRascunho({ form, passo });
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [form, passo, temDadosReais]);
+
+  // Remove "Taxa atual" duplicada quando for 0% (igual a Pix) ou 4,5% (igual a Cartão) sem taxa fixa
+  const cenariosPagamentoExibidos = useMemo(() => {
+    const lista = resultado.cenariosPagamento || [];
+    return lista.filter((cen) => {
+      if (cen.id !== "atual") return true;
+      const fixa = cen.taxaFixa ?? 0;
+      const taxa = cen.taxa ?? 0;
+      if (fixa > 0) return true;
+      return Math.abs(taxa - 0) >= 0.01 && Math.abs(taxa - 4.5) >= 0.01;
+    });
+  }, [resultado.cenariosPagamento]);
 
   return (
     <div className="space-y-6 pb-[calc(9.5rem+env(safe-area-inset-bottom))] lg:pb-6">
@@ -1077,7 +1210,8 @@ export function PrecoCertoPage() {
                     type="button"
                     onClick={() => setExemplosAberto((v) => !v)}
                     aria-expanded={exemplosAberto}
-                    className="text-aux text-accent hover:underline inline-flex items-center gap-1 font-medium min-h-[32px] px-1.5 rounded-ctl"
+                    aria-controls="pc-exemplos-rapidos"
+                    className="text-aux text-accent hover:underline inline-flex items-center gap-1 font-medium min-h-[36px] px-1.5 rounded-ctl"
                   >
                     <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>
@@ -1107,6 +1241,7 @@ export function PrecoCertoPage() {
                 <AnimatePresence initial={false}>
                   {exemplosAberto && (
                     <motion.div
+                      id="pc-exemplos-rapidos"
                       initial={
                         prefersReducedMotion ? false : { opacity: 0, height: 0 }
                       }
@@ -1239,6 +1374,7 @@ export function PrecoCertoPage() {
                       ease,
                     }}
                     onSubmit={avancarPasso}
+                    noValidate
                     className="card auth-neu-card p-5 sm:p-6 space-y-5"
                   >
                     <div>
@@ -1438,6 +1574,7 @@ export function PrecoCertoPage() {
                         checked={Boolean(form.semMaterial)}
                         onChange={(e) => {
                           const marcado = e.target.checked;
+                          setUsuarioInteragiu(true);
                           setForm((prev) => ({
                             ...prev,
                             semMaterial: marcado,
@@ -1499,6 +1636,7 @@ export function PrecoCertoPage() {
                       ease,
                     }}
                     onSubmit={avancarPasso}
+                    noValidate
                     className="card auth-neu-card p-5 sm:p-6 space-y-5"
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -1533,6 +1671,126 @@ export function PrecoCertoPage() {
                       </div>
                     )}
 
+                    {/* Rendimento no topo do Passo 2: evita dúvida em receitas/lotes */}
+                    <div className="pb-4 border-b border-line space-y-2.5">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <label
+                            htmlFor="pc-rendimento"
+                            className="text-body font-medium text-ink"
+                          >
+                            {form.tipo === "servico"
+                              ? "Quantos serviços esse material atende?"
+                              : "Quantas unidades saem dessa produção?"}
+                          </label>
+                          <HelpToggle
+                            id="rendimento"
+                            abertoId={ajudaAberta}
+                            setAbertoId={setAjudaAberta}
+                          />
+                        </div>
+                        <p className="text-aux text-ink3 leading-snug">
+                          {form.tipo === "servico"
+                            ? "Se esse material rende vários atendimentos, informe quantos rendem para dividirmos o custo automaticamente."
+                            : "Se você faz uma receita ou lote inteiro, informe quantas unidades rendem para dividirmos o custo automaticamente."}
+                        </p>
+                      </div>
+                      <HelpNote
+                        id="rendimento"
+                        texto={TEXTOS_AJUDA.rendimento}
+                        abertoId={ajudaAberta}
+                        prefersReducedMotion={prefersReducedMotion}
+                      />
+
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            aria-label="Diminuir rendimento"
+                            onClick={() =>
+                              atualizarCampo(
+                                "rendimento",
+                                Math.max(
+                                  1,
+                                  Math.round(parseNum(form.rendimento, 1)) - 1,
+                                ),
+                              )
+                            }
+                            className="btn btn-secondary auth-neu-btn !px-0 w-10 min-h-[44px]"
+                          >
+                            <Minus className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                          <input
+                            id="pc-rendimento"
+                            type="number"
+                            inputMode="numeric"
+                            min="1"
+                            step="1"
+                            aria-invalid={Boolean(resultado.erros.rendimento)}
+                            aria-describedby={
+                              resultado.erros.rendimento
+                                ? "err-pc-rendimento"
+                                : undefined
+                            }
+                            value={form.rendimento}
+                            onChange={(e) =>
+                              atualizarCampo("rendimento", e.target.value)
+                            }
+                            className="input num font-semibold text-center w-24"
+                          />
+                          <button
+                            type="button"
+                            aria-label="Aumentar rendimento"
+                            onClick={() =>
+                              atualizarCampo(
+                                "rendimento",
+                                Math.max(
+                                  1,
+                                  Math.round(parseNum(form.rendimento, 1)) + 1,
+                                ),
+                              )
+                            }
+                            className="btn btn-secondary auth-neu-btn !px-0 w-10 min-h-[44px]"
+                          >
+                            <Plus className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {[1, 10, 20, 50].map((qtd) => {
+                            const ativo = Number(form.rendimento) === qtd;
+                            return (
+                              <button
+                                key={qtd}
+                                type="button"
+                                aria-pressed={ativo}
+                                onClick={() =>
+                                  atualizarCampo("rendimento", qtd)
+                                }
+                                className={`px-2.5 min-h-[34px] rounded-ctl text-aux num border transition-colors ${
+                                  ativo
+                                    ? "bg-accent-soft/65 border-accent text-ink font-semibold"
+                                    : "bg-sunken/50 border-line/70 text-ink2 hover:text-ink"
+                                }`}
+                              >
+                                {qtd} un.
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {resultado.erros.rendimento && (
+                        <p
+                          id="err-pc-rendimento"
+                          role="alert"
+                          className="text-aux text-risk"
+                        >
+                          {resultado.erros.rendimento}
+                        </p>
+                      )}
+                    </div>
+
                     {/* Chips de adição rápida */}
                     <div className="space-y-1.5">
                       <p className="text-[11px] font-medium text-ink3 uppercase tracking-wider">
@@ -1554,6 +1812,9 @@ export function PrecoCertoPage() {
                           </button>
                         ))}
                       </div>
+                      <p className="text-aux text-ink3 pt-1">
+                        Dica: use <strong className="text-ink2 font-semibold">Fracionar pacote</strong> na linha do item para calcular só a parte usada de uma embalagem ou kg.
+                      </p>
                     </div>
 
                     {/* Lista de itens de material (Valor direto ou Pacote / kg) */}
@@ -1644,6 +1905,7 @@ export function PrecoCertoPage() {
                                   <button
                                     type="button"
                                     onClick={() => {
+                                      setUsuarioInteragiu(true);
                                       setForm((prev) => ({
                                         ...prev,
                                         itensMaterial: (
@@ -1689,11 +1951,11 @@ export function PrecoCertoPage() {
                                         ? "bg-accent-soft/65 border-accent text-ink"
                                         : "bg-surface border-line text-ink2 hover:text-ink"
                                     }`}
-                                    title="Calcular proporcionalmente a partir do pacote, caixa ou kg comprado"
+                                    title="Serve para calcular só a parte usada de um pacote grande, caixa ou kg comprado"
                                   >
                                     {emModoPacote
                                       ? "Usar valor direto"
-                                      : "Por pacote / kg"}
+                                      : "Fracionar pacote"}
                                   </button>
 
                                   <button
@@ -1877,131 +2139,31 @@ export function PrecoCertoPage() {
                       </button>
                     </div>
 
-                    {/* Rendimento com controles -/+ e atalhos */}
-                    <div className="pt-3 border-t border-line space-y-2.5">
-                      <div className="flex items-center gap-2">
-                        <label
-                          htmlFor="pc-rendimento"
-                          className="text-body font-medium text-ink"
-                        >
-                          {form.tipo === "servico"
-                            ? "Quantos serviços esse material atende?"
-                            : "Quantas unidades saem dessa produção?"}
-                        </label>
-                        <HelpToggle
-                          id="rendimento"
-                          abertoId={ajudaAberta}
-                          setAbertoId={setAjudaAberta}
-                        />
-                      </div>
-                      <HelpNote
-                        id="rendimento"
-                        texto={TEXTOS_AJUDA.rendimento}
-                        abertoId={ajudaAberta}
-                        prefersReducedMotion={prefersReducedMotion}
-                      />
-
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <div className="inline-flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            aria-label="Diminuir rendimento"
-                            onClick={() =>
-                              atualizarCampo(
-                                "rendimento",
-                                Math.max(
-                                  1,
-                                  Math.round(parseNum(form.rendimento, 1)) - 1,
-                                ),
-                              )
-                            }
-                            className="btn btn-secondary auth-neu-btn !px-0 w-10 min-h-[44px]"
-                          >
-                            <Minus className="w-4 h-4" aria-hidden="true" />
-                          </button>
-                          <input
-                            id="pc-rendimento"
-                            type="number"
-                            inputMode="numeric"
-                            min="1"
-                            step="1"
-                            value={form.rendimento}
-                            onChange={(e) =>
-                              atualizarCampo("rendimento", e.target.value)
-                            }
-                            className="input num font-semibold text-center w-24"
-                          />
-                          <button
-                            type="button"
-                            aria-label="Aumentar rendimento"
-                            onClick={() =>
-                              atualizarCampo(
-                                "rendimento",
-                                Math.max(
-                                  1,
-                                  Math.round(parseNum(form.rendimento, 1)) + 1,
-                                ),
-                              )
-                            }
-                            className="btn btn-secondary auth-neu-btn !px-0 w-10 min-h-[44px]"
-                          >
-                            <Plus className="w-4 h-4" aria-hidden="true" />
-                          </button>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {[1, 10, 20, 50].map((qtd) => {
-                            const ativo = Number(form.rendimento) === qtd;
-                            return (
-                              <button
-                                key={qtd}
-                                type="button"
-                                onClick={() =>
-                                  atualizarCampo("rendimento", qtd)
-                                }
-                                className={`px-2.5 min-h-[34px] rounded-ctl text-aux num border transition-colors ${
-                                  ativo
-                                    ? "bg-accent-soft/65 border-accent text-ink font-semibold"
-                                    : "bg-sunken/50 border-line/70 text-ink2 hover:text-ink"
-                                }`}
-                              >
-                                {qtd} {qtd === 1 ? "un." : "un."}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      {resultado.erros.rendimento && (
-                        <p role="alert" className="text-aux text-risk">
-                          {resultado.erros.rendimento}
-                        </p>
-                      )}
-                    </div>
-
                     {/* Resumo do material em tempo real */}
-                    <div className="rounded-ctl bg-sunken/50 p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 border border-line/70">
-                      <div>
-                        <p className="text-aux text-ink3">
-                          Total de material da produção
-                        </p>
-                        <p className="text-card font-semibold text-ink num mt-0.5">
-                          <AnimatedNumber
-                            value={resultado.totalMaterial}
-                            format={money}
-                          />
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-aux text-ink3">
-                          Material {labelUnidade}
-                        </p>
-                        <p className="text-card font-semibold text-accent num mt-0.5">
-                          <AnimatedNumber
-                            value={resultado.materialPorUnidade}
-                            format={money}
-                          />
-                        </p>
+                    <div className="pt-3 border-t border-line">
+                      <div className="rounded-ctl bg-sunken/50 p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 border border-line/70">
+                        <div>
+                          <p className="text-aux text-ink3">
+                            Total de material da produção
+                          </p>
+                          <p className="text-card font-semibold text-ink num mt-0.5">
+                            <AnimatedNumber
+                              value={resultado.totalMaterial}
+                              format={money}
+                            />
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-aux text-ink3">
+                            Material {labelUnidade}
+                          </p>
+                          <p className="text-card font-semibold text-accent num mt-0.5">
+                            <AnimatedNumber
+                              value={resultado.materialPorUnidade}
+                              format={money}
+                            />
+                          </p>
+                        </div>
                       </div>
                     </div>
 
@@ -2053,6 +2215,7 @@ export function PrecoCertoPage() {
                       ease,
                     }}
                     onSubmit={avancarPasso}
+                    noValidate
                     className="card auth-neu-card p-5 sm:p-6 space-y-5"
                   >
                     <div>
@@ -2113,13 +2276,15 @@ export function PrecoCertoPage() {
                             <button
                               key={pt.id}
                               type="button"
-                              onClick={() =>
+                              aria-pressed={ativo}
+                              onClick={() => {
+                                setUsuarioInteragiu(true);
                                 setForm((prev) => ({
                                   ...prev,
                                   horas: pt.horas,
                                   minutos: pt.minutos,
-                                }))
-                              }
+                                }));
+                              }}
                               className={`px-2.5 min-h-[34px] rounded-ctl text-aux num border transition-colors active:scale-[0.98] ${
                                 ativo
                                   ? "bg-accent-soft/65 border-accent text-ink font-semibold"
@@ -2146,6 +2311,10 @@ export function PrecoCertoPage() {
                             inputMode="numeric"
                             min="0"
                             step="1"
+                            aria-invalid={Boolean(resultado.erros.tempo)}
+                            aria-describedby={
+                              resultado.erros.tempo ? "err-pc-tempo" : undefined
+                            }
                             value={form.horas}
                             onChange={(e) =>
                               atualizarCampo("horas", e.target.value)
@@ -2166,6 +2335,10 @@ export function PrecoCertoPage() {
                             inputMode="numeric"
                             min="0"
                             step="any"
+                            aria-invalid={Boolean(resultado.erros.tempo)}
+                            aria-describedby={
+                              resultado.erros.tempo ? "err-pc-tempo" : undefined
+                            }
                             value={form.minutos}
                             onChange={(e) =>
                               atualizarCampo("minutos", e.target.value)
@@ -2183,7 +2356,11 @@ export function PrecoCertoPage() {
                         </div>
                       </div>
                       {resultado.erros.tempo && (
-                        <p role="alert" className="text-aux text-risk">
+                        <p
+                          id="err-pc-tempo"
+                          role="alert"
+                          className="text-aux text-risk"
+                        >
                           {resultado.erros.tempo}
                         </p>
                       )}
@@ -2209,7 +2386,8 @@ export function PrecoCertoPage() {
                           type="button"
                           onClick={() => setCalcHoraAberto((v) => !v)}
                           aria-expanded={calcHoraAberto}
-                          className="btn btn-secondary auth-neu-btn btn-sm"
+                          aria-controls="pc-calc-hora"
+                          className="btn btn-secondary auth-neu-btn btn-sm min-h-[36px]"
                         >
                           <Calculator
                             className="w-3.5 h-3.5 text-accent"
@@ -2237,6 +2415,12 @@ export function PrecoCertoPage() {
                             inputMode="decimal"
                             min="0"
                             step="any"
+                            aria-invalid={Boolean(resultado.erros.valorHora)}
+                            aria-describedby={
+                              resultado.erros.valorHora
+                                ? "err-pc-valor-hora"
+                                : undefined
+                            }
                             value={form.valorHora}
                             onChange={(e) =>
                               atualizarCampo("valorHora", e.target.value)
@@ -2261,8 +2445,9 @@ export function PrecoCertoPage() {
                       </div>
                       {resultado.erros.valorHora && (
                         <p
+                          id="err-pc-valor-hora"
                           role="alert"
-                          className="text-aux text-warn inline-flex items-center gap-1.5"
+                          className="text-aux text-amber-800 dark:text-warn inline-flex items-center gap-1.5"
                         >
                           <AlertTriangle
                             className="w-3.5 h-3.5 shrink-0"
@@ -2276,6 +2461,7 @@ export function PrecoCertoPage() {
                       <AnimatePresence initial={false}>
                         {calcHoraAberto && (
                           <motion.div
+                            id="pc-calc-hora"
                             initial={
                               prefersReducedMotion
                                 ? false
@@ -2384,24 +2570,29 @@ export function PrecoCertoPage() {
                                       Dias por semana
                                     </span>
                                     <div className="flex flex-wrap gap-1.5">
-                                      {[3, 4, 5, 6, 7].map((d) => (
-                                        <button
-                                          key={d}
-                                          type="button"
-                                          onClick={() => {
-                                            setDiasSemanaHora(d);
-                                            setHorasMesCustom("");
-                                          }}
-                                          className={`px-2.5 min-h-[34px] rounded-ctl text-aux num border transition-colors ${
-                                            horasMesCustom === "" &&
-                                            diasSemanaHora === d
-                                              ? "bg-accent-soft/65 border-accent text-ink font-semibold"
-                                              : "bg-surface border-line/70 text-ink2 hover:text-ink"
-                                          }`}
-                                        >
-                                          {d}d
-                                        </button>
-                                      ))}
+                                      {[4, 5, 6, 7].map((d) => {
+                                        const ativo =
+                                          horasMesCustom === "" &&
+                                          diasSemanaHora === d;
+                                        return (
+                                          <button
+                                            key={d}
+                                            type="button"
+                                            aria-pressed={ativo}
+                                            onClick={() => {
+                                              setDiasSemanaHora(d);
+                                              setHorasMesCustom("");
+                                            }}
+                                            className={`px-2.5 min-h-[34px] rounded-ctl text-aux num border transition-colors ${
+                                              ativo
+                                                ? "bg-accent-soft/65 border-accent text-ink font-semibold"
+                                                : "bg-surface border-line/70 text-ink2 hover:text-ink"
+                                            }`}
+                                          >
+                                            {d}d
+                                          </button>
+                                        );
+                                      })}
                                     </div>
                                   </div>
 
@@ -2410,24 +2601,29 @@ export function PrecoCertoPage() {
                                       Horas produtivas por dia
                                     </span>
                                     <div className="flex flex-wrap gap-1.5">
-                                      {[4, 6, 8, 10].map((hd) => (
-                                        <button
-                                          key={hd}
-                                          type="button"
-                                          onClick={() => {
-                                            setHorasDiaHora(hd);
-                                            setHorasMesCustom("");
-                                          }}
-                                          className={`px-2.5 min-h-[34px] rounded-ctl text-aux num border transition-colors ${
-                                            horasMesCustom === "" &&
-                                            horasDiaHora === hd
-                                              ? "bg-accent-soft/65 border-accent text-ink font-semibold"
-                                              : "bg-surface border-line/70 text-ink2 hover:text-ink"
-                                          }`}
-                                        >
-                                          {hd}h
-                                        </button>
-                                      ))}
+                                      {[4, 6, 8, 10].map((hd) => {
+                                        const ativo =
+                                          horasMesCustom === "" &&
+                                          horasDiaHora === hd;
+                                        return (
+                                          <button
+                                            key={hd}
+                                            type="button"
+                                            aria-pressed={ativo}
+                                            onClick={() => {
+                                              setHorasDiaHora(hd);
+                                              setHorasMesCustom("");
+                                            }}
+                                            className={`px-2.5 min-h-[34px] rounded-ctl text-aux num border transition-colors ${
+                                              ativo
+                                                ? "bg-accent-soft/65 border-accent text-ink font-semibold"
+                                                : "bg-surface border-line/70 text-ink2 hover:text-ink"
+                                            }`}
+                                          >
+                                            {hd}h
+                                          </button>
+                                        );
+                                      })}
                                     </div>
                                   </div>
                                 </div>
@@ -2506,77 +2702,123 @@ export function PrecoCertoPage() {
                       </AnimatePresence>
                     </div>
 
-                    {/* Ajuste pelo esforço */}
-                    <div className="space-y-2 pt-2 border-t border-line">
-                      <div className="flex items-center gap-2">
-                        <span className="text-body font-medium text-ink">
-                          Ajuste pelo esforço do trabalho
-                        </span>
-                        <HelpToggle
-                          id="esforco"
-                          abertoId={ajudaAberta}
-                          setAbertoId={setAjudaAberta}
-                        />
-                      </div>
-                      <HelpNote
-                        id="esforco"
-                        texto={TEXTOS_AJUDA.esforco}
-                        abertoId={ajudaAberta}
-                        prefersReducedMotion={prefersReducedMotion}
-                      />
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                        {OPCOES_ESFORCO.map((op) => {
-                          const ativo = form.esforcoOpcao === op.id;
-                          return (
-                            <button
-                              key={op.id}
-                              type="button"
-                              aria-pressed={ativo}
-                              onClick={() => {
-                                setForm((prev) => ({
-                                  ...prev,
-                                  esforcoOpcao: op.id,
-                                  ajusteEsforco:
-                                    op.valor !== null
-                                      ? op.valor
-                                      : prev.ajusteEsforco,
-                                }));
-                              }}
-                              className={`px-3 min-h-[40px] py-2 rounded-ctl border text-aux font-medium transition-colors active:scale-[0.98] ${
-                                ativo
-                                  ? "bg-accent-soft/60 border-accent text-ink font-semibold"
-                                  : "bg-sunken/40 border-line text-ink2 hover:text-ink"
-                              }`}
-                            >
-                              {op.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      {form.esforcoOpcao === "outro" && (
-                        <div className="max-w-xs pt-1">
-                          <label
-                            htmlFor="pc-esforco-outro"
-                            className="text-aux text-ink2 block mb-1"
-                          >
-                            Percentual de ajuste (0% a 100%)
-                          </label>
-                          <input
-                            id="pc-esforco-outro"
-                            type="number"
-                            inputMode="decimal"
-                            min="0"
-                            max="100"
-                            step="1"
-                            value={form.ajusteEsforco}
-                            onChange={(e) =>
-                              atualizarCampo("ajusteEsforco", e.target.value)
-                            }
-                            className="input num"
-                          />
+                    {/* Opções avançadas recolhidas por padrão (ajuste por esforço) */}
+                    <div className="pt-2 border-t border-line space-y-2.5">
+                      <button
+                        type="button"
+                        aria-expanded={esforcoAvancadoAberto}
+                        aria-controls="pc-esforco-avancado"
+                        onClick={() => setEsforcoAvancadoAberto((v) => !v)}
+                        className="w-full min-h-[36px] flex items-center justify-between gap-3 text-left group"
+                      >
+                        <div className="space-y-0.5 min-w-0">
+                          <span className="inline-flex items-center gap-2 text-aux font-medium text-ink2 group-hover:text-ink transition-colors">
+                            <span>Opções avançadas (ajuste por esforço)</span>
+                            {!esforcoAvancadoAberto &&
+                              parseNum(form.ajusteEsforco, 0) > 0 && (
+                                <span className="num text-[11px] font-semibold px-1.5 py-0.5 rounded bg-accent-soft text-accent">
+                                  +{parseNum(form.ajusteEsforco, 0)}%
+                                </span>
+                              )}
+                          </span>
+                          <p className="text-[12px] text-ink3 leading-snug">
+                            {TEXTOS_AJUDA.esforco}
+                          </p>
                         </div>
-                      )}
+                        <ChevronDown
+                          className={`w-4 h-4 text-ink3 shrink-0 transition-transform duration-200 ${
+                            esforcoAvancadoAberto ? "rotate-180" : ""
+                          }`}
+                          aria-hidden="true"
+                        />
+                      </button>
+
+                      <AnimatePresence initial={false}>
+                        {esforcoAvancadoAberto && (
+                          <motion.div
+                            id="pc-esforco-avancado"
+                            initial={
+                              prefersReducedMotion
+                                ? false
+                                : { opacity: 0, height: 0 }
+                            }
+                            animate={{ opacity: 1, height: "auto" }}
+                            exit={
+                              prefersReducedMotion
+                                ? undefined
+                                : { opacity: 0, height: 0 }
+                            }
+                            transition={{
+                              duration: prefersReducedMotion ? 0 : 0.18,
+                              ease,
+                            }}
+                            className="overflow-hidden"
+                          >
+                            <div className="space-y-2.5 pt-1 pb-1">
+                              <span className="text-body font-medium text-ink block">
+                                Ajuste pelo esforço do trabalho
+                              </span>
+                              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                {OPCOES_ESFORCO.map((op) => {
+                                  const ativo = form.esforcoOpcao === op.id;
+                                  return (
+                                    <button
+                                      key={op.id}
+                                      type="button"
+                                      aria-pressed={ativo}
+                                      onClick={() => {
+                                        setUsuarioInteragiu(true);
+                                        setForm((prev) => ({
+                                          ...prev,
+                                          esforcoOpcao: op.id,
+                                          ajusteEsforco:
+                                            op.valor !== null
+                                              ? op.valor
+                                              : prev.ajusteEsforco,
+                                        }));
+                                      }}
+                                      className={`px-3 min-h-[40px] py-2 rounded-ctl border text-aux font-medium transition-colors active:scale-[0.98] ${
+                                        ativo
+                                          ? "bg-accent-soft/60 border-accent text-ink font-semibold"
+                                          : "bg-sunken/40 border-line text-ink2 hover:text-ink"
+                                      }`}
+                                    >
+                                      {op.label}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+
+                              {form.esforcoOpcao === "outro" && (
+                                <div className="max-w-xs pt-1">
+                                  <label
+                                    htmlFor="pc-esforco-outro"
+                                    className="text-aux text-ink2 block mb-1"
+                                  >
+                                    Percentual de ajuste (0% a 100%)
+                                  </label>
+                                  <input
+                                    id="pc-esforco-outro"
+                                    type="number"
+                                    inputMode="decimal"
+                                    min="0"
+                                    max="100"
+                                    step="1"
+                                    value={form.ajusteEsforco}
+                                    onChange={(e) =>
+                                      atualizarCampo(
+                                        "ajusteEsforco",
+                                        e.target.value,
+                                      )
+                                    }
+                                    className="input num"
+                                  />
+                                </div>
+                              )}
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
                     </div>
 
                     {/* Resumo da mão de obra em tempo real */}
@@ -2655,6 +2897,7 @@ export function PrecoCertoPage() {
                       ease,
                     }}
                     onSubmit={avancarPasso}
+                    noValidate
                     className="card auth-neu-card p-5 sm:p-6 space-y-5"
                   >
                     <div>
@@ -2670,12 +2913,9 @@ export function PrecoCertoPage() {
                     {/* Taxas da venda (%) + Presets + Taxa fixa */}
                     <div className="space-y-3">
                       <div className="flex items-center gap-2">
-                        <label
-                          htmlFor="pc-taxas"
-                          className="text-body font-medium text-ink"
-                        >
+                        <span className="text-body font-medium text-ink">
                           Taxas da venda (%)
-                        </label>
+                        </span>
                         <HelpToggle
                           id="taxas"
                           abertoId={ajudaAberta}
@@ -2697,6 +2937,7 @@ export function PrecoCertoPage() {
                             <button
                               key={pt.id}
                               type="button"
+                              aria-pressed={ativo}
                               onClick={() => atualizarCampo("taxas", pt.taxa)}
                               className={`px-2.5 min-h-[34px] rounded-ctl text-aux border transition-colors active:scale-[0.98] ${
                                 ativo
@@ -2728,6 +2969,12 @@ export function PrecoCertoPage() {
                             min="0"
                             max="99"
                             step="any"
+                            aria-invalid={Boolean(resultado.erros.taxasLucro)}
+                            aria-describedby={
+                              resultado.erros.taxasLucro
+                                ? "err-pc-taxas-lucro"
+                                : undefined
+                            }
                             value={form.taxas}
                             onChange={(e) =>
                               atualizarCampo("taxas", e.target.value)
@@ -2860,6 +3107,12 @@ export function PrecoCertoPage() {
                             min="0"
                             max="99"
                             step="any"
+                            aria-invalid={Boolean(resultado.erros.taxasLucro)}
+                            aria-describedby={
+                              resultado.erros.taxasLucro
+                                ? "err-pc-taxas-lucro"
+                                : undefined
+                            }
                             value={form.lucro}
                             onChange={(e) =>
                               atualizarCampo("lucro", e.target.value)
@@ -2876,6 +3129,7 @@ export function PrecoCertoPage() {
 
                     {resultado.erros.taxasLucro && (
                       <p
+                        id="err-pc-taxas-lucro"
                         role="alert"
                         className="text-aux text-risk bg-risk-soft p-3 rounded-ctl flex items-center gap-2"
                       >
@@ -2993,9 +3247,9 @@ export function PrecoCertoPage() {
                         </button>
                       </div>
 
-                      {/* 3 blocos hierárquicos: Preço para cobrar | Preço mínimo | Retorno líquido */}
+                      {/* 3 blocos principais claros: Preço para cobrar | Preço mínimo (piso) | Quanto fica com você */}
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        {/* Destaque principal: Preço para cobrar (vitrine) */}
+                        {/* 1. Preço para cobrar */}
                         <div className="rounded-card bg-pos-soft/75 border border-pos/30 p-4 flex flex-col justify-between gap-2">
                           <span className="label-caps text-pos">
                             Preço para cobrar
@@ -3006,14 +3260,25 @@ export function PrecoCertoPage() {
                               format={money}
                             />
                           </p>
-                          <span className="text-aux text-ink2 num">
-                            {resultado.precoVitrine !== resultado.precoSugerido
-                              ? `Arredondado de ${money(resultado.precoSugerido)} para facilitar o troco`
-                              : `Cobre custos, sua hora e ${lucroNum}% de lucro`}
-                          </span>
+                          <div className="space-y-1 text-aux text-ink2 num">
+                            <span>
+                              {resultado.precoVitrine !==
+                              resultado.precoSugerido
+                                ? `Arredondado de ${money(resultado.precoSugerido)} para facilitar o troco`
+                                : `Cobre custos, sua hora e ${lucroNum}% de reserva`}
+                            </span>
+                            {resultado.rendimento > 1 && (
+                              <p className="text-[11px] text-ink3">
+                                Lote ({resultado.rendimento} un.):{" "}
+                                <strong className="text-ink2 font-semibold">
+                                  {money(resultado.lote.faturamentoVitrine)}
+                                </strong>
+                              </p>
+                            )}
+                          </div>
                         </div>
 
-                        {/* Piso: Preço mínimo */}
+                        {/* 2. Preço mínimo (piso) */}
                         <div
                           className={`rounded-card p-4 flex flex-col justify-between gap-2 border transition-all ${
                             destacarMinimo
@@ -3030,30 +3295,55 @@ export function PrecoCertoPage() {
                               format={money}
                             />
                           </p>
-                          <span className="text-aux text-warn font-medium">
-                            Abaixo disso você tem prejuízo
-                          </span>
+                          <div className="space-y-1">
+                            <span className="text-aux text-amber-800 dark:text-warn font-medium block">
+                              Abaixo disso você tem prejuízo
+                            </span>
+                            <p className="text-[11px] text-ink3 num">
+                              Material {money(resultado.materialPorUnidade)} +
+                              Mão de obra {money(resultado.maoDeObraPorUnidade)}
+                              {resultado.taxasReaisVitrine > 0
+                                ? ` + Taxas ${money(resultado.taxasReaisVitrine)}`
+                                : ""}
+                            </p>
+                          </div>
                         </div>
 
-                        {/* Retorno líquido real no preço cobrado */}
+                        {/* 3. Quanto fica com você */}
                         <div className="rounded-card bg-accent-soft/55 border border-accent/25 p-4 flex flex-col justify-between gap-2">
                           <span className="label-caps text-accent">
-                            Ganho real na venda
+                            Quanto fica com você
                           </span>
-                          <div>
-                            <p className="text-[24px] leading-[30px] font-semibold text-ink num">
-                              <AnimatedNumber
-                                value={resultado.lucroVitrine}
-                                format={money}
-                              />
+                          <p className="text-[24px] leading-[30px] font-semibold text-ink num">
+                            <AnimatedNumber
+                              value={
+                                resultado.maoDeObraPorUnidade +
+                                resultado.lucroVitrine
+                              }
+                              format={money}
+                            />
+                          </p>
+                          <div className="space-y-0.5 text-aux text-ink2 num">
+                            <p className="text-[11px] text-ink2">
+                              Sua mão de obra:{" "}
+                              <strong className="text-ink font-semibold">
+                                {money(resultado.maoDeObraPorUnidade)}
+                              </strong>
                             </p>
-                            <p className="text-aux text-ink2 num mt-0.5">
-                              Margem{" "}
+                            <p className="text-[11px] text-ink2">
+                              Reserva / lucro:{" "}
+                              <strong className="text-ink font-semibold">
+                                {money(resultado.lucroVitrine)}
+                              </strong>{" "}
+                              (
                               {resultado.margemRealVitrine
                                 .toFixed(1)
                                 .replace(".", ",")}
-                              % ·{" "}
-                              <strong className="text-ink">
+                              %)
+                            </p>
+                            <p className="text-[11px] text-ink3">
+                              Valor real da hora:{" "}
+                              <strong className="text-ink font-semibold">
                                 {money(resultado.ganhoPorHoraVitrine)}/h
                               </strong>
                             </p>
@@ -3061,51 +3351,51 @@ export function PrecoCertoPage() {
                         </div>
                       </div>
 
-                      {/* Detalhamento unitário */}
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div className="rounded-ctl bg-sunken/50 p-3.5 border border-line/70">
-                          <p className="text-aux text-ink3">
-                            Custo total {labelUnidade}
-                          </p>
-                          <p className="text-card font-semibold text-ink num mt-0.5">
-                            {money(resultado.custoPorUnidade)}
-                          </p>
-                          <p className="text-aux text-ink3 mt-0.5 num">
-                            Material {money(resultado.materialPorUnidade)} + Mão
-                            de obra {money(resultado.maoDeObraPorUnidade)}
-                          </p>
-                        </div>
-                        <div className="rounded-ctl bg-sunken/50 p-3.5 border border-line/70">
-                          <p className="text-aux text-ink3">
-                            Taxas na cobrança
-                          </p>
-                          <p className="text-card font-semibold text-warn num mt-0.5">
-                            {money(resultado.taxasReaisVitrine)}
-                          </p>
-                          <p className="text-aux text-ink3 mt-0.5 num">
-                            {taxasNum}%
-                            {resultado.taxaFixa > 0
-                              ? ` + ${money(resultado.taxaFixa)} fixo`
-                              : ""}
-                          </p>
-                        </div>
-                        <div className="rounded-ctl bg-sunken/50 p-3.5 border border-line/70">
-                          <p className="text-aux text-ink3">
-                            {resultado.rendimento > 1
-                              ? "Lucro do lote completo"
-                              : "Valor da hora real"}
-                          </p>
-                          <p className="text-card font-semibold text-pos num mt-0.5">
-                            {resultado.rendimento > 1
-                              ? money(resultado.lote.lucroVitrine)
-                              : `${money(resultado.ganhoPorHoraVitrine)}/h`}
-                          </p>
-                          <p className="text-aux text-ink3 mt-0.5 num">
-                            {resultado.rendimento > 1
-                              ? `Faturamento: ${money(resultado.lote.faturamentoVitrine)}`
-                              : "Sua hora + reserva do negócio"}
-                          </p>
-                        </div>
+                      {/* Ações principais logo abaixo do veredito */}
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <button
+                          type="button"
+                          onClick={handleSalvarPreco}
+                          className="btn btn-primary auth-neu-btn"
+                        >
+                          <BookmarkCheck
+                            className="w-4 h-4"
+                            aria-hidden="true"
+                          />
+                          <span>Salvar em &ldquo;Meus preços&rdquo;</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleCopiarValor(
+                              resultado.precoVitrine,
+                              "resultado",
+                            )
+                          }
+                          className="btn btn-secondary auth-neu-btn"
+                        >
+                          {copiadoId === "resultado" ? (
+                            <Check
+                              className="w-4 h-4 text-pos"
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <Copy className="w-4 h-4" aria-hidden="true" />
+                          )}
+                          <span>
+                            Copiar preço ({money(resultado.precoVitrine)})
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleUsarNoOrcamento()}
+                          className="btn btn-secondary auth-neu-btn"
+                        >
+                          <FilePlus2 className="w-4 h-4" aria-hidden="true" />
+                          <span>Usar no meu orçamento</span>
+                        </button>
                       </div>
 
                       {/* Barra horizontal "De onde vem o preço" — somente tokens */}
@@ -3186,7 +3476,7 @@ export function PrecoCertoPage() {
                           )}
                         </div>
 
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-aux text-ink2 pt-1 num">
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-aux text-ink2 pt-1 num">
                           {[
                             {
                               id: "mat",
@@ -3220,11 +3510,17 @@ export function PrecoCertoPage() {
                             <button
                               key={seg.id}
                               type="button"
+                              aria-pressed={compDestaque === seg.id}
+                              onClick={() =>
+                                setCompDestaque((prev) =>
+                                  prev === seg.id ? null : seg.id,
+                                )
+                              }
                               onMouseEnter={() => setCompDestaque(seg.id)}
                               onMouseLeave={() => setCompDestaque(null)}
                               onFocus={() => setCompDestaque(seg.id)}
                               onBlur={() => setCompDestaque(null)}
-                              className={`flex items-center gap-1.5 rounded-ctl px-1.5 py-1 text-left transition-colors ${
+                              className={`inline-flex items-center gap-1.5 rounded-ctl px-2 py-1.5 min-h-[36px] text-left whitespace-nowrap transition-colors ${
                                 compDestaque === seg.id
                                   ? "bg-sunken text-ink"
                                   : ""
@@ -3233,9 +3529,9 @@ export function PrecoCertoPage() {
                               <span
                                 className={`w-2.5 h-2.5 rounded-full ${seg.dot} shrink-0`}
                               />
-                              <span className="truncate">
+                              <span>
                                 {seg.label}:{" "}
-                                <strong className="text-ink">
+                                <strong className="text-ink font-semibold">
                                   {money(seg.val)}
                                 </strong>{" "}
                                 ({Math.round(seg.pct)}%)
@@ -3245,15 +3541,21 @@ export function PrecoCertoPage() {
                         </div>
                       </div>
 
-                      {/* Comparativo rápido por forma de pagamento */}
-                      {resultado.cenariosPagamento?.length > 0 && (
+                      {/* Comparativo rápido por forma de pagamento (sem duplicar taxa 0% ou 4,5%) */}
+                      {cenariosPagamentoExibidos.length > 0 && (
                         <div className="space-y-2 pt-2 border-t border-line">
                           <p className="text-aux font-medium text-ink2">
                             Quanto cobrar conforme a forma de pagamento
                             (mantendo seu lucro):
                           </p>
-                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 num">
-                            {resultado.cenariosPagamento.map((cen) => (
+                          <div
+                            className={`grid grid-cols-1 ${
+                              cenariosPagamentoExibidos.length === 2
+                                ? "sm:grid-cols-2"
+                                : "sm:grid-cols-3"
+                            } gap-2.5 num`}
+                          >
+                            {cenariosPagamentoExibidos.map((cen) => (
                               <div
                                 key={cen.id}
                                 className={`rounded-ctl p-3 border flex items-center justify-between gap-2 ${
@@ -3297,105 +3599,42 @@ export function PrecoCertoPage() {
                         </div>
                       )}
 
-                      {/* Ações do resultado */}
-                      <div className="pt-4 border-t border-line flex flex-wrap items-center gap-2.5">
-                        <button
-                          type="button"
-                          onClick={handleSalvarPreco}
-                          className="btn btn-primary auth-neu-btn"
-                        >
-                          <BookmarkCheck
-                            className="w-4 h-4"
-                            aria-hidden="true"
-                          />
-                          <span>Salvar em &ldquo;Meus preços&rdquo;</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() =>
-                            handleCopiarValor(
-                              resultado.precoVitrine,
-                              "resultado",
-                            )
-                          }
-                          className="btn btn-secondary auth-neu-btn"
-                        >
-                          {copiadoId === "resultado" ? (
-                            <Check
-                              className="w-4 h-4 text-pos"
-                              aria-hidden="true"
-                            />
-                          ) : (
-                            <Copy className="w-4 h-4" aria-hidden="true" />
-                          )}
-                          <span>
-                            Copiar preço ({money(resultado.precoVitrine)})
-                          </span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => handleUsarNoOrcamento()}
-                          className="btn btn-secondary auth-neu-btn"
-                        >
-                          <FilePlus2 className="w-4 h-4" aria-hidden="true" />
-                          <span>Usar no meu orçamento</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* =========================================================
-                        BLOCO OPCIONAL 1: TESTE DO PREJUÍZO (expansível sob demanda)
-                       ========================================================= */}
-                    <div className="card auth-neu-card p-5 sm:p-6 space-y-4">
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <h3 className="text-card font-semibold text-ink">
-                              Teste do prejuízo: quanto você cobra hoje?
-                            </h3>
-                            <HelpToggle
-                              id="precoHoje"
-                              abertoId={ajudaAberta}
-                              setAbertoId={setAjudaAberta}
-                            />
+                      {/* Mini-bloco inline: Compare com o que você cobra hoje */}
+                      <div className="pt-4 border-t border-line space-y-3">
+                        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                          <div className="space-y-1 flex-1 min-w-0">
+                            <div className="flex items-center gap-2">
+                              <label
+                                htmlFor="pc-preco-hoje"
+                                className="text-body font-medium text-ink"
+                              >
+                                Quanto você cobra hoje? (opcional)
+                              </label>
+                              <HelpToggle
+                                id="precoHoje"
+                                abertoId={ajudaAberta}
+                                setAbertoId={setAjudaAberta}
+                              />
+                            </div>
+                            <p className="text-aux text-ink3">
+                              Compare na hora com o valor calculado antes de
+                              salvar ou enviar orçamento.
+                            </p>
                           </div>
-                          <p className="text-aux text-ink2 mt-0.5">
-                            Opcional. Compare o valor que você pratica hoje com
-                            o preço calculado.
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          aria-expanded={
-                            testeHojeAberto || Boolean(form.precoCobradoHoje)
-                          }
-                          onClick={() => setTesteHojeAberto((v) => !v)}
-                          className="btn btn-secondary auth-neu-btn btn-sm shrink-0"
-                        >
-                          {testeHojeAberto || Boolean(form.precoCobradoHoje)
-                            ? "Recolher"
-                            : "Testar meu preço"}
-                        </button>
-                      </div>
-                      <HelpNote
-                        id="precoHoje"
-                        texto={TEXTOS_AJUDA.precoHoje}
-                        abertoId={ajudaAberta}
-                        prefersReducedMotion={prefersReducedMotion}
-                      />
 
-                      {(testeHojeAberto || Boolean(form.precoCobradoHoje)) && (
-                        <>
-                          <div className="max-w-xs">
+                          <div className="relative w-full sm:w-44 shrink-0">
+                            <span
+                              className="absolute left-3 top-1/2 -translate-y-1/2 text-aux text-ink3 font-medium pointer-events-none"
+                              aria-hidden="true"
+                            >
+                              R$
+                            </span>
                             <input
                               id="pc-preco-hoje"
                               type="number"
                               inputMode="decimal"
                               min="0"
                               step="any"
-                              aria-label="Quanto você cobra hoje (R$)"
                               value={form.precoCobradoHoje}
                               onChange={(e) =>
                                 atualizarCampo(
@@ -3403,113 +3642,108 @@ export function PrecoCertoPage() {
                                   e.target.value,
                                 )
                               }
-                              placeholder={`Ex.: ${resultado.precoVitrine ? resultado.precoVitrine.toFixed(2).replace(".", ",") : "10,00"}`}
-                              className="input num font-semibold"
+                              placeholder={
+                                resultado.precoVitrine
+                                  ? resultado.precoVitrine
+                                      .toFixed(2)
+                                      .replace(".", ",")
+                                  : "0,00"
+                              }
+                              className="input num font-semibold pl-9"
                             />
                           </div>
+                        </div>
 
-                          {avaliacaoHoje && (
-                            <div
-                              className={`rounded-card border p-4 space-y-3 ${
-                                avaliacaoHoje.tone === "risk"
-                                  ? "bg-risk-soft/80 border-risk/30"
-                                  : avaliacaoHoje.tone === "warn"
-                                    ? "bg-warn-soft/80 border-warn/30"
-                                    : "bg-pos-soft/80 border-pos/30"
-                              }`}
-                            >
-                              <div className="flex flex-wrap items-center justify-between gap-2">
-                                <StatusChip tone={avaliacaoHoje.tone}>
-                                  {avaliacaoHoje.chip}
-                                </StatusChip>
-                                <span className="text-aux text-ink2 num">
-                                  Cobrando{" "}
-                                  <strong>
-                                    {money(parseNum(form.precoCobradoHoje, 0))}
+                        <HelpNote
+                          id="precoHoje"
+                          texto={TEXTOS_AJUDA.precoHoje}
+                          abertoId={ajudaAberta}
+                          prefersReducedMotion={prefersReducedMotion}
+                        />
+
+                        {avaliacaoHoje && resultado.precoSugerido > 0 && (() => {
+                          const valHoje = parseNum(form.precoCobradoHoje, 0);
+                          const precoIdeal =
+                            resultado.precoVitrine || resultado.precoSugerido;
+                          if (valHoje <= 0) return null;
+
+                          if (valHoje < resultado.precoMinimo) {
+                            const perdaVenda =
+                              avaliacaoHoje.lucroOuPrejuizo < 0
+                                ? Math.abs(avaliacaoHoje.lucroOuPrejuizo)
+                                : Math.max(0, resultado.precoMinimo - valHoje);
+                            return (
+                              <div
+                                role="status"
+                                className="rounded-ctl bg-risk-soft/80 border border-risk/30 px-3.5 py-2.5 flex items-start gap-2.5 text-aux text-ink num"
+                              >
+                                <AlertTriangle
+                                  className="w-4 h-4 text-risk shrink-0 mt-0.5"
+                                  aria-hidden="true"
+                                />
+                                <span>
+                                  <strong className="text-risk font-semibold">
+                                    Atenção:
                                   </strong>{" "}
-                                  {avaliacaoHoje.diferencaParaSugerido > 0.01
-                                    ? `· Faltam ${money(avaliacaoHoje.diferencaParaSugerido)} p/ meta`
-                                    : avaliacaoHoje.diferencaParaSugerido <
-                                        -0.01
-                                      ? `· ${money(-avaliacaoHoje.diferencaParaSugerido)} acima da meta`
-                                      : "· Na meta"}
+                                  nesse valor você está tendo prejuízo de{" "}
+                                  <strong className="font-semibold">
+                                    {money(perdaVenda)}
+                                  </strong>{" "}
+                                  por venda.
                                 </span>
                               </div>
-                              <p className="text-body text-ink">
-                                {avaliacaoHoje.frase}
-                              </p>
-                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-line/60 text-aux num">
-                                <div>
-                                  <span className="text-ink3">
-                                    {avaliacaoHoje.lucroOuPrejuizo >= 0
-                                      ? "Lucro"
-                                      : "Prejuízo"}{" "}
-                                    {labelUnidadeCurto}:{" "}
-                                  </span>
-                                  <strong
-                                    className={`font-semibold ${
-                                      avaliacaoHoje.lucroOuPrejuizo >= 0
-                                        ? "text-pos"
-                                        : "text-risk"
-                                    }`}
-                                  >
-                                    {money(avaliacaoHoje.lucroOuPrejuizo)}
-                                  </strong>
-                                </div>
-                                <div>
-                                  <span className="text-ink3">
-                                    Margem real:{" "}
-                                  </span>
-                                  <strong className="font-semibold text-ink">
-                                    {avaliacaoHoje.margemRealPct
-                                      .toFixed(1)
-                                      .replace(".", ",")}
-                                    %
-                                  </strong>
-                                </div>
-                                <div>
-                                  <span className="text-ink3">
-                                    Ganho por hora:{" "}
-                                  </span>
-                                  <strong className="font-semibold text-ink">
-                                    {money(avaliacaoHoje.ganhoPorHora)}/h
-                                  </strong>
-                                </div>
-                              </div>
+                            );
+                          }
 
-                              {(avaliacaoHoje.situacao === "prejuizo" ||
-                                avaliacaoHoje.situacao === "pouco_lucro") && (
-                                <div className="pt-2 border-t border-line/60 flex flex-wrap items-center gap-2">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      handleCopiarValor(
-                                        resultado.precoMinimo,
-                                        "minimo-hoje",
-                                      )
-                                    }
-                                    className="btn btn-secondary auth-neu-btn btn-sm"
-                                  >
-                                    Copiar piso ({money(resultado.precoMinimo)})
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleUsarNoOrcamento()}
-                                    className="btn btn-primary auth-neu-btn btn-sm"
-                                  >
-                                    Usar {money(resultado.precoVitrine)} no
-                                    orçamento
-                                  </button>
-                                </div>
-                              )}
+                          if (valHoje < precoIdeal) {
+                            const diferencaIdeal = Math.max(
+                              0,
+                              precoIdeal - valHoje,
+                            );
+                            return (
+                              <div
+                                role="status"
+                                className="rounded-ctl bg-warn-soft/80 border border-warn/30 px-3.5 py-2.5 flex items-start gap-2.5 text-aux text-ink num"
+                              >
+                                <Info
+                                  className="w-4 h-4 text-warn shrink-0 mt-0.5"
+                                  aria-hidden="true"
+                                />
+                                <span>
+                                  Cobre seus custos, mas você está deixando{" "}
+                                  <strong className="font-semibold">
+                                    {money(diferencaIdeal)}
+                                  </strong>{" "}
+                                  na mesa em relação ao preço ideal.
+                                </span>
+                              </div>
+                            );
+                          }
+
+                          return (
+                            <div
+                              role="status"
+                              className="rounded-ctl bg-pos-soft/80 border border-pos/30 px-3.5 py-2.5 flex items-start gap-2.5 text-aux text-ink"
+                            >
+                              <Check
+                                className="w-4 h-4 text-pos shrink-0 mt-0.5"
+                                aria-hidden="true"
+                              />
+                              <span>
+                                <strong className="text-pos font-semibold">
+                                  Ótimo!
+                                </strong>{" "}
+                                Seu preço atual cobre todos os custos e protege
+                                sua margem.
+                              </span>
                             </div>
-                          )}
-                        </>
-                      )}
+                          );
+                        })()}
+                      </div>
                     </div>
 
                     {/* =========================================================
-                        BLOCO OPCIONAL 2: CONFERIR COM O MERCADO (expansível sob demanda)
+                        BLOCO OPCIONAL: CONFERIR COM O MERCADO (expansível sob demanda)
                        ========================================================= */}
                     <div className="card auth-neu-card p-5 sm:p-6 space-y-4">
                       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -3531,17 +3765,12 @@ export function PrecoCertoPage() {
                         </div>
                         <button
                           type="button"
-                          aria-expanded={
-                            mercadoAberto ||
-                            (form.precosMercado || []).some(Boolean)
-                          }
+                          aria-expanded={mercadoAberto}
+                          aria-controls="pc-comparar-mercado"
                           onClick={() => setMercadoAberto((v) => !v)}
-                          className="btn btn-secondary auth-neu-btn btn-sm shrink-0"
+                          className="btn btn-secondary auth-neu-btn btn-sm min-h-[36px] shrink-0"
                         >
-                          {mercadoAberto ||
-                          (form.precosMercado || []).some(Boolean)
-                            ? "Recolher"
-                            : "Comparar preços"}
+                          {mercadoAberto ? "Recolher" : "Comparar preços"}
                         </button>
                       </div>
                       <HelpNote
@@ -3551,9 +3780,8 @@ export function PrecoCertoPage() {
                         prefersReducedMotion={prefersReducedMotion}
                       />
 
-                      {(mercadoAberto ||
-                        (form.precosMercado || []).some(Boolean)) && (
-                        <>
+                      {mercadoAberto && (
+                        <div id="pc-comparar-mercado" className="space-y-4">
                           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                             {[0, 1, 2].map((idx) => (
                               <div key={idx}>
@@ -3758,7 +3986,7 @@ export function PrecoCertoPage() {
                               )}
                             </div>
                           )}
-                        </>
+                        </div>
                       )}
                     </div>
 
@@ -3791,172 +4019,208 @@ export function PrecoCertoPage() {
                       </p>
                     </div>
                   </div>
-                  <StatusChip tone={resultado.valido ? "pos" : "warn"}>
-                    {form.tipo === "servico" ? "Serviço" : "Produto"}
-                  </StatusChip>
-                </div>
-
-                <div
-                  aria-live="polite"
-                  className="rounded-card bg-sunken/50 p-4 space-y-2 border border-line/70"
-                >
-                  <span className="label-caps text-ink2">
-                    Preço para cobrar ({labelUnidade})
-                  </span>
-                  <p className="text-[28px] leading-[34px] font-semibold text-ink num">
-                    <AnimatedNumber
-                      value={resultado.precoVitrine || resultado.precoSugerido}
-                      format={money}
-                    />
-                  </p>
-                  {resultado.precoVitrine > 0 &&
-                    resultado.precoVitrine !== resultado.precoSugerido && (
-                      <p className="text-aux text-ink3 num">
-                        Exato do cálculo:{" "}
-                        <strong className="text-ink2">
-                          {money(resultado.precoSugerido)}
-                        </strong>
-                      </p>
-                    )}
-
-                  {/* Mini barra de composição */}
-                  {resultado.precoSugerido > 0 && (
-                    <div className="h-1.5 w-full rounded-full bg-sunken overflow-hidden flex pt-0">
-                      <div
-                        style={{
-                          width: `${resultado.composicao.materialPct}%`,
-                        }}
-                        className="h-full bg-ink3/70"
-                      />
-                      <div
-                        style={{
-                          width: `${resultado.composicao.maoDeObraPct}%`,
-                        }}
-                        className="h-full bg-accent"
-                      />
-                      <div
-                        style={{ width: `${resultado.composicao.taxasPct}%` }}
-                        className="h-full bg-warn"
-                      />
-                      <div
-                        style={{ width: `${resultado.composicao.lucroPct}%` }}
-                        className="h-full bg-pos"
-                      />
-                    </div>
+                  {temCalculoConfirmado && (
+                    <StatusChip tone={resultado.valido ? "pos" : "warn"}>
+                      {form.tipo === "servico" ? "Serviço" : "Produto"}
+                    </StatusChip>
                   )}
                 </div>
 
-                {(resultado.erros.tempo || resultado.erros.valorHora) && (
-                  <p className="text-aux text-warn bg-warn-soft/75 border border-warn/25 rounded-ctl px-3 py-2">
-                    {resultado.erros.tempo || resultado.erros.valorHora}
-                  </p>
-                )}
-
-                <div className="space-y-2 text-aux num">
-                  <div className="flex items-center justify-between py-1 border-b border-line/60">
-                    <span className="text-ink2">Material {labelUnidade}</span>
-                    <span className="font-medium text-ink">
-                      {form.semMaterial
-                        ? "R$ 0,00 (pulado)"
-                        : money(resultado.materialPorUnidade)}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between py-1 border-b border-line/60">
-                    <span className="text-ink2">
-                      Mão de obra {labelUnidade}
-                    </span>
-                    <span className="font-medium text-ink">
-                      {money(resultado.maoDeObraPorUnidade)}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between py-1 border-b border-line/60">
-                    <span className="text-ink2">Preço mínimo (piso)</span>
-                    <span className="font-semibold text-warn">
-                      {money(resultado.precoMinimo)}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between py-1">
-                    <span className="text-ink2">
-                      Lucro {labelUnidade} ({lucroNum}%)
-                    </span>
-                    <span className="font-semibold text-pos">
-                      {money(resultado.lucroPorUnidade)}
-                    </span>
-                  </div>
-                </div>
-
-                {passo < 5 ? (
-                  <button
-                    type="button"
-                    disabled={Boolean(resultado.erros.taxasLucro)}
-                    onClick={() => irParaPasso(5)}
-                    className="btn btn-secondary auth-neu-btn w-full group"
+                {!temCalculoConfirmado ? (
+                  <div
+                    aria-live="polite"
+                    className="rounded-card bg-sunken/45 border border-dashed border-line p-6 text-center space-y-3"
                   >
-                    <span>Ir direto ao resultado</span>
-                    <ArrowRight
-                      className="w-4 h-4 transition-transform duration-200 ease-out group-hover:translate-x-1"
-                      aria-hidden="true"
-                    />
-                  </button>
+                    <div className="icon-tile w-10 h-10 mx-auto">
+                      <Sparkles
+                        className="w-4 h-4 text-accent"
+                        aria-hidden="true"
+                      />
+                    </div>
+                    <p className="text-aux text-ink2 leading-relaxed">
+                      {temDadosReais
+                        ? "Continue para o Passo 2 e 3 para informar custos e tempo e ver seu preço nascer"
+                        : "Preencha os campos ao lado para ver seu preço nascer em tempo real"}
+                    </p>
+                  </div>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={handleSalvarPreco}
-                    className="btn btn-primary auth-neu-btn w-full"
-                  >
-                    <BookmarkCheck className="w-4 h-4" aria-hidden="true" />
-                    <span>Salvar em &ldquo;Meus preços&rdquo;</span>
-                  </button>
+                  <>
+                    <div
+                      aria-live="polite"
+                      className="rounded-card bg-sunken/50 p-4 space-y-2 border border-line/70"
+                    >
+                      <span className="label-caps text-ink2">
+                        Preço para cobrar ({labelUnidade})
+                      </span>
+                      <p className="text-[28px] leading-[34px] font-semibold text-ink num">
+                        <AnimatedNumber
+                          value={
+                            resultado.precoVitrine || resultado.precoSugerido
+                          }
+                          format={money}
+                        />
+                      </p>
+                      {resultado.precoVitrine > 0 &&
+                        resultado.precoVitrine !== resultado.precoSugerido && (
+                          <p className="text-aux text-ink3 num">
+                            Exato do cálculo:{" "}
+                            <strong className="text-ink2 font-semibold">
+                              {money(resultado.precoSugerido)}
+                            </strong>
+                          </p>
+                        )}
+
+                      {/* Mini barra de composição */}
+                      {resultado.precoSugerido > 0 && (
+                        <div className="h-1.5 w-full rounded-full bg-sunken overflow-hidden flex pt-0">
+                          <div
+                            style={{
+                              width: `${resultado.composicao.materialPct}%`,
+                            }}
+                            className="h-full bg-ink3/70"
+                          />
+                          <div
+                            style={{
+                              width: `${resultado.composicao.maoDeObraPct}%`,
+                            }}
+                            className="h-full bg-accent"
+                          />
+                          <div
+                            style={{
+                              width: `${resultado.composicao.taxasPct}%`,
+                            }}
+                            className="h-full bg-warn"
+                          />
+                          <div
+                            style={{
+                              width: `${resultado.composicao.lucroPct}%`,
+                            }}
+                            className="h-full bg-pos"
+                          />
+                        </div>
+                      )}
+                    </div>
+
+                    {(resultado.erros.tempo || resultado.erros.valorHora) && (
+                      <p className="text-aux text-warn bg-warn-soft/75 border border-warn/25 rounded-ctl px-3 py-2">
+                        {resultado.erros.tempo || resultado.erros.valorHora}
+                      </p>
+                    )}
+
+                    <div className="space-y-2 text-aux num">
+                      <div className="flex items-center justify-between py-1 border-b border-line/60">
+                        <span className="text-ink2">
+                          Material {labelUnidade}
+                        </span>
+                        <span className="font-medium text-ink">
+                          {form.semMaterial
+                            ? "R$ 0,00 (pulado)"
+                            : money(resultado.materialPorUnidade)}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between py-1 border-b border-line/60">
+                        <span className="text-ink2">
+                          Mão de obra {labelUnidade}
+                        </span>
+                        <span className="font-medium text-ink">
+                          {money(resultado.maoDeObraPorUnidade)}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between py-1 border-b border-line/60">
+                        <span className="text-ink2">Preço mínimo (piso)</span>
+                        <span className="font-semibold text-warn">
+                          {money(resultado.precoMinimo)}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between py-1">
+                        <span className="text-ink2">
+                          Lucro {labelUnidade} ({lucroNum}%)
+                        </span>
+                        <span className="font-semibold text-pos">
+                          {money(resultado.lucroPorUnidade)}
+                        </span>
+                      </div>
+                    </div>
+
+                    {passo < 5 ? (
+                      <button
+                        type="button"
+                        disabled={Boolean(resultado.erros.taxasLucro)}
+                        onClick={() => irParaPasso(5)}
+                        className="btn btn-secondary auth-neu-btn w-full group"
+                      >
+                        <span>Ir direto ao resultado</span>
+                        <ArrowRight
+                          className="w-4 h-4 transition-transform duration-200 ease-out group-hover:translate-x-1"
+                          aria-hidden="true"
+                        />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleSalvarPreco}
+                        className="btn btn-primary auth-neu-btn w-full"
+                      >
+                        <BookmarkCheck className="w-4 h-4" aria-hidden="true" />
+                        <span>Salvar em &ldquo;Meus preços&rdquo;</span>
+                      </button>
+                    )}
+                  </>
                 )}
               </div>
             </aside>
 
             {/* Barra fixa compacta no celular respeitando área segura do iOS */}
-            <div
-              className="lg:hidden fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] inset-x-0 z-20 glass pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] py-2.5 flex items-center justify-between gap-3 shadow-lg"
-              style={{ borderTop: "1px solid var(--glass-border)" }}
-            >
-              <div className="min-w-0" aria-live="polite">
-                <p className="text-[11px] text-ink3 truncate">
-                  Seu preço até agora ({labelUnidade})
-                </p>
-                <div className="flex items-baseline gap-2 num">
-                  <span className="text-card font-semibold text-ink">
-                    <AnimatedNumber
-                      value={resultado.precoVitrine || resultado.precoSugerido}
-                      format={money}
-                    />
-                  </span>
-                  <span className="text-aux text-warn">
-                    Mín. {money(resultado.precoMinimo)}
-                  </span>
+            {temCalculoConfirmado && (
+              <div
+                className="lg:hidden fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] inset-x-0 z-20 glass pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] py-2.5 flex items-center justify-between gap-3 shadow-lg"
+                style={{ borderTop: "1px solid var(--glass-border)" }}
+              >
+                <div className="min-w-0" aria-live="polite">
+                  <p className="text-[11px] text-ink3 truncate">
+                    Seu preço até agora ({labelUnidade})
+                  </p>
+                  <div className="flex items-baseline gap-2 num">
+                    <span className="text-card font-semibold text-ink">
+                      <AnimatedNumber
+                        value={
+                          resultado.precoVitrine || resultado.precoSugerido
+                        }
+                        format={money}
+                      />
+                    </span>
+                    <span className="text-aux text-amber-800 dark:text-warn font-medium">
+                      Mín. {money(resultado.precoMinimo)}
+                    </span>
+                  </div>
                 </div>
+                {passo < 5 ? (
+                  <button
+                    type="button"
+                    disabled={Boolean(resultado.erros.taxasLucro)}
+                    onClick={() => irParaPasso(5)}
+                    className="btn btn-primary auth-neu-btn btn-sm min-h-[36px] shrink-0"
+                  >
+                    Ver resultado
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleSalvarPreco}
+                    className="btn btn-primary auth-neu-btn btn-sm min-h-[36px] shrink-0"
+                  >
+                    Salvar preço
+                  </button>
+                )}
               </div>
-              {passo < 5 ? (
-                <button
-                  type="button"
-                  disabled={Boolean(resultado.erros.taxasLucro)}
-                  onClick={() => irParaPasso(5)}
-                  className="btn btn-primary auth-neu-btn btn-sm shrink-0"
-                >
-                  Ver resultado
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleSalvarPreco}
-                  className="btn btn-primary auth-neu-btn btn-sm shrink-0"
-                >
-                  Salvar preço
-                </button>
-              )}
-            </div>
+            )}
           </div>
         ) : (
           /* =================================================================
              VISÃO 2: MEUS PREÇOS
              ================================================================= */
           <div className="space-y-5">
+            <h2 className="sr-only">Seus preços salvos</h2>
             {precosSalvos.length === 0 ? (
               <EmptyState
                 icon={Calculator}
@@ -4021,6 +4285,7 @@ export function PrecoCertoPage() {
                           <button
                             key={f.id}
                             type="button"
+                            aria-pressed={ativo}
                             onClick={() => setFiltroTipoSalvos(f.id)}
                             className={`px-2.5 min-h-[34px] rounded-ctl text-aux font-medium transition-colors whitespace-nowrap ${
                               ativo
