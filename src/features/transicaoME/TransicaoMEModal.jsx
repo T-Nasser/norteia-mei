@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
@@ -27,7 +27,7 @@ import {
 } from "@/lib/format";
 import { dur, ease } from "@/lib/motion";
 import {
-  CHECKLIST_PASSOS_ME,
+  CHECKLIST_FASES_ME,
   MOTIVOS_MIGRACAO_ME,
   diagnosticarLimiteME,
   useTransicaoME,
@@ -69,7 +69,7 @@ const DIAGNOSTICO_STYLE = {
 /**
  * Modal modular e reutilizável com simulador de limite anual e checklist de transição MEI -> ME.
  */
-export function TransicaoMEModal({
+export const TransicaoMEModal = memo(function TransicaoMEModal({
   isOpen,
   onClose,
   faturamentoAnual = 0,
@@ -251,9 +251,10 @@ export function TransicaoMEModal({
                   />
                 </div>
 
-                <p className="text-aux text-ink3">
-                  Preenchido com o seu acumulado do ano. Altere livremente para
-                  testar novos faturamentos.
+                <p className="text-aux text-ink3" aria-live="polite">
+                  {foiAlterado
+                    ? "Simulando cenário personalizado. Clique em 'Usar atual' acima para voltar ao seu faturamento real."
+                    : "Preenchido com o seu acumulado do ano. Altere livremente para testar novos faturamentos."}
                 </p>
               </div>
 
@@ -424,76 +425,64 @@ export function TransicaoMEModal({
                   />
                 </div>
 
-                {[
-                  { id: "preparacao", titulo: "1. Preparação" },
-                  { id: "formalizacao", titulo: "2. Formalização" },
-                ].map((grupo) => {
-                  const itens = CHECKLIST_PASSOS_ME.filter(
-                    (p) => p.fase === grupo.id,
-                  );
-                  return (
-                    <div key={grupo.id} className="space-y-2">
-                      <p className="label-caps text-ink3">{grupo.titulo}</p>
-                      <ul className="space-y-2">
-                        {itens.map((passo) => {
-                          const globalIndex =
-                            CHECKLIST_PASSOS_ME.findIndex(
-                              (p) => p.id === passo.id,
-                            ) + 1;
-                          const marcado = Boolean(
-                            checklistById[passo.id]?.completed,
-                          );
-                          return (
-                            <li key={passo.id}>
-                              <button
-                                type="button"
-                                role="checkbox"
-                                aria-checked={marcado}
-                                onClick={() => togglePasso(passo.id)}
-                                className={`w-full text-left rounded-ctl border px-3.5 py-2.5 min-h-[48px] flex items-start gap-3 transition-colors ${
+                {CHECKLIST_FASES_ME.map((grupo) => (
+                  <div key={grupo.id} className="space-y-2">
+                    <p className="label-caps text-ink3">{grupo.titulo}</p>
+                    <ul className="space-y-2">
+                      {grupo.itens.map((passo) => {
+                        const marcado = Boolean(
+                          checklistById[passo.id]?.completed,
+                        );
+                        return (
+                          <li key={passo.id}>
+                            <button
+                              type="button"
+                              role="checkbox"
+                              aria-checked={marcado}
+                              onClick={() => togglePasso(passo.id)}
+                              className={`w-full text-left rounded-ctl border px-3.5 py-2.5 min-h-[48px] flex items-start gap-3 transition-colors ${
+                                marcado
+                                  ? "bg-pos-soft/45 border-pos/35"
+                                  : "bg-surface/80 border-line/80 hover:border-accent/40 hover:bg-sunken/35"
+                              }`}
+                            >
+                              <span
+                                aria-hidden="true"
+                                className={`w-5 h-5 rounded-[6px] border inline-flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
                                   marcado
-                                    ? "bg-pos-soft/45 border-pos/35"
-                                    : "bg-surface/80 border-line/80 hover:border-accent/40 hover:bg-sunken/35"
+                                    ? "bg-pos border-pos text-white"
+                                    : "bg-surface border-line text-transparent"
                                 }`}
                               >
-                                <span
-                                  aria-hidden="true"
-                                  className={`w-5 h-5 rounded-[6px] border inline-flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
+                                <Check
+                                  className="w-3.5 h-3.5"
+                                  strokeWidth={2.5}
+                                />
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <p
+                                  className={`text-aux font-medium leading-snug ${
                                     marcado
-                                      ? "bg-pos border-pos text-white"
-                                      : "bg-surface border-line text-transparent"
+                                      ? "line-through text-ink3"
+                                      : "text-ink"
                                   }`}
                                 >
-                                  <Check
-                                    className="w-3.5 h-3.5"
-                                    strokeWidth={2.5}
-                                  />
-                                </span>
-                                <div className="min-w-0 flex-1">
-                                  <p
-                                    className={`text-aux font-medium leading-snug ${
-                                      marcado
-                                        ? "line-through text-ink3"
-                                        : "text-ink"
-                                    }`}
-                                  >
-                                    <span className="num text-ink3 mr-1.5">
-                                      {globalIndex}.
-                                    </span>
-                                    {passo.titulo}
-                                  </p>
-                                  <p className="text-[12px] text-ink3 leading-snug mt-0.5">
-                                    {passo.descricao}
-                                  </p>
-                                </div>
-                              </button>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </div>
-                  );
-                })}
+                                  <span className="num text-ink3 mr-1.5">
+                                    {passo.numero}.
+                                  </span>
+                                  {passo.titulo}
+                                </p>
+                                <p className="text-[12px] text-ink3 leading-snug mt-0.5">
+                                  {passo.descricao}
+                                </p>
+                              </div>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                ))}
               </div>
 
               {/* Aviso importante sutil com atalho direto para /contadores */}
@@ -560,4 +549,4 @@ export function TransicaoMEModal({
       </div>
     </Modal>
   );
-}
+});

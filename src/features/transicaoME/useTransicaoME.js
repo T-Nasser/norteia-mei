@@ -79,6 +79,17 @@ export const CHECKLIST_PASSOS_ME = [
   },
 ];
 
+export const CHECKLIST_FASES_ME = [
+  { id: "preparacao", titulo: "1. Preparação" },
+  { id: "formalizacao", titulo: "2. Formalização" },
+].map((fase) => ({
+  ...fase,
+  itens: CHECKLIST_PASSOS_ME.map((passo, index) => ({
+    ...passo,
+    numero: index + 1,
+  })).filter((passo) => passo.fase === fase.id),
+}));
+
 /**
  * Classifica um valor anual simulado nas 3 faixas oficiais de transição MEI -> ME.
  * @param {number} valorAnual

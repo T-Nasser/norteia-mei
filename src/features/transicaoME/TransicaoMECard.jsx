@@ -1,13 +1,42 @@
-import { ArrowRight, Compass, Lock } from "lucide-react";
+import { memo } from "react";
+import { ArrowRight, Check, Compass, Lock, TrendingUp } from "lucide-react";
 import { StatusChip } from "@/components/ui";
 import { number } from "@/lib/format";
 import { useTransicaoME } from "./useTransicaoME";
+
+function ManualUnlockCheckbox({ checked, onChange, label, borderClass }) {
+  return (
+    <label
+      className={`pt-2.5 border-t ${borderClass} flex items-start gap-2.5 cursor-pointer min-h-[40px] group`}
+    >
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className="sr-only peer"
+      />
+      <span
+        aria-hidden="true"
+        className={`w-5 h-5 rounded-[6px] border inline-flex items-center justify-center shrink-0 mt-0.5 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-accent/50 ${
+          checked
+            ? "bg-pos border-pos text-white"
+            : "bg-surface border-line text-transparent group-hover:border-accent/50"
+        }`}
+      >
+        <Check className="w-3.5 h-3.5" strokeWidth={2.5} />
+      </span>
+      <span className="text-[12px] text-ink2 group-hover:text-ink transition-colors leading-snug">
+        {label}
+      </span>
+    </label>
+  );
+}
 
 /**
  * Card gatilho modular da transição MEI -> ME.
  * Fica travado abaixo de 70% do teto anual até o desbloqueio automático ou manual.
  */
-export function TransicaoMECard({
+export const TransicaoMECard = memo(function TransicaoMECard({
   faturamentoAnual = 0,
   limiteAnual,
   onOpenModal,
@@ -36,7 +65,7 @@ export function TransicaoMECard({
                 className="w-7 h-7 rounded-ctl bg-sunken text-ink3 inline-flex items-center justify-center shrink-0"
                 aria-hidden="true"
               >
-                <Lock className="w-3.5 h-3.5" />
+                <TrendingUp className="w-4 h-4" />
               </span>
               <h2 className="text-body font-semibold text-ink2 truncate">
                 Transição para ME
@@ -55,18 +84,12 @@ export function TransicaoMECard({
         </div>
 
         {/* Desbloqueio manual discreto */}
-        <label className="pt-2.5 border-t border-line/60 flex items-start gap-2.5 cursor-pointer min-h-[40px] group">
-          <input
-            type="checkbox"
-            checked={manualUnlock}
-            onChange={(e) => setManualUnlock(e.target.checked)}
-            className="mt-0.5 h-4 w-4 rounded border-line text-accent focus:ring-accent/40 shrink-0 cursor-pointer"
-          />
-          <span className="text-[12px] text-ink2 group-hover:text-ink transition-colors leading-snug">
-            Preciso virar ME por outro motivo (ex: sócio, 2º funcionário ou
-            atividade)
-          </span>
-        </label>
+        <ManualUnlockCheckbox
+          checked={manualUnlock}
+          onChange={setManualUnlock}
+          borderClass="border-line/60"
+          label="Preciso virar ME por outro motivo (ex: sócio, 2º funcionário ou atividade)"
+        />
       </section>
     );
   }
@@ -122,18 +145,13 @@ export function TransicaoMECard({
 
       {/* Permite reverter o desbloqueio manual caso o faturamento ainda esteja abaixo de 70% */}
       {!atingiu70 && (
-        <label className="pt-2.5 border-t border-warn/25 flex items-start gap-2.5 cursor-pointer min-h-[40px] group">
-          <input
-            type="checkbox"
-            checked={manualUnlock}
-            onChange={(e) => setManualUnlock(e.target.checked)}
-            className="mt-0.5 h-4 w-4 rounded border-line text-accent focus:ring-accent/40 shrink-0 cursor-pointer"
-          />
-          <span className="text-[12px] text-ink2 group-hover:text-ink transition-colors leading-snug">
-            Preciso virar ME por outro motivo (desmarcar volta ao modo travado)
-          </span>
-        </label>
+        <ManualUnlockCheckbox
+          checked={manualUnlock}
+          onChange={setManualUnlock}
+          borderClass="border-warn/25"
+          label="Preciso virar ME por outro motivo (desmarcar volta ao modo travado)"
+        />
       )}
     </section>
   );
-}
+});

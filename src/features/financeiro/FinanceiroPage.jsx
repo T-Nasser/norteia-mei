@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
@@ -28,10 +28,13 @@ import { useToast } from "@/components/Toast";
 import { repository } from "@/data/repository";
 import { ultimosMeses, resultadoMes, somaValores } from "@/data/calc";
 import { ORIGENS, fiscalConfig } from "@/data/fiscalConfig";
-import {
-  TransicaoMECard,
-  TransicaoMEModal,
-} from "@/features/transicaoME";
+import { TransicaoMECard } from "@/features/transicaoME/TransicaoMECard";
+
+const TransicaoMEModal = lazy(() =>
+  import("@/features/transicaoME/TransicaoMEModal").then((m) => ({
+    default: m.TransicaoMEModal,
+  })),
+);
 import { money, normalize, pct, round2 } from "@/lib/format";
 import { downloadBlob } from "@/lib/download";
 import {
@@ -76,6 +79,16 @@ export function FinanceiroPage() {
   });
   const [ultimoRemovido, setUltimoRemovido] = useState(null);
   const [transicaoMEAberto, setTransicaoMEAberto] = useState(false);
+  const [transicaoMEMontado, setTransicaoMEMontado] = useState(false);
+
+  const abrirTransicaoME = useCallback(() => {
+    setTransicaoMEMontado(true);
+    setTransicaoMEAberto(true);
+  }, []);
+
+  const fecharTransicaoME = useCallback(() => {
+    setTransicaoMEAberto(false);
+  }, []);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -579,7 +592,7 @@ export function FinanceiroPage() {
           <TransicaoMECard
             faturamentoAnual={faturamentoAnual}
             limiteAnual={limiteAnual}
-            onOpenModal={() => setTransicaoMEAberto(true)}
+            onOpenModal={abrirTransicaoME}
           />
         </div>
       </div>
@@ -1252,12 +1265,16 @@ export function FinanceiroPage() {
         )}
       </motion.div>
 
-      <TransicaoMEModal
-        isOpen={transicaoMEAberto}
-        onClose={() => setTransicaoMEAberto(false)}
-        faturamentoAnual={faturamentoAnual}
-        limiteAnual={limiteAnual}
-      />
+      {transicaoMEMontado && (
+        <Suspense fallback={null}>
+          <TransicaoMEModal
+            isOpen={transicaoMEAberto}
+            onClose={fecharTransicaoME}
+            faturamentoAnual={faturamentoAnual}
+            limiteAnual={limiteAnual}
+          />
+        </Suspense>
+      )}
 
       <FixedOrientationBlock />
     </div>
