@@ -57,7 +57,7 @@ export const GUIA_NFSE_CONTENT = {
       icone: 'file-check',
       titulo: 'Emita',
       descricao:
-        'No aplicativo, entre com os mesmos dados, toque em "Emitir NFS-e", escolha o serviço favorito, informe o valor e, se quiser, o CPF ou CNPJ do cliente (confirmar se continua opcional), confira e emita.',
+        'No aplicativo, entre com os mesmos dados, toque em "Emitir NFS-e", escolha o serviço favorito, informe o valor e, se quiser, o CPF ou CNPJ do cliente, confira e emita.',
     },
     {
       numero: 5,
