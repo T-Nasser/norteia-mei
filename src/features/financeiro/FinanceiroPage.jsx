@@ -27,7 +27,11 @@ import { useUI } from "@/components/UIContext";
 import { useToast } from "@/components/Toast";
 import { repository } from "@/data/repository";
 import { ultimosMeses, resultadoMes, somaValores } from "@/data/calc";
-import { ORIGENS } from "@/data/fiscalConfig";
+import { ORIGENS, fiscalConfig } from "@/data/fiscalConfig";
+import {
+  TransicaoMECard,
+  TransicaoMEModal,
+} from "@/features/transicaoME";
 import { money, normalize, pct, round2 } from "@/lib/format";
 import { downloadBlob } from "@/lib/download";
 import {
@@ -71,6 +75,7 @@ export function FinanceiroPage() {
     return derived?.mk || monthKeyOf(todayISO());
   });
   const [ultimoRemovido, setUltimoRemovido] = useState(null);
+  const [transicaoMEAberto, setTransicaoMEAberto] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -327,6 +332,14 @@ export function FinanceiroPage() {
     setUltimoRemovido(null);
   };
 
+  const faturamentoAnual = derived?.acumulado ?? 0;
+  const limiteAnual = derived?.limite?.valor ?? fiscalConfig.limiteAnual;
+  const usoLimiteAnual = limiteAnual > 0 ? faturamentoAnual / limiteAnual : 0;
+  const limiteStatusTone =
+    usoLimiteAnual >= 1 ? "risk" : usoLimiteAnual >= 0.7 ? "warn" : "pos";
+  const faltaParaLimite = round2(Math.max(0, limiteAnual - faturamentoAnual));
+  const excedenteLimite = round2(Math.max(0, faturamentoAnual - limiteAnual));
+
   const rotuloPeriodo =
     periodoAtivo === "todos"
       ? "Todo o histórico"
@@ -496,6 +509,79 @@ export function FinanceiroPage() {
           </p>
           <p className="text-aux text-ink3">Entradas menos saídas</p>
         </motion.section>
+      </div>
+
+      {/* 2.5 Limite anual do MEI + Gatilho de Transição para ME */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 md:gap-4 items-stretch">
+        <section
+          aria-label="Limite anual de faturamento do MEI"
+          className="lg:col-span-5 card auth-neu-card p-4 md:p-5 flex flex-col justify-between gap-3"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="label-caps">Limite anual do MEI ({ano})</p>
+              <p className="text-body font-semibold text-ink num mt-1">
+                {money(faturamentoAnual)}{" "}
+                <span className="font-normal text-ink3">
+                  de {money(limiteAnual)}
+                </span>
+              </p>
+            </div>
+            <StatusChip
+              tone={limiteStatusTone}
+              className={
+                limiteStatusTone === "warn"
+                  ? "!text-amber-800 dark:!text-warn"
+                  : ""
+              }
+            >
+              <span className="num">{pct(usoLimiteAnual)}</span>
+            </StatusChip>
+          </div>
+
+          <div className="space-y-1.5">
+            <div
+              role="progressbar"
+              aria-valuenow={Math.min(100, Math.round(usoLimiteAnual * 100))}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label={`Uso do limite anual do MEI: ${pct(usoLimiteAnual)}`}
+              className="h-2 rounded-full bg-sunken overflow-hidden"
+            >
+              <motion.div
+                initial={false}
+                animate={{
+                  scaleX: Math.min(1, Math.max(0.02, usoLimiteAnual)),
+                }}
+                transition={{
+                  duration: prefersReducedMotion ? 0 : 0.4,
+                  ease,
+                }}
+                style={{ transformOrigin: "left" }}
+                className={`h-full w-full rounded-full ${
+                  limiteStatusTone === "risk"
+                    ? "bg-risk"
+                    : limiteStatusTone === "warn"
+                      ? "bg-warn"
+                      : "bg-pos"
+                }`}
+              />
+            </div>
+            <p className="text-[12px] text-ink3 num">
+              {excedenteLimite > 0
+                ? `Passou ${money(excedenteLimite)} do teto anual`
+                : `Restam ${money(faltaParaLimite)} até o teto anual`}
+            </p>
+          </div>
+        </section>
+
+        <div className="lg:col-span-7 flex [&>*]:w-full">
+          <TransicaoMECard
+            faturamentoAnual={faturamentoAnual}
+            limiteAnual={limiteAnual}
+            onOpenModal={() => setTransicaoMEAberto(true)}
+          />
+        </div>
       </div>
 
       {/* 3. Barra de Navegação (2 Abas Principais) */}
@@ -1165,6 +1251,13 @@ export function FinanceiroPage() {
           </div>
         )}
       </motion.div>
+
+      <TransicaoMEModal
+        isOpen={transicaoMEAberto}
+        onClose={() => setTransicaoMEAberto(false)}
+        faturamentoAnual={faturamentoAnual}
+        limiteAnual={limiteAnual}
+      />
 
       <FixedOrientationBlock />
     </div>
