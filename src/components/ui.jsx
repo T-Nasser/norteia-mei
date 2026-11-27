@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   CheckCircle2, AlertTriangle, AlertCircle, Info, Clock, X, RefreshCw,
@@ -148,6 +148,9 @@ export function ProvisionalNote({ children = 'Texto provisório — sujeito à v
 
 /** Janela modal com vidro fosco, trava de scroll no fundo e fechamento por Esc. */
 export function Modal({ open, onClose, title, subtitle, children, maxWidth = 'max-w-lg' }) {
+  const prefersReducedMotion = useReducedMotion();
+  const dialogRef = useRef(null);
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e) => { if (e.key === 'Escape') onClose?.(); };
@@ -157,6 +160,11 @@ export function Modal({ open, onClose, title, subtitle, children, maxWidth = 'ma
 
   useEffect(() => {
     if (!open) return;
+    const previouslyFocused = document.activeElement;
+    const raf = window.requestAnimationFrame(() => {
+      dialogRef.current?.focus({ preventScroll: true });
+    });
+
     const html = document.documentElement;
     const body = document.body;
     const prevHtmlOverflow = html.style.overflow;
@@ -172,31 +180,37 @@ export function Modal({ open, onClose, title, subtitle, children, maxWidth = 'ma
     }
 
     return () => {
+      window.cancelAnimationFrame(raf);
       html.style.overflow = prevHtmlOverflow;
       body.style.overflow = prevBodyOverflow;
       body.style.paddingRight = prevBodyPaddingRight;
+      if (previouslyFocused && typeof previouslyFocused.focus === 'function') {
+        previouslyFocused.focus({ preventScroll: true });
+      }
     };
   }, [open]);
 
   return (
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto overscroll-contain" role="dialog" aria-modal="true" aria-label={title}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto overscroll-contain" role="dialog" aria-modal="true" aria-label={title}>
           <motion.div
-            initial={{ opacity: 0 }}
+            initial={prefersReducedMotion ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.16 }}
+            exit={prefersReducedMotion ? undefined : { opacity: 0 }}
+            transition={{ duration: prefersReducedMotion ? 0 : 0.16 }}
             onClick={onClose}
             className="fixed inset-0"
             style={{ background: 'var(--backdrop)' }}
           />
           <motion.div
-            initial={{ opacity: 0, y: 12, scale: 0.98 }}
+            ref={dialogRef}
+            tabIndex={-1}
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 12, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.98 }}
-            transition={sheetSpring}
-            className={`relative z-10 w-full ${maxWidth} glass rounded-card p-6 shadow-xl my-auto`}
+            exit={prefersReducedMotion ? undefined : { opacity: 0, y: 8, scale: 0.98 }}
+            transition={prefersReducedMotion ? { duration: 0 } : sheetSpring}
+            className={`relative z-10 w-full ${maxWidth} glass rounded-card p-4 sm:p-6 shadow-xl my-auto focus:outline-none`}
             style={{ border: '1px solid var(--glass-border)' }}
           >
             <div className="flex items-start justify-between gap-4 mb-4">

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   AlertTriangle,
@@ -22,12 +23,11 @@ import {
   moneyInputFromNumber,
   number,
   parseBRNumber,
+  round2,
 } from "@/lib/format";
 import { dur, ease } from "@/lib/motion";
 import {
   CHECKLIST_PASSOS_ME,
-  LIMITE_ANUAL_MEI,
-  LIMITE_REGRA_20,
   MOTIVOS_MIGRACAO_ME,
   diagnosticarLimiteME,
   useTransicaoME,
@@ -173,7 +173,7 @@ export function TransicaoMEModal({
                 tabIndex={ativo ? 0 : -1}
                 onClick={() => setAba(id)}
                 onKeyDown={(e) => handleTabKeyDown(e, id)}
-                className={`relative z-10 justify-center px-3 min-h-[40px] py-1.5 rounded-[8px] text-body font-medium transition-colors duration-150 inline-flex items-center gap-2 whitespace-nowrap ${
+                className={`relative z-10 justify-center px-2 sm:px-3 min-h-[40px] py-1.5 rounded-[8px] text-[13px] sm:text-body font-medium transition-colors duration-150 inline-flex items-center gap-1.5 sm:gap-2 whitespace-nowrap ${
                   ativo ? "text-ink" : "text-ink2 hover:text-ink"
                 }`}
               >
@@ -221,7 +221,7 @@ export function TransicaoMEModal({
                       onClick={() =>
                         setValorInput(moneyInputFromNumber(valorBase))
                       }
-                      className="text-aux font-medium text-accent hover:underline inline-flex items-center gap-1 min-h-[32px]"
+                      className="text-aux font-medium text-accent hover:underline inline-flex items-center gap-1 min-h-[40px] px-2 -mr-2 rounded-ctl"
                     >
                       <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                       <span className="num">
@@ -315,42 +315,55 @@ export function TransicaoMEModal({
                 )}
               </div>
 
-              {/* Resumo visual das 3 faixas para referência rápida */}
+              {/* Presets clicáveis das 3 faixas para simular em 1 toque */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {[
                   {
                     id: "dentro",
                     faixa: `Até R$ ${number(limiteEfetivo)}`,
                     nota: "Permanece no MEI pelo faturamento",
+                    presetValor: limiteEfetivo,
                   },
                   {
                     id: "regra_20",
                     faixa: `Até R$ ${number(limiteRegra20Efetivo)}`,
                     nota: "DAS complementar + ME em janeiro",
+                    presetValor: limiteRegra20Efetivo,
                   },
                   {
                     id: "acima_20",
                     faixa: `Acima de R$ ${number(limiteRegra20Efetivo)}`,
                     nota: "Retroativo a janeiro como ME",
+                    presetValor: round2(limiteRegra20Efetivo + 5000),
                   },
                 ].map((item) => {
                   const ativa = diagnostico.faixa === item.id;
                   return (
-                    <div
+                    <button
                       key={item.id}
-                      className={`rounded-ctl border px-3 py-2.5 transition-colors ${
+                      type="button"
+                      aria-pressed={ativa}
+                      onClick={() =>
+                        setValorInput(moneyInputFromNumber(item.presetValor))
+                      }
+                      className={`text-left rounded-ctl border px-3 py-2.5 min-h-[44px] transition-colors cursor-pointer ${
                         ativa
-                          ? "bg-surface border-accent/45 shadow-sm"
-                          : "bg-sunken/40 border-line/60 opacity-80"
+                          ? "bg-surface border-accent/60 shadow-sm"
+                          : "bg-sunken/40 border-line/70 hover:border-accent/45 hover:bg-surface/65"
                       }`}
                     >
-                      <p className="text-[12px] font-semibold text-ink num">
-                        {item.faixa}
-                      </p>
+                      <div className="flex items-center justify-between gap-1.5">
+                        <p className="text-[12px] font-semibold text-ink num">
+                          {item.faixa}
+                        </p>
+                        <span className="text-[11px] text-accent font-medium">
+                          Simular
+                        </span>
+                      </div>
                       <p className="text-[12px] text-ink3 mt-0.5 leading-snug">
                         {item.nota}
                       </p>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
@@ -378,57 +391,8 @@ export function TransicaoMEModal({
               transition={{ duration: prefersReducedMotion ? 0 : dur.fast, ease }}
               className="space-y-5"
             >
-              {/* 4 motivos principais */}
-              <div className="space-y-2.5">
-                <h3 className="label-caps text-ink3">
-                  Quando é preciso virar ME
-                </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {MOTIVOS_MIGRACAO_ME.map((motivo) => {
-                    const MotivoIcon = MOTIVO_ICONS[motivo.id] || Briefcase;
-                    return (
-                      <div
-                        key={motivo.id}
-                        className="rounded-ctl bg-sunken/50 border border-line/70 p-3 flex items-start gap-2.5"
-                      >
-                        <span
-                          className="w-7 h-7 rounded-ctl bg-accent-soft text-accent inline-flex items-center justify-center shrink-0 mt-0.5"
-                          aria-hidden="true"
-                        >
-                          <MotivoIcon className="w-3.5 h-3.5" />
-                        </span>
-                        <div className="min-w-0">
-                          <p className="text-aux font-semibold text-ink leading-snug">
-                            {motivo.titulo}
-                          </p>
-                          <p className="text-[12px] text-ink3 leading-snug mt-0.5">
-                            {motivo.descricao}
-                          </p>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Aviso importante sutil sobre o papel do contador */}
-              <div className="rounded-ctl bg-sunken/70 border border-line p-3.5 flex items-start gap-3">
-                <Scale
-                  className="w-4 h-4 text-accent shrink-0 mt-0.5"
-                  aria-hidden="true"
-                />
-                <p className="text-aux text-ink2 leading-relaxed">
-                  <strong className="font-semibold text-ink">
-                    Aviso importante:
-                  </strong>{" "}
-                  a migração para ME exige acompanhamento de um contador por
-                  lei. O Norteia orienta e organiza o processo, mas não substitui
-                  a contabilidade.
-                </p>
-              </div>
-
-              {/* Checklist interativo salvo no localStorage */}
-              <div className="space-y-3">
+              {/* Checklist interativo no topo para leitura imediata (scroll único, agrupado em 2 fases) */}
+              <div className="space-y-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-body font-semibold text-ink">
                     Checklist de transição
@@ -460,54 +424,135 @@ export function TransicaoMEModal({
                   />
                 </div>
 
-                <ul className="space-y-2 max-h-[280px] overflow-y-auto overscroll-contain pr-1">
-                  {CHECKLIST_PASSOS_ME.map((passo, index) => {
-                    const marcado = Boolean(checklistById[passo.id]?.completed);
+                {[
+                  { id: "preparacao", titulo: "1. Preparação" },
+                  { id: "formalizacao", titulo: "2. Formalização" },
+                ].map((grupo) => {
+                  const itens = CHECKLIST_PASSOS_ME.filter(
+                    (p) => p.fase === grupo.id,
+                  );
+                  return (
+                    <div key={grupo.id} className="space-y-2">
+                      <p className="label-caps text-ink3">{grupo.titulo}</p>
+                      <ul className="space-y-2">
+                        {itens.map((passo) => {
+                          const globalIndex =
+                            CHECKLIST_PASSOS_ME.findIndex(
+                              (p) => p.id === passo.id,
+                            ) + 1;
+                          const marcado = Boolean(
+                            checklistById[passo.id]?.completed,
+                          );
+                          return (
+                            <li key={passo.id}>
+                              <button
+                                type="button"
+                                role="checkbox"
+                                aria-checked={marcado}
+                                onClick={() => togglePasso(passo.id)}
+                                className={`w-full text-left rounded-ctl border px-3.5 py-2.5 min-h-[48px] flex items-start gap-3 transition-colors ${
+                                  marcado
+                                    ? "bg-pos-soft/45 border-pos/35"
+                                    : "bg-surface/80 border-line/80 hover:border-accent/40 hover:bg-sunken/35"
+                                }`}
+                              >
+                                <span
+                                  aria-hidden="true"
+                                  className={`w-5 h-5 rounded-[6px] border inline-flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
+                                    marcado
+                                      ? "bg-pos border-pos text-white"
+                                      : "bg-surface border-line text-transparent"
+                                  }`}
+                                >
+                                  <Check
+                                    className="w-3.5 h-3.5"
+                                    strokeWidth={2.5}
+                                  />
+                                </span>
+                                <div className="min-w-0 flex-1">
+                                  <p
+                                    className={`text-aux font-medium leading-snug ${
+                                      marcado
+                                        ? "line-through text-ink3"
+                                        : "text-ink"
+                                    }`}
+                                  >
+                                    <span className="num text-ink3 mr-1.5">
+                                      {globalIndex}.
+                                    </span>
+                                    {passo.titulo}
+                                  </p>
+                                  <p className="text-[12px] text-ink3 leading-snug mt-0.5">
+                                    {passo.descricao}
+                                  </p>
+                                </div>
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Aviso importante sutil com atalho direto para /contadores */}
+              <div className="rounded-ctl bg-sunken/70 border border-line p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  <Scale
+                    className="w-4 h-4 text-accent shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  />
+                  <p className="text-aux text-ink2 leading-relaxed">
+                    <strong className="font-semibold text-ink">
+                      Aviso importante:
+                    </strong>{" "}
+                    a migração para ME exige acompanhamento de um contador por
+                    lei. O Norteia orienta e organiza o processo, mas não
+                    substitui a contabilidade.
+                  </p>
+                </div>
+                <Link
+                  to="/contadores"
+                  onClick={onClose}
+                  className="btn btn-secondary auth-neu-btn btn-sm min-h-[40px] shrink-0 self-start sm:self-center whitespace-nowrap"
+                >
+                  <span>Encontrar contador</span>
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </Link>
+              </div>
+
+              {/* 4 motivos principais */}
+              <div className="space-y-2.5">
+                <h3 className="label-caps text-ink3">
+                  Quando é preciso virar ME
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {MOTIVOS_MIGRACAO_ME.map((motivo) => {
+                    const MotivoIcon = MOTIVO_ICONS[motivo.id] || Briefcase;
                     return (
-                      <li key={passo.id}>
-                        <button
-                          type="button"
-                          role="checkbox"
-                          aria-checked={marcado}
-                          onClick={() => togglePasso(passo.id)}
-                          className={`w-full text-left rounded-ctl border px-3.5 py-2.5 min-h-[48px] flex items-start gap-3 transition-colors ${
-                            marcado
-                              ? "bg-pos-soft/45 border-pos/35"
-                              : "bg-surface/80 border-line/80 hover:border-accent/40 hover:bg-sunken/35"
-                          }`}
+                      <div
+                        key={motivo.id}
+                        className="rounded-ctl bg-sunken/50 border border-line/70 p-3 flex items-start gap-2.5"
+                      >
+                        <span
+                          className="w-7 h-7 rounded-ctl bg-accent-soft text-accent inline-flex items-center justify-center shrink-0 mt-0.5"
+                          aria-hidden="true"
                         >
-                          <span
-                            aria-hidden="true"
-                            className={`w-5 h-5 rounded-[6px] border inline-flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
-                              marcado
-                                ? "bg-pos border-pos text-white"
-                                : "bg-surface border-line text-transparent"
-                            }`}
-                          >
-                            <Check className="w-3.5 h-3.5" strokeWidth={2.5} />
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <p
-                              className={`text-aux font-medium leading-snug ${
-                                marcado
-                                  ? "line-through text-ink3"
-                                  : "text-ink"
-                              }`}
-                            >
-                              <span className="num text-ink3 mr-1.5">
-                                {index + 1}.
-                              </span>
-                              {passo.titulo}
-                            </p>
-                            <p className="text-[12px] text-ink3 leading-snug mt-0.5">
-                              {passo.descricao}
-                            </p>
-                          </div>
-                        </button>
-                      </li>
+                          <MotivoIcon className="w-3.5 h-3.5" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-aux font-semibold text-ink leading-snug">
+                            {motivo.titulo}
+                          </p>
+                          <p className="text-[12px] text-ink3 leading-snug mt-0.5">
+                            {motivo.descricao}
+                          </p>
+                        </div>
+                      </div>
                     );
                   })}
-                </ul>
+                </div>
               </div>
             </motion.div>
           )}

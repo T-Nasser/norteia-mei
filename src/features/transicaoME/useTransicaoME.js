@@ -29,43 +29,50 @@ export const MOTIVOS_MIGRACAO_ME = [
   {
     id: "atividade",
     titulo: "Atividade fora do MEI",
-    descricao: "Exercer CNAE que não é permitido no enquadramento MEI.",
+    descricao:
+      "Exercer ocupação (CNAE, o código da atividade) que não é permitida no MEI.",
   },
 ];
 
 export const CHECKLIST_PASSOS_ME = [
   {
     id: "conferir-faturamento",
+    fase: "preparacao",
     titulo: "Conferir o faturamento acumulado no ano",
     descricao:
       "Some todas as vendas e notas emitidas para confirmar em qual faixa você está.",
   },
   {
     id: "contratar-contador",
+    fase: "preparacao",
     titulo: "Contratar um contador de confiança",
     descricao:
       "Por lei, toda Microempresa (ME) precisa de acompanhamento contábil.",
   },
   {
     id: "solicitar-desenquadramento",
-    titulo: "Solicitar o desenquadramento no Simples Nacional",
+    fase: "formalizacao",
+    titulo: "Pedir a saída do MEI no Simples Nacional",
     descricao:
-      "Faça o pedido no Portal do Simples Nacional seguindo a orientação do contador.",
+      "Faça o pedido de desenquadramento no Portal do Simples Nacional com orientação do contador.",
   },
   {
     id: "atualizar-junta",
+    fase: "formalizacao",
     titulo: "Atualizar os dados na Junta Comercial",
     descricao:
-      "Registre o novo porte da empresa (ME) e o contrato social atualizado.",
+      "Registre a mudança do porte para ME no órgão estadual de registro de empresas.",
   },
   {
     id: "ajustar-notas",
+    fase: "formalizacao",
     titulo: "Ajustar a emissão de notas fiscais",
     descricao:
-      "Atualize o emissor de NFS-e ou NF-e com o novo regime tributário.",
+      "Atualize o emissor de notas (NFS-e para serviços ou NF-e para produtos) no novo porte.",
   },
   {
     id: "organizar-rotina",
+    fase: "formalizacao",
     titulo: "Alinhar a nova rotina de guias e impostos",
     descricao:
       "Defina com o contador as novas alíquotas do Simples e datas de pagamento.",
@@ -112,7 +119,7 @@ export function diagnosticarLimiteME(
       tone: "warn",
       badge: "Regra dos 20%",
       titulo: "Ultrapassou até 20% do limite anual",
-      resumo: `Você continua como MEI até 31 de dezembro deste ano, paga uma guia DAS complementar sobre o excedente de ${money(excedente)} e passa a recolher como ME a partir de janeiro do próximo ano.`,
+      resumo: `Você continua como MEI até 31 de dezembro deste ano, paga uma guia DAS complementar (imposto extra sobre o excedente de ${money(excedente)}) e passa a recolher como ME a partir de janeiro do próximo ano.`,
       valor,
       excedente,
       percentualTeto,
