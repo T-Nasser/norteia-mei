@@ -393,9 +393,12 @@ export function LandingDetails({
   // Faixa 1 — Tradutor de siglas
   const [siglaAtivaId, setSiglaAtivaId] = useState("das");
 
-  // Faixa 2 — Aba principal da bancada ao vivo (sincronizável pela Bússola)
+  // Faixa 2 — Aba principal da bancada ao vivo (sincronizável pela Bússola, com fallback seguro)
   const [abaBancadaInterna, setAbaBancadaInterna] = useState("preco");
-  const abaBancada = abaBancadaControlada ?? abaBancadaInterna;
+  const abaBruta = abaBancadaControlada ?? abaBancadaInterna;
+  const abaBancada = BANCADA_TABS.some((t) => t.id === abaBruta)
+    ? abaBruta
+    : "preco";
   const setAbaBancada = (novaAba) => {
     setAbaBancadaInterna(novaAba);
     if (onChangeAbaBancada) onChangeAbaBancada(novaAba);

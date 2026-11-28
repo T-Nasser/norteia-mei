@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronsDown } from "lucide-react";
+import { useToast } from "@/components/Toast";
 import { TopOrbitalMoon, TopOrbitalSun } from "./HeroAuroraBackdrop";
 
 const EASE_OUT_EXPO = [0.22, 1, 0.36, 1];
@@ -73,6 +74,7 @@ export function LandingPanoramicFooter({
   onExpandChange,
   prefersReducedMotion = false,
 }) {
+  const { toast } = useToast();
   const footerRef = useRef(null);
   const editorialRef = useRef(null);
   const rafScrollRef = useRef(null);
@@ -334,6 +336,9 @@ export function LandingPanoramicFooter({
           <img
             src="/footer-dia.jpg"
             alt=""
+            width={1920}
+            height={1080}
+            loading="lazy"
             decoding="async"
             className="block dark:hidden w-full h-full object-cover object-[88%_bottom] sm:object-bottom"
             style={{
@@ -344,6 +349,9 @@ export function LandingPanoramicFooter({
           <img
             src="/footer-noite.jpg"
             alt=""
+            width={1920}
+            height={1080}
+            loading="lazy"
             decoding="async"
             className="hidden dark:block w-full h-full object-cover object-[88%_bottom] sm:object-bottom"
             style={{
@@ -400,6 +408,9 @@ export function LandingPanoramicFooter({
                 src="/brand/logo-icon-light.png"
                 alt=""
                 aria-hidden="true"
+                width={48}
+                height={48}
+                loading="lazy"
                 decoding="async"
                 className="block dark:hidden w-10 h-10 sm:w-12 sm:h-12 object-contain shrink-0"
               />
@@ -407,18 +418,27 @@ export function LandingPanoramicFooter({
                 src="/brand/logo-icon-dark.png"
                 alt=""
                 aria-hidden="true"
+                width={48}
+                height={48}
+                loading="lazy"
                 decoding="async"
                 className="hidden dark:block w-10 h-10 sm:w-12 sm:h-12 object-contain shrink-0"
               />
               <img
                 src="/brand/norteia-mei-nome.png"
                 alt="Norteia MEI"
+                width={180}
+                height={36}
+                loading="lazy"
                 decoding="async"
                 className="block dark:hidden h-6 sm:h-[30px] w-auto object-contain"
               />
               <img
                 src="/brand/norteia-mei-nome-branco.png"
                 alt="Norteia MEI"
+                width={180}
+                height={36}
+                loading="lazy"
                 decoding="async"
                 className="hidden dark:block h-6 sm:h-[30px] w-auto object-contain"
               />
@@ -434,7 +454,12 @@ export function LandingPanoramicFooter({
                   key={rede.id}
                   type="button"
                   aria-label={rede.label}
-                  onClick={() => rolarParaSecao("hero-compass-stage")}
+                  onClick={() =>
+                    toast(
+                      "Em breve teremos nossos canais oficiais nas redes sociais!",
+                      "info",
+                    )
+                  }
                   className="w-10 h-10 inline-flex items-center justify-center rounded-full text-ink3 hover:text-ink hover:bg-sunken/60 transition-colors"
                 >
                   {rede.icon}
@@ -448,16 +473,16 @@ export function LandingPanoramicFooter({
             aria-label="Links do rodapé"
             className="grid grid-cols-3 gap-x-4 gap-y-6 sm:gap-12 lg:gap-20 w-full lg:w-auto"
           >
-            <div className="space-y-2.5 sm:space-y-3.5">
+            <div className="space-y-1.5 sm:space-y-2.5">
               <h3 className="text-sm sm:text-base font-semibold text-ink tracking-tight">
                 Ferramentas
               </h3>
-              <ul className="space-y-2 sm:space-y-3 text-[13px] sm:text-[15px] leading-snug text-ink2">
+              <ul className="space-y-0.5 sm:space-y-1 text-[13px] sm:text-[15px] leading-snug text-ink2">
                 <li>
                   <button
                     type="button"
-                    onClick={() => rolarParaSecao("secao-simulador", "teto")}
-                    className="py-0.5 inline-flex items-center hover:text-ink transition-colors text-left"
+                    onClick={() => rolarParaSecao("secao-simulador", "das")}
+                    className="min-h-[40px] py-1.5 inline-flex items-center hover:text-ink transition-colors text-left"
                   >
                     Termômetro do Teto
                   </button>
@@ -466,7 +491,7 @@ export function LandingPanoramicFooter({
                   <button
                     type="button"
                     onClick={() => onAbrirDemo?.("/das")}
-                    className="py-0.5 inline-flex items-center hover:text-ink transition-colors text-left"
+                    className="min-h-[40px] py-1.5 inline-flex items-center hover:text-ink transition-colors text-left"
                   >
                     Guia DAS
                   </button>
@@ -475,7 +500,7 @@ export function LandingPanoramicFooter({
                   <button
                     type="button"
                     onClick={() => rolarParaSecao("secao-simulador", "preco")}
-                    className="py-0.5 inline-flex items-center hover:text-ink transition-colors text-left"
+                    className="min-h-[40px] py-1.5 inline-flex items-center hover:text-ink transition-colors text-left"
                   >
                     Preço Certo
                   </button>
@@ -484,7 +509,7 @@ export function LandingPanoramicFooter({
                   <button
                     type="button"
                     onClick={() => onAbrirDemo?.("/financeiro")}
-                    className="py-0.5 inline-flex items-center hover:text-ink transition-colors text-left"
+                    className="min-h-[40px] py-1.5 inline-flex items-center hover:text-ink transition-colors text-left"
                   >
                     Fluxo de Caixa
                   </button>
@@ -492,16 +517,16 @@ export function LandingPanoramicFooter({
               </ul>
             </div>
 
-            <div className="space-y-2.5 pl-5 sm:pl-0 sm:space-y-3.5">
+            <div className="space-y-1.5 pl-5 sm:pl-0 sm:space-y-2.5">
               <h3 className="text-sm sm:text-base font-semibold text-ink tracking-tight">
                 Produto
               </h3>
-              <ul className="space-y-2 sm:space-y-3 text-[13px] sm:text-[15px] leading-snug text-ink2">
+              <ul className="space-y-0.5 sm:space-y-1 text-[13px] sm:text-[15px] leading-snug text-ink2">
                 <li>
                   <button
                     type="button"
                     onClick={() => rolarParaSecao("hero-compass-stage")}
-                    className="py-0.5 inline-flex items-center hover:text-ink transition-colors text-left"
+                    className="min-h-[40px] py-1.5 inline-flex items-center hover:text-ink transition-colors text-left"
                   >
                     Sobre
                   </button>
@@ -510,33 +535,24 @@ export function LandingPanoramicFooter({
                   <button
                     type="button"
                     onClick={() => rolarParaSecao("secao-tradutor")}
-                    className="py-0.5 inline-flex items-center hover:text-ink transition-colors text-left"
+                    className="min-h-[40px] py-1.5 inline-flex items-center hover:text-ink transition-colors text-left"
                   >
                     Recursos
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => rolarParaSecao("titulo-cta-final")}
-                    className="py-0.5 inline-flex items-center hover:text-ink transition-colors text-left"
-                  >
-                    Planos
                   </button>
                 </li>
               </ul>
             </div>
 
-            <div className="space-y-2.5 sm:space-y-3.5">
+            <div className="space-y-1.5 sm:space-y-2.5">
               <h3 className="text-sm sm:text-base font-semibold text-ink tracking-tight">
                 Suporte
               </h3>
-              <ul className="space-y-2 sm:space-y-3 text-[13px] sm:text-[15px] leading-snug text-ink2">
+              <ul className="space-y-0.5 sm:space-y-1 text-[13px] sm:text-[15px] leading-snug text-ink2">
                 <li>
                   <button
                     type="button"
                     onClick={() => onAbrirDemo?.("/contadores")}
-                    className="py-0.5 inline-flex items-center hover:text-ink transition-colors text-left"
+                    className="min-h-[40px] py-1.5 inline-flex items-center hover:text-ink transition-colors text-left"
                   >
                     Ajuda
                   </button>
@@ -547,7 +563,7 @@ export function LandingPanoramicFooter({
                     onClick={() =>
                       onAbrirDemo?.("/configuracoes?secao=privacidade")
                     }
-                    className="py-0.5 inline-flex items-center hover:text-ink transition-colors text-left"
+                    className="min-h-[40px] py-1.5 inline-flex items-center hover:text-ink transition-colors text-left"
                   >
                     Termos
                   </button>
@@ -558,7 +574,7 @@ export function LandingPanoramicFooter({
                     onClick={() =>
                       onAbrirDemo?.("/configuracoes?secao=privacidade")
                     }
-                    className="py-0.5 inline-flex items-center hover:text-ink transition-colors text-left"
+                    className="min-h-[40px] py-1.5 inline-flex items-center hover:text-ink transition-colors text-left"
                   >
                     Privacidade
                   </button>
@@ -581,10 +597,13 @@ export function LandingPanoramicFooter({
         {!isOpen && (
           <motion.div
             key="footer-discovery-trigger"
-            initial={{ opacity: 0, height: 0 }}
+            initial={prefersReducedMotion ? false : { opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.28, ease: EASE_OUT_EXPO }}
+            exit={prefersReducedMotion ? undefined : { opacity: 0, height: 0 }}
+            transition={{
+              duration: prefersReducedMotion ? 0 : 0.28,
+              ease: EASE_OUT_EXPO,
+            }}
             className="relative z-20 overflow-hidden"
           >
             <div className="max-w-7xl mx-auto px-6 lg:px-12 pt-1 pb-6 flex justify-center">

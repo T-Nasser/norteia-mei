@@ -1,4 +1,6 @@
 import {
+  Suspense,
+  lazy,
   useCallback,
   useEffect,
   useId,
@@ -42,9 +44,12 @@ import {
 } from "@/features/precoCerto/calcPrecoCerto";
 import { money } from "@/lib/format";
 import { dur, ease } from "@/lib/motion";
-import { LandingDetails } from "./LandingDetails";
 import { HeroAuroraBackdrop } from "./HeroAuroraBackdrop";
 import { CompassScrollHud } from "./CompassScrollHud";
+
+const LandingDetails = lazy(() =>
+  import("./LandingDetails").then((m) => ({ default: m.LandingDetails })),
+);
 
 const COMPASS_FLIGHT_TRANSITION = {
   duration: 0.82,
@@ -461,14 +466,14 @@ function CardinalPillarCard({
         </div>
       )}
 
-      <div className="mt-1.5 flex items-center justify-end">
+      <div className="mt-0.5 flex items-center justify-end">
         <button
           type="button"
           onClick={(e) => {
             e.stopPropagation();
             abrirDetalhes();
           }}
-          className={`inline-flex items-center gap-1 text-[11px] font-semibold transition-colors rounded px-1 py-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+          className={`inline-flex items-center gap-1 min-h-[40px] px-2 -mr-1 -mb-2 text-[11px] font-semibold transition-colors rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
             active
               ? isAccent
                 ? "text-accent"
@@ -685,7 +690,7 @@ export function LandingPage() {
       ? window.matchMedia("(min-width: 1024px)").matches
       : true,
   );
-  const [tiltOverride, setTiltOverride] = useState(null);
+  const activeCompassTargetRef = useRef(null);
   const [escutarGyro, setEscutarGyro] = useState(false);
   const [gyroAtivo, setGyroAtivo] = useState(false);
   const [gyroTilt, setGyroTilt] = useState(null);
@@ -914,18 +919,21 @@ export function LandingPage() {
       Math.min(1, (clientY - centerY) / (rect.height / 2)),
     );
 
+    activeCompassTargetRef.current = targetEl;
     const maxTilt = 20;
-    const nextTilt = {
-      rotateX: Number((-deltaY * maxTilt).toFixed(2)),
-      rotateY: Number((deltaX * maxTilt).toFixed(2)),
-      rotateZ: Number((deltaX * 3).toFixed(2)),
-      scale: 1.05,
-    };
+    const rx = `${(-deltaY * maxTilt).toFixed(2)}deg`;
+    const ry = `${(deltaX * maxTilt).toFixed(2)}deg`;
+    const rz = `${(deltaX * 3).toFixed(2)}deg`;
 
     if (!tiltRafRef.current) {
       tiltRafRef.current = requestAnimationFrame(() => {
         tiltRafRef.current = null;
-        setTiltOverride(nextTilt);
+        const el = activeCompassTargetRef.current;
+        if (!el) return;
+        el.style.setProperty("--compass-rx", rx);
+        el.style.setProperty("--compass-ry", ry);
+        el.style.setProperty("--compass-rz", rz);
+        el.style.setProperty("--compass-sc", "1.05");
       });
     }
     compassRotationRaw.set(
@@ -950,14 +958,21 @@ export function LandingPage() {
     atualizarInclinacaoBussola(e.clientX, e.clientY, e.currentTarget);
   };
 
-  const handleCompassMouseLeave = () => {
+  const handleCompassMouseLeave = (e) => {
     if (tiltRafRef.current) {
       cancelAnimationFrame(tiltRafRef.current);
       tiltRafRef.current = null;
     }
+    const el = activeCompassTargetRef.current || e?.currentTarget;
+    if (el) {
+      el.style.removeProperty("--compass-rx");
+      el.style.removeProperty("--compass-ry");
+      el.style.removeProperty("--compass-rz");
+      el.style.removeProperty("--compass-sc");
+    }
+    activeCompassTargetRef.current = null;
     setHoveringCompass(false);
     setPausado(false);
-    setTiltOverride(null);
     compassRotationRaw.set(compassBaseAngleRef.current);
     const vec = getCardinalTiltVector(direcaoAtiva);
     compassTiltXRaw.set(vec.x);
@@ -1086,15 +1101,14 @@ export function LandingPage() {
   const activeConfig = CARDINAL_CONFIGS[direcaoAtiva] || CARDINAL_CONFIGS.north;
   const activeTilt = prefersReducedMotion
     ? { rotateX: 0, rotateY: 0, rotateZ: 0, scale: 1 }
-    : (hoveringCompass && tiltOverride) ||
-      (gyroAtivo && gyroTilt
-        ? gyroTilt
-        : {
-            rotateX: activeConfig.rotateX,
-            rotateY: activeConfig.rotateY,
-            rotateZ: activeConfig.rotateZ,
-            scale: 1.03,
-          });
+    : gyroAtivo && gyroTilt
+      ? gyroTilt
+      : {
+          rotateX: activeConfig.rotateX,
+          rotateY: activeConfig.rotateY,
+          rotateZ: activeConfig.rotateZ,
+          scale: 1.03,
+        };
 
   const isDetailVertical = direcaoAtiva === "north" || direcaoAtiva === "south";
   const cardBaseDelay = prefersReducedMotion
@@ -1257,14 +1271,14 @@ export function LandingPage() {
             {faseHero === "intro" ? (
               <motion.div
                 key="hero-intro"
-                initial={{ opacity: 0 }}
+                initial={prefersReducedMotion ? false : { opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={
                   prefersReducedMotion
                     ? { opacity: 0, transition: { duration: 0.16 } }
                     : { opacity: 1, transition: { duration: 0.36 } }
                 }
-                transition={{ duration: 0.32, ease }}
+                transition={{ duration: prefersReducedMotion ? 0 : 0.32, ease }}
                 style={{ pointerEvents: faseHero === "intro" ? "auto" : "none" }}
                 className="w-full max-w-6xl xl:max-w-7xl mx-auto px-2 sm:px-6 lg:px-10 pt-6 sm:pt-8 lg:pt-0 pb-4 lg:pb-0"
               >
@@ -1473,7 +1487,7 @@ export function LandingPage() {
                               activeConfig={activeConfig}
                               activeTilt={activeTilt}
                               prefersReducedMotion={prefersReducedMotion}
-                              isInteracting={Boolean(tiltOverride)}
+                              isInteracting={hoveringCompass}
                               onActivate={ativarDirecao}
                               onMouseEnter={() => setHoveringCompass(true)}
                               onMouseMove={handleCompassMouseMove}
@@ -1609,7 +1623,7 @@ export function LandingPage() {
                             activeConfig={activeConfig}
                             activeTilt={activeTilt}
                             prefersReducedMotion={prefersReducedMotion}
-                            isInteracting={Boolean(tiltOverride)}
+                            isInteracting={hoveringCompass}
                             modoDetalhe
                             onActivate={ativarDirecao}
                             onMouseEnter={() => setHoveringCompass(true)}
@@ -1855,7 +1869,7 @@ export function LandingPage() {
                 delay: prefersReducedMotion ? 0 : 1.62,
                 ease: [0.22, 1, 0.36, 1],
               }}
-              className="relative z-30 group inline-flex flex-col items-center gap-1 mt-4 lg:mt-1 pt-2 text-ink3 hover:text-accent transition-colors shrink-0"
+              className="relative z-30 group inline-flex flex-col items-center justify-center gap-1 mt-5 lg:mt-3.5 min-h-[44px] px-3 py-1 text-ink3 hover:text-accent transition-colors shrink-0"
             >
               <span className="text-[11px] font-medium tracking-widest uppercase">
                 Role para explorar mais
@@ -1876,16 +1890,18 @@ export function LandingPage() {
       </section>
 
       {/* =====================================================================
-          DOBRA 2: CONTEÚDO EDITORIAL E BANCADA AO VIVO
+          DOBRA 2: CONTEÚDO EDITORIAL E BANCADA AO VIVO (lazy-loaded abaixo da dobra)
          ===================================================================== */}
-      <LandingDetails
-        onAbrirDemo={abrirDemo}
-        prefersReducedMotion={prefersReducedMotion}
-        abaBancada={abaSimulador}
-        onChangeAbaBancada={setAbaSimulador}
-        compassRotation={compassRotation}
-        onFooterExpandChange={setFooterExpandido}
-      />
+      <Suspense fallback={<div className="min-h-[60vh]" aria-hidden="true" />}>
+        <LandingDetails
+          onAbrirDemo={abrirDemo}
+          prefersReducedMotion={prefersReducedMotion}
+          abaBancada={abaSimulador}
+          onChangeAbaBancada={setAbaSimulador}
+          compassRotation={compassRotation}
+          onFooterExpandChange={setFooterExpandido}
+        />
+      </Suspense>
 
       {/* HUD de Navegação da Bússola após sair da Dobra 1 */}
       <CompassScrollHud
@@ -1927,7 +1943,7 @@ function CardinalDetailPanel({
         <button
           type="button"
           onClick={onClose}
-          className="inline-flex items-center gap-1.5 min-h-[32px] text-aux font-medium text-ink2 hover:text-ink transition-colors rounded px-1 -ml-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="inline-flex items-center gap-1.5 min-h-[40px] text-aux font-medium text-ink2 hover:text-ink transition-colors rounded px-2 -ml-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Ver mapa completo</span>
@@ -2459,7 +2475,7 @@ function CompassStage({
         onClick={() => onActivate("north")}
         aria-pressed={direcaoAtiva === "north"}
         aria-label="Focar Norte: Termômetro do Teto Anual"
-        className="absolute top-[14.1%] left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 min-w-[36px] min-h-[36px] flex items-center justify-center group cursor-pointer transition-transform hover:scale-125 focus:outline-none focus-visible:ring-2 focus-visible:ring-pos rounded"
+        className="absolute top-[14.1%] left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 min-w-[40px] min-h-[40px] flex items-center justify-center group cursor-pointer transition-transform hover:scale-125 focus:outline-none focus-visible:ring-2 focus-visible:ring-pos rounded"
       >
         <span
           className={`text-xs sm:text-[13px] font-semibold tracking-wider leading-none transition-all ${
@@ -2481,7 +2497,7 @@ function CompassStage({
         onClick={() => onActivate("east")}
         aria-pressed={direcaoAtiva === "east"}
         aria-label="Focar Leste: Guia DAS do mês"
-        className="absolute right-[14.1%] top-1/2 translate-x-1/2 -translate-y-1/2 z-30 min-w-[36px] min-h-[36px] flex items-center justify-center group cursor-pointer transition-transform hover:scale-125 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"
+        className="absolute right-[14.1%] top-1/2 translate-x-1/2 -translate-y-1/2 z-30 min-w-[40px] min-h-[40px] flex items-center justify-center group cursor-pointer transition-transform hover:scale-125 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"
       >
         <span
           className={`text-xs sm:text-[13px] font-semibold tracking-wider leading-none transition-all ${
@@ -2503,7 +2519,7 @@ function CompassStage({
         onClick={() => onActivate("south")}
         aria-pressed={direcaoAtiva === "south"}
         aria-label="Focar Sul: Preço certo, sem prejuízo"
-        className="absolute bottom-[14.1%] left-1/2 -translate-x-1/2 translate-y-1/2 z-30 min-w-[36px] min-h-[36px] flex items-center justify-center group cursor-pointer transition-transform hover:scale-125 focus:outline-none focus-visible:ring-2 focus-visible:ring-pos rounded"
+        className="absolute bottom-[14.1%] left-1/2 -translate-x-1/2 translate-y-1/2 z-30 min-w-[40px] min-h-[40px] flex items-center justify-center group cursor-pointer transition-transform hover:scale-125 focus:outline-none focus-visible:ring-2 focus-visible:ring-pos rounded"
       >
         <span
           className={`text-xs sm:text-[13px] font-semibold tracking-wider leading-none transition-all ${
@@ -2525,7 +2541,7 @@ function CompassStage({
         onClick={() => onActivate("west")}
         aria-pressed={direcaoAtiva === "west"}
         aria-label="Focar Oeste: Resultado do mês"
-        className="absolute left-[14.1%] top-1/2 -translate-x-1/2 -translate-y-1/2 z-30 min-w-[36px] min-h-[36px] flex items-center justify-center group cursor-pointer transition-transform hover:scale-125 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"
+        className="absolute left-[14.1%] top-1/2 -translate-x-1/2 -translate-y-1/2 z-30 min-w-[40px] min-h-[40px] flex items-center justify-center group cursor-pointer transition-transform hover:scale-125 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"
       >
         <span
           className={`text-xs sm:text-[13px] font-semibold tracking-wider leading-none transition-all ${
@@ -2546,7 +2562,7 @@ function CompassStage({
           transition: isInteracting
             ? "transform 0.12s ease-out, box-shadow 0.3s ease"
             : "transform 0.5s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.5s ease",
-          transform: `perspective(1400px) rotateX(${activeTilt.rotateX}deg) rotateY(${activeTilt.rotateY}deg) rotateZ(${activeTilt.rotateZ}deg) scale(${activeTilt.scale})`,
+          transform: `perspective(1400px) rotateX(var(--compass-rx, ${activeTilt.rotateX}deg)) rotateY(var(--compass-ry, ${activeTilt.rotateY}deg)) rotateZ(var(--compass-rz, ${activeTilt.rotateZ}deg)) scale(var(--compass-sc, ${activeTilt.scale}))`,
         }}
       >
         <div
