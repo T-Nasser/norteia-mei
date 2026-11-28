@@ -15,6 +15,18 @@ import { ATIVIDADES } from '@/data/fiscalConfig';
 import { DEMO_COMPANY } from '@/data/mock';
 import { ease, dur } from '@/lib/motion';
 
+// Ative para `true` (ou defina VITE_ENABLE_GOOGLE_AUTH=true) quando a autenticação OAuth do backend for integrada.
+const ENABLE_GOOGLE_AUTH = import.meta.env.VITE_ENABLE_GOOGLE_AUTH === 'true';
+const STORAGE_KEY_MANTER_CONECTADO = 'norteia_manter_conectado';
+
+function lerPreferenciaManterConectado() {
+  try {
+    return window.localStorage.getItem(STORAGE_KEY_MANTER_CONECTADO) === 'true';
+  } catch {
+    return false;
+  }
+}
+
 /** Validação dos requisitos de senha do cadastro */
 function avaliarSenha(senha = '') {
   const min8 = senha.length >= 8;
@@ -79,6 +91,7 @@ export function AuthPage() {
   const [confirmarSenha, setConfirmarSenha] = useState('');
   const [mostrarSenha, setMostrarSenha] = useState(false);
   const [mostrarConfirmarSenha, setMostrarConfirmarSenha] = useState(false);
+  const [manterConectado, setManterConectado] = useState(() => lerPreferenciaManterConectado());
   const [carregando, setCarregando] = useState(false);
   const [erros, setErros] = useState({});
   const [shakeKey, setShakeKey] = useState(0);
@@ -123,9 +136,9 @@ export function AuthPage() {
 
     if (aba === 'entrar') {
       if (!senha) {
-        next.senha = 'Digite sua senha para entrar. Se não lembrar, use "Esqueci minha senha" abaixo.';
+        next.senha = 'Digite sua senha para entrar. Se não lembrar, use "Esqueci minha senha".';
       } else if (senha.length < 8) {
-        next.senha = 'Sua senha tem pelo menos 8 caracteres. Confira se digitou tudo ou recupere o acesso abaixo.';
+        next.senha = 'Sua senha tem pelo menos 8 caracteres. Confira se digitou tudo ou recupere o acesso em "Esqueci minha senha".';
       }
     } else {
       if (!reqSenha.valida) {
@@ -164,7 +177,12 @@ export function AuthPage() {
       criarConta(email.trim());
       toast('Conta criada! Agora informe os dados básicos do seu MEI.');
     } else {
-      entrar(email.trim());
+      try {
+        window.localStorage.setItem(STORAGE_KEY_MANTER_CONECTADO, manterConectado ? 'true' : 'false');
+      } catch {
+        // Ignora falha de gravação em contexto restrito
+      }
+      entrar(email.trim(), { manterConectado });
       toast('Bem-vindo de volta ao Norteia MEI.');
       navigate('/');
     }
@@ -409,29 +427,31 @@ export function AuthPage() {
                       </motion.div>
                     </AnimatePresence>
 
-                    {/* Botão Google com ícone oficial 4 cores (desativado temporariamente com aviso) */}
-                    <div className="space-y-3">
-                      <button
-                        type="button"
-                        onClick={() => setGoogleBreveAberto(true)}
-                        title="Integração em desenvolvimento"
-                        className="btn btn-secondary auth-neu-btn w-full opacity-75 hover:opacity-100 cursor-pointer"
-                      >
-                        <GoogleIcon className="w-4 h-4 shrink-0" />
-                        <span>
-                          {aba === 'entrar' ? 'Continuar com Google' : 'Cadastrar com Google'}
-                        </span>
-                        <span className="text-aux font-semibold px-2 py-0.5 rounded-full bg-sunken text-ink3 ml-auto">
-                          Em breve
-                        </span>
-                      </button>
+                    {/* Botão Google via feature flag: oculto até a integração OAuth no backend */}
+                    {ENABLE_GOOGLE_AUTH && (
+                      <div className="space-y-3">
+                        <button
+                          type="button"
+                          onClick={() => setGoogleBreveAberto(true)}
+                          title="Integração em desenvolvimento"
+                          className="btn btn-secondary auth-neu-btn w-full opacity-75 hover:opacity-100 cursor-pointer"
+                        >
+                          <GoogleIcon className="w-4 h-4 shrink-0" />
+                          <span>
+                            {aba === 'entrar' ? 'Continuar com Google' : 'Cadastrar com Google'}
+                          </span>
+                          <span className="text-aux font-semibold px-2 py-0.5 rounded-full bg-sunken text-ink3 ml-auto">
+                            Em breve
+                          </span>
+                        </button>
 
-                      <div className="flex items-center gap-3 text-aux text-ink3">
-                        <span className="h-px flex-1 bg-line" />
-                        <span>ou com seu e-mail</span>
-                        <span className="h-px flex-1 bg-line" />
+                        <div className="flex items-center gap-3 text-aux text-ink3">
+                          <span className="h-px flex-1 bg-line" />
+                          <span>ou com seu e-mail</span>
+                          <span className="h-px flex-1 bg-line" />
+                        </div>
                       </div>
-                    </div>
+                    )}
 
                     {/* Formulário de Login / Cadastro */}
                     <form onSubmit={validarLogin} className="space-y-3" noValidate>
@@ -462,10 +482,29 @@ export function AuthPage() {
                       <div className={aba === 'criar' ? 'grid grid-cols-1 sm:grid-cols-2 gap-3 items-start' : 'grid grid-cols-1'}>
                         <motion.div layout transition={{ duration: dur.base, ease }}>
                           <Field
-                            label="Senha"
                             htmlFor="auth-senha"
                             error={erros.senha}
                           >
+                            <div className="flex items-center justify-between gap-2">
+                              <label htmlFor="auth-senha" className="text-body font-medium text-ink">
+                                Senha
+                              </label>
+                              {aba === 'entrar' && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setErroRecuperacao(null);
+                                    if (!emailRecuperacao.trim() && email.trim()) {
+                                      setEmailRecuperacao(email.trim());
+                                    }
+                                    setEsqueciAberto(true);
+                                  }}
+                                  className="btn btn-link text-aux py-0 min-h-[24px] px-1 -mr-1 inline-flex items-center"
+                                >
+                                  Esqueci minha senha
+                                </button>
+                              )}
+                            </div>
                             <div className="relative">
                               <Lock className="w-4 h-4 text-ink3 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                               <input
@@ -638,26 +677,45 @@ export function AuthPage() {
                       <AnimatePresence initial={false}>
                         {aba === 'entrar' && (
                           <motion.div
-                            key="esqueci-senha"
+                            key="manter-conectado"
                             initial={{ opacity: 0, height: 0 }}
                             animate={{ opacity: 1, height: 'auto' }}
                             exit={{ opacity: 0, height: 0 }}
                             transition={{ duration: dur.base, ease }}
-                            className="overflow-hidden flex items-center justify-end"
+                            className="overflow-hidden"
                           >
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setErroRecuperacao(null);
-                                if (!emailRecuperacao.trim() && email.trim()) {
-                                  setEmailRecuperacao(email.trim());
-                                }
-                                setEsqueciAberto(true);
-                              }}
-                              className="btn btn-link text-aux min-h-[36px] px-1 -mx-1 inline-flex items-center"
-                            >
-                              Esqueci minha senha
-                            </button>
+                            <label className="inline-flex items-center gap-2.5 cursor-pointer select-none min-h-[36px] py-0.5 group">
+                              <input
+                                type="checkbox"
+                                checked={manterConectado}
+                                onChange={(e) => {
+                                  const next = e.target.checked;
+                                  setManterConectado(next);
+                                  try {
+                                    window.localStorage.setItem(
+                                      STORAGE_KEY_MANTER_CONECTADO,
+                                      next ? 'true' : 'false',
+                                    );
+                                  } catch {
+                                    // Ignora falha de gravação em contexto restrito
+                                  }
+                                }}
+                                className="sr-only peer"
+                              />
+                              <span
+                                aria-hidden="true"
+                                className={`w-5 h-5 rounded-[6px] border inline-flex items-center justify-center shrink-0 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-accent/50 ${
+                                  manterConectado
+                                    ? 'bg-pos border-pos text-white'
+                                    : 'bg-surface border-line text-transparent group-hover:border-accent/50'
+                                }`}
+                              >
+                                <Check className="w-3.5 h-3.5" strokeWidth={2.5} />
+                              </span>
+                              <span className="text-aux text-ink2 group-hover:text-ink transition-colors">
+                                Manter conectado
+                              </span>
+                            </label>
                           </motion.div>
                         )}
                       </AnimatePresence>
@@ -1125,43 +1183,45 @@ export function AuthPage() {
         </form>
       </Modal>
 
-      {/* Modal de aviso: Conectar com Google em breve */}
-      <Modal
-        open={googleBreveAberto}
-        onClose={() => setGoogleBreveAberto(false)}
-        title="Conexão com Google em breve"
-        maxWidth="max-w-md"
-      >
-        <div className="space-y-4">
-          <div className="flex items-center gap-3 p-3.5 rounded-ctl bg-sunken/60 border border-line">
-            <div className="w-10 h-10 rounded-full bg-surface border border-line flex items-center justify-center shrink-0">
-              <GoogleIcon className="w-5 h-5" />
+      {/* Modal de aviso: Conectar com Google em breve (renderizado apenas com a feature flag ativa) */}
+      {ENABLE_GOOGLE_AUTH && (
+        <Modal
+          open={googleBreveAberto}
+          onClose={() => setGoogleBreveAberto(false)}
+          title="Conexão com Google em breve"
+          maxWidth="max-w-md"
+        >
+          <div className="space-y-4">
+            <div className="flex items-center gap-3 p-3.5 rounded-ctl bg-sunken/60 border border-line">
+              <div className="w-10 h-10 rounded-full bg-surface border border-line flex items-center justify-center shrink-0">
+                <GoogleIcon className="w-5 h-5" />
+              </div>
+              <div>
+                <p className="text-body font-medium text-ink">Login com 1 clique</p>
+                <p className="text-aux text-ink3">Acesso rápido e seguro com sua conta Google</p>
+              </div>
             </div>
-            <div>
-              <p className="text-body font-medium text-ink">Login com 1 clique</p>
-              <p className="text-aux text-ink3">Acesso rápido e seguro com sua conta Google</p>
+
+            <p className="text-body text-ink2 leading-relaxed">
+              Estamos concluindo a conexão com o Google para você entrar com apenas um toque, sem precisar decorar mais uma senha.
+            </p>
+
+            <p className="text-aux text-ink3">
+              Por enquanto, por favor utilize seu <strong>e-mail e senha</strong> para acessar ou criar sua conta no Norteia MEI.
+            </p>
+
+            <div className="flex justify-end pt-2">
+              <button
+                type="button"
+                onClick={() => setGoogleBreveAberto(false)}
+                className="btn btn-primary w-full sm:w-auto"
+              >
+                Entendi, vou usar e-mail e senha
+              </button>
             </div>
           </div>
-
-          <p className="text-body text-ink2 leading-relaxed">
-            Estamos concluindo a conexão com o Google para você entrar com apenas um toque, sem precisar decorar mais uma senha.
-          </p>
-
-          <p className="text-aux text-ink3">
-            Por enquanto, por favor utilize seu <strong>e-mail e senha</strong> para acessar ou criar sua conta no Norteia MEI.
-          </p>
-
-          <div className="flex justify-end pt-2">
-            <button
-              type="button"
-              onClick={() => setGoogleBreveAberto(false)}
-              className="btn btn-primary w-full sm:w-auto"
-            >
-              Entendi, vou usar e-mail e senha
-            </button>
-          </div>
-        </div>
-      </Modal>
+        </Modal>
+      )}
     </div>
   );
 }

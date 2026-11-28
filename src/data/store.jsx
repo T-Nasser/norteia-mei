@@ -86,13 +86,14 @@ export function StoreProvider({ children }) {
 
     return {
       /* Sessão */
-      entrar(email) {
+      entrar(email, options = {}) {
         const s = repository.getSessao();
         const mesmoUsuario = s?.email && s.email.toLowerCase() === email.toLowerCase();
         setSessao({
           ...(s || {}),
           logado: true,
           email,
+          manterConectado: Boolean(options?.manterConectado),
           onboardingConcluido: true,
           modo: mesmoUsuario && s?.modo ? s.modo : 'demo',
         });
