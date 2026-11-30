@@ -51,10 +51,12 @@ export async function waitForTourTarget(
       let settled = false;
       let observer = null;
       let timer = null;
+      let rafId = 0;
 
       const finish = (found) => {
         if (settled) return;
         settled = true;
+        if (rafId) cancelAnimationFrame(rafId);
         observer?.disconnect();
         clearTimeout(timer);
         resolve(found);
@@ -66,6 +68,7 @@ export async function waitForTourTarget(
       }
 
       const check = () => {
+        rafId = 0;
         if (signal?.aborted) {
           finish(null);
           return;
@@ -74,7 +77,13 @@ export async function waitForTourTarget(
         if (hit) finish(hit);
       };
 
-      observer = new MutationObserver(check);
+      // Agrupa mutações no mesmo frame para evitar múltiplos querySelector + getBoundingClientRect
+      const scheduleCheck = () => {
+        if (settled || rafId) return;
+        rafId = requestAnimationFrame(check);
+      };
+
+      observer = new MutationObserver(scheduleCheck);
       observer.observe(document.body, {
         childList: true,
         subtree: true,

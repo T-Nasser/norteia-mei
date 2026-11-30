@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
   Check,
@@ -25,34 +26,37 @@ export function MissionsDrawer() {
   } = useMissions() || {};
   const prefersReducedMotion = useReducedMotion();
 
+  const missoesOrdenadas = useMemo(() => {
+    if (!missionsCatalog) return [];
+    const pendentes = missionsCatalog.filter(
+      (m) => missionsMap[m.id]?.status !== 'completed',
+    );
+    const concluidas = missionsCatalog.filter(
+      (m) => missionsMap[m.id]?.status === 'completed',
+    );
+
+    // Coloca em andamento / recomendada no topo para decisão imediata
+    const pendentesOrdenadas = [...pendentes].sort((a, b) => {
+      const aProg =
+        missionsMap[a.id]?.status === 'in_progress'
+          ? 0
+          : a.id === nextRecommendedId
+            ? 1
+            : 2;
+      const bProg =
+        missionsMap[b.id]?.status === 'in_progress'
+          ? 0
+          : b.id === nextRecommendedId
+            ? 1
+            : 2;
+      if (aProg !== bProg) return aProg - bProg;
+      return a.ordem - b.ordem;
+    });
+
+    return [...pendentesOrdenadas, ...concluidas];
+  }, [missionsCatalog, missionsMap, nextRecommendedId]);
+
   if (!missionsCatalog) return null;
-
-  const pendentes = missionsCatalog.filter(
-    (m) => missionsMap[m.id]?.status !== 'completed',
-  );
-  const concluidas = missionsCatalog.filter(
-    (m) => missionsMap[m.id]?.status === 'completed',
-  );
-
-  // Coloca em andamento / recomendada no topo para decisão imediata
-  const pendentesOrdenadas = [...pendentes].sort((a, b) => {
-    const aProg =
-      missionsMap[a.id]?.status === 'in_progress'
-        ? 0
-        : a.id === nextRecommendedId
-          ? 1
-          : 2;
-    const bProg =
-      missionsMap[b.id]?.status === 'in_progress'
-        ? 0
-        : b.id === nextRecommendedId
-          ? 1
-          : 2;
-    if (aProg !== bProg) return aProg - bProg;
-    return a.ordem - b.ordem;
-  });
-
-  const missoesOrdenadas = [...pendentesOrdenadas, ...concluidas];
 
   const renderMissionCard = (m) => {
     const prog = missionsMap[m.id];
@@ -209,10 +213,10 @@ export function MissionsDrawer() {
             className="h-2 w-full rounded-full bg-sunken overflow-hidden"
           >
             <div
-              className={`h-full rounded-full bg-pos ${
-                prefersReducedMotion ? '' : 'transition-all duration-300'
+              className={`h-full w-full rounded-full bg-pos origin-left ${
+                prefersReducedMotion ? '' : 'transition-transform duration-300'
               }`}
-              style={{ width: `${progressPct}%` }}
+              style={{ transform: `scaleX(${Math.max(0, Math.min(1, progressPct / 100))})` }}
             />
           </div>
 

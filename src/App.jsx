@@ -5,7 +5,7 @@ import { ThemeProvider } from './components/ThemeProvider';
 import { ToastProvider } from './components/Toast';
 import { StoreProvider, useStore } from './data/store';
 import { UIProvider } from './components/UIContext';
-import { MissionsProvider } from './features/missoes/MissionsContext';
+import { MissionsProvider, useMissions } from './features/missoes/MissionsContext';
 import { ScreenStatus } from './components/ui';
 import { LandingPage } from './features/landing/LandingPage';
 import { pageVariants } from './lib/motion';
@@ -37,6 +37,24 @@ function RouteFallback() {
     <div className="min-h-screen bg-page text-ink3 flex items-center justify-center text-aux">
       Carregando...
     </div>
+  );
+}
+
+function MissionsOverlays() {
+  const {
+    drawerMounted,
+    shouldMountWelcome,
+    calloutMounted,
+    showCompletedModal,
+  } = useMissions() || {};
+
+  return (
+    <>
+      {drawerMounted && <MissionsDrawer />}
+      {shouldMountWelcome && <MissionsWelcomeModal />}
+      {calloutMounted && <MissionsDiscoveryCallout />}
+      {showCompletedModal && <MissionsCompletedModal />}
+    </>
   );
 }
 
@@ -123,10 +141,7 @@ function AppRoutes() {
                   <ImportStatementModal />
                   <AccountantConsentModal />
                   <ServiceModal />
-                  <MissionsDrawer />
-                  <MissionsWelcomeModal />
-                  <MissionsDiscoveryCallout />
-                  <MissionsCompletedModal />
+                  <MissionsOverlays />
                 </Suspense>
               </MissionsProvider>
             </UIProvider>

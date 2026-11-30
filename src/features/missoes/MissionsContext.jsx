@@ -13,7 +13,6 @@ import { MISSIONS_CATALOG, buildMissionSteps, getMissionById } from '@/data/miss
 import { useStore } from '@/data/store';
 import { useToast } from '@/components/Toast';
 import { useMissionsProgress } from './useMissionsProgress';
-import { runMissionTour } from './tourEngine';
 
 const MissionsContext = createContext(null);
 
@@ -44,8 +43,10 @@ export function MissionsProvider({ children }) {
   } = useMissionsProgress();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerMounted, setDrawerMounted] = useState(false);
   const [showWelcome, setShowWelcome] = useState(false);
   const [showDiscoveryCallout, setShowDiscoveryCallout] = useState(false);
+  const [calloutMounted, setCalloutMounted] = useState(false);
   const [showCompletedModal, setShowCompletedModal] = useState(false);
   const [activeMissionId, setActiveMissionId] = useState(null);
 
@@ -64,6 +65,14 @@ export function MissionsProvider({ children }) {
     Boolean(sessao?.onboardingConcluido) &&
     status === 'ready' &&
     !location.pathname.startsWith('/apresentacao');
+
+  useEffect(() => {
+    if (drawerOpen) setDrawerMounted(true);
+  }, [drawerOpen]);
+
+  useEffect(() => {
+    if (showDiscoveryCallout) setCalloutMounted(true);
+  }, [showDiscoveryCallout]);
 
   // Abre automaticamente a gaveta ao vir da Landing Page via /?missoes=1
   useEffect(() => {
@@ -181,6 +190,8 @@ export function MissionsProvider({ children }) {
       let passoAtual = safeStart + 1;
 
       try {
+        const { runMissionTour } = await import('./tourEngine');
+        if (sessionToken !== tourSessionRef.current) return;
         const stopFn = await runMissionTour({
           mission,
           steps,
@@ -269,12 +280,15 @@ export function MissionsProvider({ children }) {
   const value = useMemo(
     () => ({
       drawerOpen,
+      drawerMounted,
       openDrawer,
       closeDrawer,
       showWelcome,
+      shouldMountWelcome: !preferences.welcomeSeen || showWelcome,
       handleAcceptWelcome,
       handleDeclineWelcome,
       showDiscoveryCallout,
+      calloutMounted,
       dismissDiscoveryCallout,
       showCompletedModal,
       dismissCompletedModal,
@@ -296,12 +310,15 @@ export function MissionsProvider({ children }) {
     }),
     [
       drawerOpen,
+      drawerMounted,
       openDrawer,
       closeDrawer,
       showWelcome,
+      preferences.welcomeSeen,
       handleAcceptWelcome,
       handleDeclineWelcome,
       showDiscoveryCallout,
+      calloutMounted,
       dismissDiscoveryCallout,
       showCompletedModal,
       dismissCompletedModal,
