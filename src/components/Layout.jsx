@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   Search, Plus, MessageSquare, Bell, Copy, Check, Home, CalendarCheck2,
-  Wallet, Users, Settings, MoreHorizontal, LogOut, Download, Shield, User,
-  ChevronDown, Calculator, Receipt, Smartphone,
+  Wallet, Users, Settings, LayoutGrid, LogOut, Download, Shield, User,
+  ChevronDown, ChevronRight, Calculator, Receipt, Smartphone, Compass,
 } from 'lucide-react';
 import { ThemeToggle, Drawer } from './ui';
 import { useStore } from '@/data/store';
 import { repository } from '@/data/repository';
 import { useUI } from './UIContext';
+import { useMissions } from '@/features/missoes/MissionsContext';
 import { useToast } from './Toast';
 import { maskCNPJ } from '@/lib/cnpj';
 import { onlyDigits, initials } from '@/lib/format';
@@ -21,9 +22,24 @@ import { yearOf, todayISO } from '@/lib/dates';
 export function Layout({ children }) {
   const { data, derived, sessao, sair, trocarModo, marcarNotificacoesLidas } = useStore();
   const { setBuscaAberta, abrirRegistrar, abrirAssistente } = useUI();
+  const {
+    openDrawer: abrirMissoes,
+    completedCount: missoesConcluidas,
+    totalMissions: totalMissoes,
+    hasPendingMissions: temMissoesPendentes,
+    allCompleted: todasMissoesConcluidas,
+    shouldShowPulse: pulsarMissoes,
+  } = useMissions() || {
+    completedCount: 0,
+    totalMissions: 7,
+    hasPendingMissions: true,
+    allCompleted: false,
+    shouldShowPulse: false,
+  };
   const { toast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
+  const prefersReducedMotion = useReducedMotion();
 
   const [rolou, setRolou] = useState(false);
   const [notifAberto, setNotifAberto] = useState(false);
@@ -47,7 +63,11 @@ export function Layout({ children }) {
   const headerContainerRef = useRef(null);
 
   useEffect(() => {
-    const onScroll = () => setRolou(window.scrollY > 8);
+    const onScroll = () => {
+      const y = window.scrollY;
+      setRolou((prev) => (prev ? y > 4 : y > 16));
+    };
+    onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
@@ -94,7 +114,7 @@ export function Layout({ children }) {
     } else {
       setPrecoCertoNovoVisto(repository.getPrecoCertoNovoVisto());
     }
-  }, [location.pathname]);
+  }, [location.pathname, location.search]);
 
   // Regra de falta de espaço na pílula: padrão de 6 pílulas principais + submenu Orientação no desktop.
   // Conforme a tela for reduzindo de largura, move proporcionalmente Despesas, Clientes e Recibos para o submenu Orientação.
@@ -173,9 +193,8 @@ export function Layout({ children }) {
   const notificacoes = derived?.notificacoes || [];
   const naoLidas = notificacoes.filter((n) => !n.lida).length;
 
-  // Abas principais dentro da pílula central (máximo de 6 pílulas + submenu Orientação)
-  // Ordem: 1. Visão Geral, 2. Preço Certo, 3. Faturamento & DAS, 4. Notas Fiscais (NFS-e),
-  // 5. Clientes, 6. Despesas (+ Orientação, que abriga Declaração DASN, Saúde do MEI, Simulador e Contadores)
+  // Abas principais dentro da pílula central (pilares protegidos: Visão Geral, Financeiro, Preço Certo, Meu CNPJ)
+  // Ordem: 1. Visão Geral, 2. Financeiro, 3. Preço Certo, 4. Meu CNPJ, 5. Clientes, 6. Recibos
   const TODAS_ABAS_HEADER = [
     {
       id: 'visao',
@@ -183,6 +202,14 @@ export function Layout({ children }) {
       label: 'Visão Geral',
       protegida: true,
       match: (p) => p === '/',
+    },
+    {
+      id: 'financeiro',
+      to: '/financeiro',
+      label: 'Financeiro',
+      Icon: Wallet,
+      protegida: true,
+      match: (p) => p.startsWith('/financeiro'),
     },
     {
       id: 'preco-certo',
@@ -196,19 +223,11 @@ export function Layout({ children }) {
     {
       id: 'das',
       to: '/das',
-      label: 'Faturamento & DAS',
+      label: 'Meu CNPJ',
       badge: guiasAbertasCount,
       badgeTone: 'warn',
       protegida: true,
       match: (p) => ['/das', '/declaracao', '/saude', '/simulador'].some((prefix) => p.startsWith(prefix)),
-    },
-    {
-      id: 'notas',
-      to: '/notas',
-      label: 'Recibos',
-      Icon: Receipt,
-      ordemOverflow: 3, // 3º a ser movido para Orientação se tela for muito reduzida
-      match: (p) => p.startsWith('/notas'),
     },
     {
       id: 'clientes',
@@ -217,16 +236,16 @@ export function Layout({ children }) {
       Icon: Users,
       badge: clientesCount,
       badgeTone: 'neutral',
-      ordemOverflow: 2, // 2º a ser movido para Orientação caso falte largura
+      ordemOverflow: 1, // 1º a ser movido para Mais caso falte largura
       match: (p) => p.startsWith('/clientes'),
     },
     {
-      id: 'despesas',
-      to: '/financeiro',
-      label: 'Despesas',
-      Icon: Wallet,
-      ordemOverflow: 1, // 1º a ser movido para Orientação caso falte largura
-      match: (p) => p.startsWith('/financeiro'),
+      id: 'notas',
+      to: '/notas',
+      label: 'Recibos',
+      Icon: Receipt,
+      ordemOverflow: 2, // 2º a ser movido para Mais se tela for muito reduzida
+      match: (p) => p.startsWith('/notas'),
     },
   ];
 
@@ -247,12 +266,15 @@ export function Layout({ children }) {
           HEADER ESTILO PÍLULA (conforme imagem de referência enviada)
          ===================================================================== */}
       <header
-        className={`sticky top-0 z-40 transition-all duration-200 ${
-          rolou ? 'glass py-2.5 shadow-sm' : 'bg-transparent py-3 sm:py-4'
+        className={`sticky top-0 z-40 border-b transition-[background-color,border-color,box-shadow] duration-200 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-3 sm:pt-[calc(0.875rem+env(safe-area-inset-top))] sm:pb-3.5 ${
+          rolou ? 'glass shadow-sm' : 'bg-transparent border-transparent'
         }`}
-        style={rolou ? { borderBottom: '1px solid var(--glass-border)' } : undefined}
+        style={rolou ? { borderBottomColor: 'var(--glass-border)' } : undefined}
       >
-        <div ref={headerContainerRef} className="w-full max-w-7xl mx-auto px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3 min-w-0">
+        <div
+          ref={headerContainerRef}
+          className="w-full max-w-7xl mx-auto pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:px-6 flex items-center justify-between gap-2 sm:gap-3 min-w-0"
+        >
           {/* Esquerda: Logo com texto ao lado + selo Exemplo ao lado da logo + dados do usuário abaixo */}
           <div className="flex items-center gap-2 shrink-0">
             <div className="inline-grid items-start shrink-0">
@@ -338,8 +360,12 @@ export function Layout({ children }) {
                 >
                   {ativo && (
                     <motion.span
-                      layoutId="header-nav-pill"
-                      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                      layoutId={prefersReducedMotion ? undefined : 'header-nav-pill'}
+                      transition={
+                        prefersReducedMotion
+                          ? { duration: 0 }
+                          : { type: 'spring', stiffness: 420, damping: 34 }
+                      }
                       className="absolute inset-0 rounded-full bg-[#DFE5EC] border border-[#CBD4DF] dark:bg-[#22324C] dark:border-accent/35 shadow-sm"
                       style={{ zIndex: 0 }}
                     />
@@ -380,8 +406,12 @@ export function Layout({ children }) {
                 >
                   {emOrientacao && (
                     <motion.span
-                      layoutId="header-nav-pill"
-                      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                      layoutId={prefersReducedMotion ? undefined : 'header-nav-pill'}
+                      transition={
+                        prefersReducedMotion
+                          ? { duration: 0 }
+                          : { type: 'spring', stiffness: 420, damping: 34 }
+                      }
                       className="absolute inset-0 rounded-full bg-[#DFE5EC] border border-[#CBD4DF] dark:bg-[#22324C] dark:border-accent/35 shadow-sm"
                       style={{ zIndex: 0 }}
                     />
@@ -427,8 +457,32 @@ export function Layout({ children }) {
             )}
           </nav>
 
-          {/* Direita: Botões circulares (Sino com bolinha amarela + Avatar LS; busca/tema no mobile) */}
+          {/* Direita: Botões circulares (Missões desktop + Sino com bolinha amarela + Avatar LS; busca/tema no mobile) */}
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            {/* Atalho dinâmico de Missões no desktop (>= lg): visível enquanto houver pendentes */}
+            {abrirMissoes && temMissoesPendentes && (
+              <button
+                type="button"
+                onClick={abrirMissoes}
+                aria-label={`Abrir Missões do MEI (${missoesConcluidas} de ${totalMissoes} concluídas)`}
+                title={`Missões do MEI (${missoesConcluidas}/${totalMissoes})`}
+                className="relative hidden lg:inline-flex items-center gap-2 h-10 px-2.5 xl:px-3.5 rounded-full bg-surface text-ink2 hover:text-ink transition-all shrink-0"
+                style={{ border: '1px solid var(--card-border)', boxShadow: 'var(--card-highlight)' }}
+              >
+                <Compass className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                <span className="hidden xl:inline text-aux font-medium text-ink">Missões</span>
+                <span className="num text-[11px] font-semibold px-1.5 py-0.5 rounded-full bg-accent-soft text-accent leading-none">
+                  {missoesConcluidas}/{totalMissoes}
+                </span>
+                {pulsarMissoes && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-accent ring-2 ring-surface"
+                  />
+                )}
+              </button>
+            )}
+
             {/* Busca no celular/tablet */}
             <button
               type="button"
@@ -441,12 +495,9 @@ export function Layout({ children }) {
               <Search className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </button>
 
-            {/* Alternar modo no celular/tablet (no desktop fica no menu lateral) */}
-            <div
-              className="xl:hidden w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-surface flex items-center justify-center overflow-hidden"
-              style={{ border: '1px solid var(--card-border)', boxShadow: 'var(--card-highlight)' }}
-            >
-              <ThemeToggle className="!min-w-0 !min-h-0 w-8 h-8 sm:w-10 sm:h-10 !rounded-full p-0" />
+            {/* Alternar modo no celular/tablet (no desktop fica na barra lateral vertical) */}
+            <div className="xl:hidden flex items-center">
+              <ThemeToggle />
             </div>
 
             {/* Notificações: botão circular com bolinha âmbar no sino (idêntico à imagem) */}
@@ -557,6 +608,29 @@ export function Layout({ children }) {
                       >
                         <User className="w-4 h-4" /> Perfil e empresa
                       </button>
+                      {abrirMissoes && (
+                        <button
+                          type="button"
+                          onClick={() => { setAvatarAberto(false); abrirMissoes(); }}
+                          className="w-full text-left px-3 py-2 rounded-ctl text-body text-ink2 hover:text-ink hover:bg-sunken/60 flex items-center justify-between gap-2"
+                        >
+                          <span className="inline-flex items-center gap-2.5 min-w-0">
+                            <Compass className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                            <span className="truncate">Missões do MEI</span>
+                          </span>
+                          <span
+                            className={`num text-[11px] font-semibold px-1.5 py-0.5 rounded-full leading-none shrink-0 ${
+                              todasMissoesConcluidas
+                                ? 'bg-pos-soft text-pos'
+                                : 'bg-accent-soft text-accent'
+                            }`}
+                          >
+                            {todasMissoesConcluidas
+                              ? 'Concluído'
+                              : `${missoesConcluidas}/${totalMissoes}`}
+                          </span>
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => { setAvatarAberto(false); navigate('/configuracoes?secao=privacidade'); }}
@@ -584,7 +658,7 @@ export function Layout({ children }) {
                     <div className="pt-1 border-t border-line">
                       <button
                         type="button"
-                        onClick={() => { setAvatarAberto(false); sair(); navigate('/entrar'); }}
+                        onClick={() => { setAvatarAberto(false); sair(); navigate('/'); }}
                         className="w-full text-left px-3 py-2 rounded-ctl text-body text-risk hover:bg-risk-soft/60 flex items-center gap-2.5"
                       >
                         <LogOut className="w-4 h-4" /> Sair
@@ -601,7 +675,19 @@ export function Layout({ children }) {
       {/* =====================================================================
           CONTAINER CENTRAL (max-w-7xl): MENU LATERAL RENTE AOS ELEMENTOS + CONTEÚDO
          ===================================================================== */}
-      <div className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 pb-20 lg:pb-0 flex items-start gap-3.5 min-w-0">
+      {(() => {
+        const searchParams = new URLSearchParams(location.search);
+        const temBarraPrecoCerto =
+          location.pathname.startsWith('/preco-certo') &&
+          searchParams.get('aba') !== 'salvos';
+        return (
+      <div
+        className={`flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 lg:pb-0 flex items-start gap-3.5 min-w-0 ${
+          temBarraPrecoCerto
+            ? 'pb-[calc(10rem+env(safe-area-inset-bottom))]'
+            : 'pb-24'
+        }`}
+      >
         <aside
           aria-label="Ações rápidas"
           className="hidden xl:flex flex-col items-center gap-2.5 sticky top-[calc(50vh-156px)] z-30 shrink-0 rounded-[28px] p-2 bg-[#E3E8EF]/95 text-ink dark:bg-[#101B2D]/95 dark:text-white backdrop-blur-xl shadow-lg"
@@ -637,8 +723,8 @@ export function Layout({ children }) {
             <MessageSquare className="w-4 h-4" />
           </button>
 
-          {/* Alternar modo claro e escuro acima do botão de configuração */}
-          <ThemeToggle className="!min-w-0 !min-h-0 w-10 h-10 !rounded-full text-ink2 hover:text-ink hover:bg-black/5 dark:text-white/75 dark:hover:text-white dark:hover:bg-white/10" />
+          {/* Switch Dia/Noite vertical encaixado na barra lateral */}
+          <ThemeToggle orientation="vertical" className="my-0.5" />
 
           <NavLink
             to="/configuracoes"
@@ -662,38 +748,47 @@ export function Layout({ children }) {
             {children}
           </main>
 
-          <footer className="w-full py-6 border-t border-line text-aux text-ink2 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-            <p>
-              Norteia MEI © {ano} • Ferramenta independente. Não é um serviço oficial do governo.
+          <footer className="w-full pt-7 border-t border-line text-aux text-ink2 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
+            <p className="text-ink3 leading-relaxed">
+              Norteia MEI © {ano} · Ferramenta independente. Não é um serviço oficial do governo.
             </p>
-            <div className="flex flex-wrap items-center gap-5">
+            <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2.5 sm:gap-5 shrink-0">
               <a
                 href={cfg.links.regrasMei}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hover:text-ink underline-offset-4 hover:underline"
+                className="text-accent sm:text-ink2 hover:text-ink underline-offset-4 hover:underline"
               >
                 Regras MEI
               </a>
+              <span aria-hidden="true" className="sm:hidden text-ink3">·</span>
               <button
                 type="button"
-                onClick={() => abrirAssistente('sem-faturar')}
-                className="hover:text-ink underline-offset-4 hover:underline"
+                onClick={() => abrirAssistente()}
+                className="text-accent sm:text-ink2 hover:text-ink underline-offset-4 hover:underline"
               >
-                Previdência (INSS)
+                Tirar dúvidas
               </button>
-              <Link to="/configuracoes?secao=privacidade" className="hover:text-ink underline-offset-4 hover:underline">
-                Segurança & Privacidade
+              <span aria-hidden="true" className="sm:hidden text-ink3">·</span>
+              <Link
+                to="/configuracoes?secao=privacidade"
+                className="text-accent sm:text-ink2 hover:text-ink underline-offset-4 hover:underline"
+              >
+                <span className="sm:hidden">Privacidade</span>
+                <span className="hidden sm:inline">Segurança & Privacidade</span>
               </Link>
             </div>
           </footer>
         </div>
       </div>
+        );
+      })()}
 
       {/* =====================================================================
           CELULAR / TABLET (<1024 px): botão "+" flutuante e barra inferior
          ===================================================================== */}
       {(() => {
+        if (location.pathname.startsWith('/financeiro')) return null;
         const searchParams = new URLSearchParams(location.search);
         const temBarraPrecoCerto =
           location.pathname.startsWith('/preco-certo') &&
@@ -701,7 +796,9 @@ export function Layout({ children }) {
         return (
           <div
             className={`lg:hidden fixed right-4 z-30 flex flex-col items-end gap-2 transition-all duration-200 ${
-              temBarraPrecoCerto ? 'bottom-[130px]' : 'bottom-20'
+              temBarraPrecoCerto
+                ? 'bottom-[calc(130px+env(safe-area-inset-bottom))]'
+                : 'bottom-[calc(5rem+env(safe-area-inset-bottom))]'
             }`}
           >
             <AnimatePresence>
@@ -713,6 +810,20 @@ export function Layout({ children }) {
                   transition={{ duration: 0.15 }}
                   className="flex flex-col items-end gap-2"
                 >
+                  {abrirMissoes && temMissoesPendentes && (
+                    <button
+                      type="button"
+                      onClick={() => { setFabAberto(false); abrirMissoes(); }}
+                      className="glass rounded-full px-4 py-2.5 min-h-[44px] shadow-lg text-body font-medium text-ink flex items-center gap-2"
+                      style={{ border: '1px solid var(--glass-border)' }}
+                    >
+                      <Compass className="w-4 h-4 text-accent" aria-hidden="true" />
+                      <span>Missões do MEI</span>
+                      <span className="num text-[11px] font-semibold px-1.5 py-0.5 rounded-full bg-accent-soft text-accent leading-none">
+                        {missoesConcluidas}/{totalMissoes}
+                      </span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => { setFabAberto(false); abrirAssistente(true); }}
@@ -743,9 +854,9 @@ export function Layout({ children }) {
             <button
               type="button"
               onClick={() => setFabAberto((v) => !v)}
-              aria-label="Ações rápidas: Registrar venda, Novo recibo e Assistente"
+              aria-label="Ações rápidas: Missões, Registrar venda, Novo recibo e Assistente"
               aria-expanded={fabAberto}
-              className="w-12 h-12 rounded-full bg-primary text-primary-ink shadow-lg flex items-center justify-center"
+              className="relative w-12 h-12 rounded-full bg-primary text-primary-ink shadow-lg flex items-center justify-center"
             >
               <Plus className={`w-6 h-6 transition-transform duration-150 ${fabAberto ? 'rotate-45' : ''}`} />
             </button>
@@ -753,160 +864,369 @@ export function Layout({ children }) {
         );
       })()}
 
-      <nav
-        aria-label="Navegação inferior"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-16 glass grid grid-cols-5 items-center px-1"
-        style={{ borderTop: '1px solid var(--glass-border)' }}
-      >
-        {[
+      {(() => {
+        const menuAtivo =
+          maisAberto ||
+          location.pathname.startsWith('/clientes') ||
+          location.pathname.startsWith('/notas');
+        const bottomItems = [
           { to: '/', label: 'Início', Icon: Home, end: true },
-          { to: '/preco-certo', label: 'Preço Certo', Icon: Calculator, isNovo: !precoCertoNovoVisto },
+          { to: '/financeiro', label: 'Financeiro', Icon: Wallet },
+          {
+            to: '/preco-certo',
+            label: 'Preço Certo',
+            Icon: Calculator,
+            isNovo: !precoCertoNovoVisto,
+          },
           {
             to: '/das',
-            label: 'DAS',
+            label: 'Meu CNPJ',
             Icon: CalendarCheck2,
             badge: guiasAbertasCount,
-            extraMatch: (p) => ['/das', '/declaracao', '/saude', '/simulador'].some((prefix) => p.startsWith(prefix)),
+            extraMatch: (p) =>
+              ['/das', '/declaracao', '/saude', '/simulador'].some((prefix) =>
+                p.startsWith(prefix),
+              ),
           },
-          { to: '/notas', label: 'Recibos', Icon: Receipt },
-        ].map(({ to, label, Icon, badge, isNovo, end, extraMatch }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={end}
-            className={({ isActive }) => {
-              const ativo = isActive || (extraMatch ? extraMatch(location.pathname) : false);
-              return `flex flex-col items-center justify-center gap-0.5 min-h-[44px] rounded-ctl text-[11px] font-medium transition-colors ${
-                ativo ? 'text-accent' : 'text-ink3 hover:text-ink'
-              }`;
-            }}
+        ];
+
+        return (
+          <nav
+            aria-label="Navegação inferior"
+            className="lg:hidden fixed bottom-0 inset-x-0 z-30 min-h-[4rem] h-[calc(4rem+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)] glass grid grid-cols-5 items-stretch px-1"
+            style={{ borderTop: '1px solid var(--glass-border)' }}
           >
-            <div className="relative inline-flex items-center justify-center">
-              <Icon className="w-5 h-5" />
-              {isNovo && !badge && (
-                <span className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-accent ring-2 ring-page" />
+            {bottomItems.map(({ to, label, Icon, badge, isNovo, end, extraMatch }) => {
+              const routeMatch = end
+                ? location.pathname === to
+                : location.pathname.startsWith(to) ||
+                  (extraMatch ? extraMatch(location.pathname) : false);
+              const ativo = !menuAtivo && routeMatch;
+
+              return (
+                <NavLink
+                  key={to}
+                  to={to}
+                  end={end}
+                  className="relative flex flex-col items-center justify-center min-h-[44px] px-0.5 select-none"
+                >
+                  {ativo && (
+                    <motion.span
+                      layoutId={prefersReducedMotion ? undefined : 'mobile-bottom-nav-indicator'}
+                      transition={
+                        prefersReducedMotion
+                          ? { duration: 0 }
+                          : { type: 'spring', stiffness: 460, damping: 34 }
+                      }
+                      className="absolute top-0 h-[2.5px] w-8 rounded-b-full bg-accent"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <motion.div
+                    whileTap={prefersReducedMotion ? undefined : { scale: 0.9 }}
+                    className={`relative z-10 flex flex-col items-center justify-center gap-1 transition-colors ${
+                      ativo ? 'text-accent font-semibold' : 'text-ink3 hover:text-ink font-medium'
+                    }`}
+                  >
+                    <div className="relative inline-flex items-center justify-center">
+                      <Icon
+                        className="w-5 h-5"
+                        strokeWidth={ativo ? 2.2 : 1.8}
+                        aria-hidden="true"
+                      />
+                      {isNovo && !badge && (
+                        <span className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-accent ring-2 ring-page" />
+                      )}
+                      {badge > 0 && (
+                        <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#E86A33] text-white text-[10px] font-semibold flex items-center justify-center num shadow-sm">
+                          {badge}
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-[10.5px] sm:text-[11px] leading-none whitespace-nowrap">
+                      {label}
+                    </span>
+                  </motion.div>
+                </NavLink>
+              );
+            })}
+
+            <button
+              type="button"
+              onClick={() => setMaisAberto(true)}
+              aria-expanded={maisAberto}
+              aria-label="Abrir menu com Clientes, Recibos e Perfil"
+              className="relative flex flex-col items-center justify-center min-h-[44px] px-0.5 select-none"
+            >
+              {menuAtivo && (
+                <motion.span
+                  layoutId={prefersReducedMotion ? undefined : 'mobile-bottom-nav-indicator'}
+                  transition={
+                    prefersReducedMotion
+                      ? { duration: 0 }
+                      : { type: 'spring', stiffness: 460, damping: 34 }
+                  }
+                  className="absolute top-0 h-[2.5px] w-8 rounded-b-full bg-accent"
+                  aria-hidden="true"
+                />
               )}
-              {badge > 0 && (
-                <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#E86A33] text-white text-[10px] font-semibold flex items-center justify-center num shadow-sm">
-                  {badge}
+              <motion.div
+                whileTap={prefersReducedMotion ? undefined : { scale: 0.9 }}
+                className={`relative z-10 flex flex-col items-center justify-center gap-1 transition-colors ${
+                  menuAtivo ? 'text-accent font-semibold' : 'text-ink3 hover:text-ink font-medium'
+                }`}
+              >
+                <div className="relative inline-flex items-center justify-center">
+                  <LayoutGrid
+                    className="w-5 h-5"
+                    strokeWidth={menuAtivo ? 2.2 : 1.8}
+                    aria-hidden="true"
+                  />
+                  {pulsarMissoes && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-accent ring-2 ring-page"
+                    />
+                  )}
+                </div>
+                <span className="text-[10.5px] sm:text-[11px] leading-none whitespace-nowrap">
+                  Menu
                 </span>
-              )}
-            </div>
-            <span>{label}</span>
-          </NavLink>
-        ))}
+              </motion.div>
+            </button>
+          </nav>
+        );
+      })()}
 
-        <button
-          type="button"
-          onClick={() => setMaisAberto(true)}
-          className="flex flex-col items-center justify-center gap-0.5 min-h-[44px] rounded-ctl text-[11px] font-medium text-ink3 hover:text-ink"
-        >
-          <MoreHorizontal className="w-5 h-5" />
-          <span>Mais</span>
-        </button>
-      </nav>
-
-      {/* Gaveta "Mais" em telas menores (perfil, ações rápidas e áreas complementares) */}
+      {/* Gaveta "Menu" mobile com cabeçalho de perfil compacto e hierarquia nativa */}
       <Drawer
         open={maisAberto}
         onClose={() => setMaisAberto(false)}
-        title="Menu e perfil"
-        subtitle={`${data?.company?.nomeFantasia || 'Meu MEI'} · ${maskCNPJ(data?.company?.cnpj || '')}`}
-      >
-        <div className="space-y-5">
-          {/* Ação rápida de venda no topo do menu */}
-          <button
-            type="button"
-            onClick={() => { setMaisAberto(false); abrirRegistrar('receita'); }}
-            className="btn btn-primary w-full justify-center py-3"
+        ariaLabel="Menu e conta"
+        header={
+          <Link
+            to="/configuracoes?secao=perfil"
+            onClick={() => setMaisAberto(false)}
+            className="flex items-center gap-3 min-w-0 group rounded-ctl -ml-1 px-1 py-0.5 hover:bg-sunken/50 transition-colors"
           >
-            <Plus className="w-4 h-4" />
-            <span>Registrar nova venda</span>
-          </button>
-
-          {/* Bloco de Perfil e Conta */}
-          <div className="card p-4 space-y-3">
-            <div className="flex items-center gap-3 pb-3 border-b border-line">
-              <div className="w-11 h-11 rounded-full bg-sunken dark:bg-[#1E2D45] text-ink text-body font-semibold flex items-center justify-center shrink-0">
-                {initials(data?.company?.nomeFantasia || data?.company?.nome || 'Lucas Silva')}
-              </div>
-              <div className="min-w-0">
-                <p className="text-body font-semibold text-ink truncate">
-                  {data?.company?.nome || 'Empreendedor'}
-                </p>
-                <p className="text-aux text-ink3 truncate">
-                  {data?.company?.email || sessao?.email}
-                </p>
-              </div>
+            <div className="w-10 h-10 rounded-full bg-sunken dark:bg-[#1E2D45] text-ink text-body font-semibold flex items-center justify-center shrink-0 border border-line">
+              {initials(data?.company?.nomeFantasia || data?.company?.nome || 'Lucas Silva')}
             </div>
-
-            <div className="space-y-1">
-              <Link
-                to="/configuracoes?secao=perfil"
-                onClick={() => setMaisAberto(false)}
-                className="px-2.5 py-2 rounded-ctl text-body font-medium text-ink2 hover:text-ink hover:bg-sunken/60 flex items-center gap-2.5"
-              >
-                <User className="w-4 h-4 text-accent" />
-                <span>Meu perfil e empresa</span>
-              </Link>
-              <Link
-                to="/configuracoes?secao=privacidade"
-                onClick={() => setMaisAberto(false)}
-                className="px-2.5 py-2 rounded-ctl text-body font-medium text-ink2 hover:text-ink hover:bg-sunken/60 flex items-center gap-2.5"
-              >
-                <Shield className="w-4 h-4 text-accent" />
-                <span>Configurações e privacidade</span>
-              </Link>
+            <div className="min-w-0">
+              <h2 className="text-card font-semibold text-ink truncate group-hover:text-accent transition-colors">
+                {data?.company?.nomeFantasia || data?.company?.nome || 'Meu MEI'}
+              </h2>
+              <p className="text-aux text-ink3 truncate num">
+                {data?.company?.cnpj
+                  ? maskCNPJ(data.company.cnpj)
+                  : data?.company?.email || sessao?.email || 'Perfil da empresa'}
+              </p>
             </div>
-          </div>
-
-          {/* Áreas complementares (sem duplicar as opções da tela principal) */}
-          <div className="space-y-2">
-            <p className="label-caps text-ink3 px-1">Outras áreas</p>
-            {[
-              { to: '/financeiro', label: 'Receitas e Despesas', Icon: Wallet },
-              { to: '/clientes', label: 'Clientes e Orçamentos', Icon: Users },
-            ].map(({ to, label, Icon }) => (
-              <Link
-                key={to}
-                to={to}
-                onClick={() => setMaisAberto(false)}
-                className="card p-3.5 flex items-center gap-3 text-body font-medium text-ink"
-              >
-                <Icon className="w-5 h-5 text-accent" />
-                <span>{label}</span>
-              </Link>
-            ))}
-          </div>
-
-          {/* Ações de aplicativo, exportação e saída */}
-          <div className="pt-3 border-t border-line space-y-2">
-            {!isStandalone && (
-              <button
+          </Link>
+        }
+      >
+        <div className="min-h-full flex flex-col justify-between gap-6">
+          <div className="space-y-6">
+            {/* 1. Ação principal + Destaque Modo de Missões */}
+            <div className="space-y-2.5">
+              <motion.button
                 type="button"
-                onClick={() => { setMaisAberto(false); instalarApp(); }}
-                className="card p-3.5 w-full flex items-center gap-3 text-body font-medium text-accent hover:bg-accent-soft/40"
+                whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
+                onClick={() => {
+                  setMaisAberto(false);
+                  abrirRegistrar('receita');
+                }}
+                className="btn btn-primary auth-neu-btn w-full justify-center min-h-[44px] py-3"
               >
-                <Smartphone className="w-5 h-5" />
-                <span>Instalar aplicativo (PWA)</span>
-              </button>
-            )}
-            <button
+                <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Registrar nova venda</span>
+              </motion.button>
+
+              {abrirMissoes && (
+                <motion.button
+                  type="button"
+                  whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
+                  onClick={() => {
+                    setMaisAberto(false);
+                    abrirMissoes();
+                  }}
+                  className="w-full text-left card p-3.5 border-accent/40 bg-accent-soft/35 hover:bg-accent-soft/50 transition-colors flex items-center justify-between gap-3"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="icon-tile w-9 h-9 shrink-0 text-white dark:text-page">
+                      <Compass className="w-4 h-4 text-accent" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <p className="text-body font-semibold text-ink truncate">
+                          Missões do MEI
+                        </p>
+                        <span
+                          className={`num text-[10.5px] font-semibold px-1.5 py-0.5 rounded-full leading-none shrink-0 ${
+                            todasMissoesConcluidas
+                              ? 'bg-pos-soft text-pos'
+                              : 'bg-accent-soft text-accent'
+                          }`}
+                        >
+                          {todasMissoesConcluidas
+                            ? 'Concluído'
+                            : `${missoesConcluidas}/${totalMissoes}`}
+                        </span>
+                      </div>
+                      <p className="text-aux text-ink2 truncate">
+                        {todasMissoesConcluidas
+                          ? 'Trilha concluída · rever ou refazer passos'
+                          : 'Aprenda passo a passo no seu ritmo'}
+                      </p>
+                    </div>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                </motion.button>
+              )}
+            </div>
+
+            {/* 2. Ferramentas comerciais */}
+            <div className="space-y-2.5">
+              <p className="label-caps text-ink3 px-1">Ferramentas comerciais</p>
+              <div className="space-y-2">
+                {[
+                  {
+                    to: '/clientes',
+                    label: 'Clientes e Serviços',
+                    desc: 'Cadastro de clientes, orçamentos e entregas',
+                    Icon: Users,
+                    badge: clientesCount,
+                  },
+                  {
+                    to: '/notas',
+                    label: 'Recibos',
+                    desc: 'Emitir e acompanhar recibos enviados',
+                    Icon: Receipt,
+                  },
+                ].map(({ to, label, desc, Icon, badge }) => {
+                  const ativo = location.pathname.startsWith(to);
+                  return (
+                    <motion.div
+                      key={to}
+                      whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
+                    >
+                      <Link
+                        to={to}
+                        onClick={() => setMaisAberto(false)}
+                        className={`card p-3.5 min-h-[60px] flex items-center justify-between gap-3 transition-colors ${
+                          ativo
+                            ? 'bg-accent-soft/50 border-accent/35'
+                            : 'hover:bg-sunken/40'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className="icon-tile w-9 h-9 shrink-0">
+                            <Icon className="w-4 h-4" aria-hidden="true" />
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-body font-semibold text-ink truncate">{label}</p>
+                            <p className="text-aux text-ink3 truncate">{desc}</p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          {badge > 0 && (
+                            <span className="num text-[11px] font-semibold px-2 py-0.5 rounded-full bg-accent-soft text-accent">
+                              {badge}
+                            </span>
+                          )}
+                          <ChevronRight className="w-4 h-4 text-ink3" aria-hidden="true" />
+                        </div>
+                      </Link>
+                    </motion.div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 3. Conta e aplicativo (bloco único agrupado) */}
+            <div className="space-y-2.5">
+              <p className="label-caps text-ink3 px-1">Conta e aplicativo</p>
+              <div className="card divide-y divide-line">
+                <motion.div whileTap={prefersReducedMotion ? undefined : { scale: 0.99 }}>
+                  <Link
+                    to="/configuracoes?secao=perfil"
+                    onClick={() => setMaisAberto(false)}
+                    className="px-4 min-h-[48px] py-3 flex items-center justify-between gap-3 text-body font-medium text-ink hover:bg-sunken/50 transition-colors"
+                  >
+                    <span className="flex items-center gap-3 min-w-0">
+                      <User className="w-4 h-4 text-ink2 shrink-0" aria-hidden="true" />
+                      <span className="truncate">Meu perfil e empresa</span>
+                    </span>
+                    <ChevronRight className="w-4 h-4 text-ink3 shrink-0" aria-hidden="true" />
+                  </Link>
+                </motion.div>
+
+                <motion.div whileTap={prefersReducedMotion ? undefined : { scale: 0.99 }}>
+                  <Link
+                    to="/configuracoes?secao=privacidade"
+                    onClick={() => setMaisAberto(false)}
+                    className="px-4 min-h-[48px] py-3 flex items-center justify-between gap-3 text-body font-medium text-ink hover:bg-sunken/50 transition-colors"
+                  >
+                    <span className="flex items-center gap-3 min-w-0">
+                      <Shield className="w-4 h-4 text-ink2 shrink-0" aria-hidden="true" />
+                      <span className="truncate">Configurações e privacidade</span>
+                    </span>
+                    <ChevronRight className="w-4 h-4 text-ink3 shrink-0" aria-hidden="true" />
+                  </Link>
+                </motion.div>
+
+                {!isStandalone && (
+                  <motion.button
+                    type="button"
+                    whileTap={prefersReducedMotion ? undefined : { scale: 0.99 }}
+                    onClick={() => {
+                      setMaisAberto(false);
+                      instalarApp();
+                    }}
+                    className="w-full text-left px-4 min-h-[48px] py-3 flex items-center justify-between gap-3 text-body font-medium text-accent hover:bg-accent-soft/35 transition-colors"
+                  >
+                    <span className="flex items-center gap-3 min-w-0">
+                      <Smartphone className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span className="truncate">Instalar aplicativo (PWA)</span>
+                    </span>
+                    <ChevronRight className="w-4 h-4 text-accent/70 shrink-0" aria-hidden="true" />
+                  </motion.button>
+                )}
+
+                <motion.button
+                  type="button"
+                  whileTap={prefersReducedMotion ? undefined : { scale: 0.99 }}
+                  onClick={() => {
+                    setMaisAberto(false);
+                    exportarPlanilha();
+                  }}
+                  className="w-full text-left px-4 min-h-[48px] py-3 flex items-center justify-between gap-3 text-body font-medium text-ink hover:bg-sunken/50 transition-colors"
+                >
+                  <span className="flex items-center gap-3 min-w-0">
+                    <Download className="w-4 h-4 text-ink2 shrink-0" aria-hidden="true" />
+                    <span className="truncate">Exportar meus dados (CSV)</span>
+                  </span>
+                  <ChevronRight className="w-4 h-4 text-ink3 shrink-0" aria-hidden="true" />
+                </motion.button>
+              </div>
+            </div>
+          </div>
+
+          {/* 4. Rodapé isolado: Sair da conta */}
+          <div className="pt-3 border-t border-line">
+            <motion.button
               type="button"
-              onClick={() => { setMaisAberto(false); exportarPlanilha(); }}
-              className="card p-3.5 w-full flex items-center gap-3 text-body font-medium text-ink2 hover:text-ink"
+              whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
+              onClick={() => {
+                setMaisAberto(false);
+                sair();
+                navigate('/');
+              }}
+              className="w-full min-h-[48px] px-4 py-3 rounded-card flex items-center justify-center gap-2.5 text-body font-medium text-risk hover:bg-risk-soft/45 transition-colors"
             >
-              <Download className="w-5 h-5 text-accent" />
-              <span>Exportar meus dados (CSV)</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => { setMaisAberto(false); sair(); navigate('/entrar'); }}
-              className="card p-3.5 w-full flex items-center gap-3 text-body font-medium text-risk hover:bg-risk-soft/40"
-            >
-              <LogOut className="w-5 h-5" />
+              <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Sair da conta</span>
-            </button>
+            </motion.button>
           </div>
         </div>
       </Drawer>

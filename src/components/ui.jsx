@@ -1,10 +1,11 @@
-import { useEffect } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { useEffect, useRef } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
-  Sun, Moon, CheckCircle2, AlertTriangle, AlertCircle, Info, Clock, X, RefreshCw,
+  CheckCircle2, AlertTriangle, AlertCircle, Info, Clock, X, RefreshCw,
 } from 'lucide-react';
-import { useTheme } from './ThemeProvider';
 import { sheetSpring } from '@/lib/motion';
+
+export { ThemeSwitch, ThemeSwitch as ThemeToggle } from './ThemeSwitch';
 
 /** Logo horizontal da plataforma (ícone de bússola + "Norteia MEI" ao lado), adaptada aos modos claro e escuro. */
 export function BrandText({ size = 'base', className = '' }) {
@@ -43,35 +44,6 @@ export function BrandMark({ className = 'w-9 h-9' }) {
   );
 }
 
-/** Botão para alternar entre modo claro e modo escuro (seção 7.7). */
-export function ThemeToggle({ className = '' }) {
-  const { tema, alternar } = useTheme();
-  const isDark = tema === 'escuro';
-  const label = isDark ? 'Alternar para o modo claro' : 'Alternar para o modo escuro';
-  return (
-    <button
-      type="button"
-      onClick={alternar}
-      aria-label={label}
-      title={label}
-      className={`inline-flex items-center justify-center rounded-ctl text-ink2 hover:text-ink hover:bg-sunken/70 transition-colors min-w-[44px] min-h-[44px] md:min-w-[40px] md:min-h-[40px] ${className}`}
-    >
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.span
-          key={tema}
-          initial={{ rotate: -25, opacity: 0, scale: 0.85 }}
-          animate={{ rotate: 0, opacity: 1, scale: 1 }}
-          exit={{ rotate: 25, opacity: 0, scale: 0.85 }}
-          transition={{ duration: 0.16, ease: [0.2, 0, 0, 1] }}
-          className="inline-flex"
-        >
-          {isDark ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
-        </motion.span>
-      </AnimatePresence>
-    </button>
-  );
-}
-
 /** Chip de status: fundo suave da cor de status, texto da cor forte, ícone pequeno (nunca depende só de cor). */
 const TONE_MAP = {
   pos: { cls: 'bg-pos-soft text-pos', Icon: CheckCircle2 },
@@ -96,6 +68,7 @@ export function StatusChip({ tone = 'neutral', children, icon: CustomIcon, class
 
 /** Campo de formulário: rótulo acima, ajuda abaixo em texto auxiliar, erro em vermelho com ícone. */
 export function Field({ label, htmlFor, help, error, optional, children, className = '' }) {
+  const feedbackId = htmlFor ? `${htmlFor}-feedback` : undefined;
   return (
     <div className={`flex flex-col gap-1.5 ${className}`}>
       {label && (
@@ -106,12 +79,12 @@ export function Field({ label, htmlFor, help, error, optional, children, classNa
       )}
       {children}
       {error ? (
-        <p role="alert" className="text-aux text-risk inline-flex items-center gap-1.5 mt-0.5">
+        <p id={feedbackId} role="alert" className="text-aux text-risk inline-flex items-center gap-1.5 mt-0.5">
           <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           <span>{error}</span>
         </p>
       ) : (
-        help && <p className="text-aux text-ink3">{help}</p>
+        help && <p id={feedbackId} className="text-aux text-ink3">{help}</p>
       )}
     </div>
   );
@@ -173,8 +146,39 @@ export function ProvisionalNote({ children = 'Texto provisório — sujeito à v
   );
 }
 
-/** Janela modal com vidro fosco e fechamento por Esc. */
+/** Bloqueia a rolagem do documento enquanto um modal ou drawer estiver aberto, compensando a barra lateral. */
+function useLockBodyScroll(active) {
+  useEffect(() => {
+    if (!active) return undefined;
+    const html = document.documentElement;
+    const body = document.body;
+    const prevHtmlOverflow = html.style.overflow;
+    const prevBodyOverflow = body.style.overflow;
+    const prevBodyPaddingRight = body.style.paddingRight;
+    const scrollbarWidth = window.innerWidth - html.clientWidth;
+
+    html.style.overflow = 'hidden';
+    body.style.overflow = 'hidden';
+    if (scrollbarWidth > 0) {
+      const computedPaddingRight = parseFloat(window.getComputedStyle(body).paddingRight) || 0;
+      body.style.paddingRight = `${computedPaddingRight + scrollbarWidth}px`;
+    }
+
+    return () => {
+      html.style.overflow = prevHtmlOverflow;
+      body.style.overflow = prevBodyOverflow;
+      body.style.paddingRight = prevBodyPaddingRight;
+    };
+  }, [active]);
+}
+
+/** Janela modal com vidro fosco, trava de scroll no fundo e fechamento por Esc. */
 export function Modal({ open, onClose, title, subtitle, children, maxWidth = 'max-w-lg' }) {
+  const prefersReducedMotion = useReducedMotion();
+  const dialogRef = useRef(null);
+
+  useLockBodyScroll(open);
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e) => { if (e.key === 'Escape') onClose?.(); };
@@ -182,25 +186,42 @@ export function Modal({ open, onClose, title, subtitle, children, maxWidth = 'ma
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
 
+  useEffect(() => {
+    if (!open) return;
+    const previouslyFocused = document.activeElement;
+    const raf = window.requestAnimationFrame(() => {
+      dialogRef.current?.focus({ preventScroll: true });
+    });
+
+    return () => {
+      window.cancelAnimationFrame(raf);
+      if (previouslyFocused && typeof previouslyFocused.focus === 'function') {
+        previouslyFocused.focus({ preventScroll: true });
+      }
+    };
+  }, [open]);
+
   return (
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-label={title}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto overscroll-contain" role="dialog" aria-modal="true" aria-label={title}>
           <motion.div
-            initial={{ opacity: 0 }}
+            initial={prefersReducedMotion ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.16 }}
+            exit={prefersReducedMotion ? undefined : { opacity: 0 }}
+            transition={{ duration: prefersReducedMotion ? 0 : 0.16 }}
             onClick={onClose}
             className="fixed inset-0"
             style={{ background: 'var(--backdrop)' }}
           />
           <motion.div
-            initial={{ opacity: 0, y: 12, scale: 0.98 }}
+            ref={dialogRef}
+            tabIndex={-1}
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 12, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.98 }}
-            transition={sheetSpring}
-            className={`relative z-10 w-full ${maxWidth} glass rounded-card p-6 shadow-xl my-auto`}
+            exit={prefersReducedMotion ? undefined : { opacity: 0, y: 8, scale: 0.98 }}
+            transition={prefersReducedMotion ? { duration: 0 } : sheetSpring}
+            className={`relative z-10 w-full ${maxWidth} glass rounded-card p-4 sm:p-6 shadow-xl my-auto focus:outline-none`}
             style={{ border: '1px solid var(--glass-border)' }}
           >
             <div className="flex items-start justify-between gap-4 mb-4">
@@ -226,50 +247,91 @@ export function Modal({ open, onClose, title, subtitle, children, maxWidth = 'ma
 }
 
 /** Painel lateral deslizante (no celular abre em tela cheia) — usa vidro fosco. */
-export function Drawer({ open, onClose, title, subtitle, children, width = 'md:max-w-md' }) {
+export function Drawer({
+  open,
+  onClose,
+  title,
+  subtitle,
+  header,
+  ariaLabel,
+  children,
+  width = 'md:max-w-md',
+}) {
+  const prefersReducedMotion = useReducedMotion();
+  const drawerCloseBtnRef = useRef(null);
+  const previousFocusRef = useRef(null);
+
+  useLockBodyScroll(open);
+
   useEffect(() => {
-    if (!open) return;
+    if (!open) return undefined;
+    previousFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const focusTimer = window.setTimeout(() => {
+      drawerCloseBtnRef.current?.focus({ preventScroll: true });
+    }, 30);
     const onKey = (e) => { if (e.key === 'Escape') onClose?.(); };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener('keydown', onKey);
+      const prev = previousFocusRef.current;
+      if (prev && prev.isConnected && typeof prev.focus === 'function') {
+        try {
+          prev.focus({ preventScroll: true });
+        } catch {}
+      }
+    };
   }, [open, onClose]);
 
   return (
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={title}>
+        <div
+          className="fixed inset-0 z-50 flex justify-end"
+          role="dialog"
+          aria-modal="true"
+          aria-label={ariaLabel || title || 'Painel'}
+        >
           <motion.div
-            initial={{ opacity: 0 }}
+            initial={prefersReducedMotion ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.16 }}
+            exit={prefersReducedMotion ? undefined : { opacity: 0 }}
+            transition={{ duration: prefersReducedMotion ? 0 : 0.18 }}
             onClick={onClose}
-            className="fixed inset-0"
+            className="fixed inset-0 backdrop-blur-sm"
             style={{ background: 'var(--backdrop)' }}
           />
           <motion.div
-            initial={{ x: '100%' }}
+            initial={prefersReducedMotion ? false : { x: '100%' }}
             animate={{ x: 0 }}
-            exit={{ x: '100%' }}
-            transition={sheetSpring}
+            exit={prefersReducedMotion ? undefined : { x: '100%' }}
+            transition={prefersReducedMotion ? { duration: 0 } : sheetSpring}
             className={`relative z-10 w-full ${width} h-full glass flex flex-col shadow-2xl`}
             style={{ borderLeft: '1px solid var(--glass-border)' }}
           >
-            <div className="px-6 py-4 border-b border-line flex items-center justify-between gap-3 shrink-0">
-              <div>
-                <h2 className="text-card font-semibold text-ink">{title}</h2>
-                {subtitle && <p className="text-aux text-ink3 mt-0.5">{subtitle}</p>}
-              </div>
+            <div className="px-5 sm:px-6 pt-[calc(1rem+env(safe-area-inset-top))] pb-4 border-b border-line flex items-center justify-between gap-3 shrink-0">
+              {header ? (
+                <div className="min-w-0 flex-1">{header}</div>
+              ) : (
+                <div className="min-w-0">
+                  <h2 className="text-card font-semibold text-ink truncate">{title}</h2>
+                  {subtitle && <p className="text-aux text-ink3 mt-0.5 truncate">{subtitle}</p>}
+                </div>
+              )}
               <button
+                ref={drawerCloseBtnRef}
                 type="button"
                 onClick={onClose}
                 aria-label="Fechar painel"
-                className="p-2 rounded-ctl text-ink3 hover:text-ink hover:bg-sunken/60 min-w-[44px] min-h-[44px] inline-flex items-center justify-center"
+                className="p-2 rounded-ctl text-ink3 hover:text-ink hover:bg-sunken/60 min-w-[44px] min-h-[44px] inline-flex items-center justify-center shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto p-6 scroll-thin">{children}</div>
+            <div className="flex-1 overflow-y-auto overscroll-contain px-5 sm:px-6 pt-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] scroll-thin">
+              {children}
+            </div>
           </motion.div>
         </div>
       )}

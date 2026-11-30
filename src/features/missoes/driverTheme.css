@@ -1,0 +1,200 @@
+/* Tema do spotlight (driver.js) alinhado aos tokens e regras do DESIGN.md */
+
+.driver-overlay {
+  z-index: 10000 !important;
+}
+
+.norteia-tour-transitioning .driver-popover.norteia-driver-popover {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transition: none !important;
+}
+
+.driver-active-element {
+  z-index: 10001 !important;
+}
+
+.driver-popover.norteia-driver-popover {
+  z-index: 10002 !important;
+  background: var(--glass-solid);
+  border: 1px solid var(--glass-border);
+  border-radius: 16px;
+  color: rgb(var(--ink));
+  font-family: 'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  padding: 18px 18px 16px;
+  max-width: min(370px, calc(100vw - 24px));
+  min-width: min(290px, calc(100vw - 24px));
+  box-shadow: 0 18px 46px rgba(10, 18, 32, 0.28);
+}
+
+.dark .driver-popover.norteia-driver-popover {
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.55);
+}
+
+.driver-popover.norteia-driver-popover .driver-popover-title {
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 1.35;
+  font-weight: 600;
+  color: rgb(var(--ink));
+  margin: 0 28px 6px 0;
+  letter-spacing: -0.01em;
+}
+
+.driver-popover.norteia-driver-popover .driver-popover-description {
+  font-family: inherit;
+  font-size: 13.5px;
+  line-height: 1.55;
+  font-weight: 400;
+  color: rgb(var(--ink-2));
+  margin: 0;
+}
+
+.driver-popover.norteia-driver-popover .driver-popover-close-btn {
+  top: 8px;
+  right: 8px;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  color: rgb(var(--ink-3));
+  font-size: 18px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.driver-popover.norteia-driver-popover .driver-popover-close-btn:hover {
+  background: rgb(var(--sunken));
+  color: rgb(var(--ink));
+}
+
+.driver-popover.norteia-driver-popover .driver-popover-close-btn:focus-visible,
+.driver-popover.norteia-driver-popover .driver-popover-prev-btn:focus-visible,
+.driver-popover.norteia-driver-popover .driver-popover-next-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.driver-popover.norteia-driver-popover .driver-popover-footer {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgb(var(--line) / 0.85);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.driver-popover.norteia-driver-popover .driver-popover-progress-text {
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 500;
+  color: rgb(var(--ink-3));
+  white-space: nowrap;
+}
+
+.driver-popover.norteia-driver-popover .driver-popover-navigation-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.driver-popover.norteia-driver-popover .driver-popover-prev-btn,
+.driver-popover.norteia-driver-popover .driver-popover-next-btn {
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-shadow: none;
+  border-radius: 10px;
+  min-height: 40px;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, opacity 160ms ease;
+}
+
+.driver-popover.norteia-driver-popover .driver-popover-prev-btn {
+  background: rgb(var(--surface));
+  color: rgb(var(--ink-2));
+  border: 1px solid rgb(var(--line));
+}
+
+.driver-popover.norteia-driver-popover .driver-popover-prev-btn:hover:not(.driver-popover-btn-disabled) {
+  color: rgb(var(--ink));
+  background: rgb(var(--sunken));
+}
+
+.driver-popover.norteia-driver-popover .driver-popover-next-btn {
+  background: rgb(var(--primary));
+  color: rgb(var(--primary-ink));
+  border: 1px solid rgb(var(--primary));
+  font-weight: 600;
+}
+
+.driver-popover.norteia-driver-popover .driver-popover-next-btn:hover {
+  background: rgb(var(--primary-hover));
+  border-color: rgb(var(--primary-hover));
+}
+
+.driver-popover.norteia-driver-popover .driver-popover-btn-disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.driver-popover.norteia-driver-popover .driver-popover-arrow-side-left.driver-popover-arrow {
+  border-left-color: var(--glass-solid);
+}
+.driver-popover.norteia-driver-popover .driver-popover-arrow-side-right.driver-popover-arrow {
+  border-right-color: var(--glass-solid);
+}
+.driver-popover.norteia-driver-popover .driver-popover-arrow-side-top.driver-popover-arrow {
+  border-top-color: var(--glass-solid);
+}
+.driver-popover.norteia-driver-popover .driver-popover-arrow-side-bottom.driver-popover-arrow {
+  border-bottom-color: var(--glass-solid);
+}
+
+@media (max-width: 640px) {
+  .driver-popover.norteia-driver-popover {
+    padding: 16px;
+  }
+
+  .driver-popover.norteia-driver-popover .driver-popover-footer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .driver-popover.norteia-driver-popover .driver-popover-navigation-btns {
+    width: 100%;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 8px;
+  }
+
+  .driver-popover.norteia-driver-popover .driver-popover-prev-btn,
+  .driver-popover.norteia-driver-popover .driver-popover-next-btn {
+    min-height: 44px;
+    padding: 0 14px;
+  }
+
+  .driver-popover.norteia-driver-popover .driver-popover-close-btn {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .driver-popover.norteia-driver-popover .driver-popover-close-btn,
+  .driver-popover.norteia-driver-popover .driver-popover-prev-btn,
+  .driver-popover.norteia-driver-popover .driver-popover-next-btn {
+    transition: none;
+  }
+}

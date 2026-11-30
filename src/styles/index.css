@@ -14,7 +14,7 @@
   --line: 226 231 238;          /* #E2E7EE */
   --ink: 31 45 61;              /* #1F2D3D */
   --ink-2: 68 86 107;           /* #44566B */
-  --ink-3: 102 120 140;         /* #66788C */
+  --ink-3: 82 99 119;           /* #526377 — >= 4.5:1 sobre --page e --sunken */
   --accent: 29 78 137;          /* #1D4E89 */
   --accent-hover: 22 61 108;    /* #163D6C */
   --accent-soft: 232 240 250;   /* #E8F0FA */
@@ -97,12 +97,15 @@
   }
   ::selection { background: rgb(var(--accent) / 0.22); }
   /* Foco por teclado: anel luminoso de 2 px na cor de destaque */
+  :focus:not(:focus-visible) {
+    outline: none;
+  }
   :focus-visible {
     outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
     border-radius: 10px;
   }
-  button { -webkit-tap-highlight-color: transparent; }
+  a, button { -webkit-tap-highlight-color: transparent; }
   /* Oculta o ícone nativo duplicado de mostrar senha do Edge / Windows */
   input::-ms-reveal,
   input::-ms-clear {
@@ -117,6 +120,82 @@ html.theme-transition *::before,
 html.theme-transition *::after {
   transition: background-color 200ms cubic-bezier(0.2, 0, 0, 1), border-color 200ms cubic-bezier(0.2, 0, 0, 1),
     color 200ms cubic-bezier(0.2, 0, 0, 1), fill 200ms, stroke 200ms !important;
+}
+
+/* Impede transição CSS durante captura da View Transition API para evitar cores misturadas no snapshot */
+html.theme-vt-instant,
+html.theme-vt-instant *,
+html.theme-vt-instant *::before,
+html.theme-vt-instant *::after {
+  transition: none !important;
+}
+
+/* Reveal cone diagonal Dia/Noite expandindo por trás do Switch */
+::view-transition,
+::view-transition-group(*),
+::view-transition-image-pair(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  pointer-events: none !important;
+}
+
+::view-transition-group(root) {
+  z-index: 1;
+}
+::view-transition-group(theme-switch) {
+  z-index: 50;
+  animation: none;
+}
+::view-transition-old(theme-switch) {
+  display: none;
+}
+::view-transition-new(theme-switch) {
+  animation: none;
+}
+
+html.theme-vt-radial::view-transition-old(root),
+html.theme-vt-radial::view-transition-new(root) {
+  animation: none !important;
+  mix-blend-mode: normal;
+}
+html.theme-vt-radial::view-transition-old(root) {
+  z-index: 1;
+}
+html.theme-vt-radial::view-transition-new(root) {
+  z-index: 2;
+  will-change: clip-path;
+}
+
+/* Crossfade acessível de 200ms quando prefers-reduced-motion está ativo */
+html.theme-vt-fade::view-transition-old(root),
+html.theme-vt-fade::view-transition-new(root) {
+  animation-duration: 200ms !important;
+  animation-timing-function: ease-in-out !important;
+  mix-blend-mode: normal;
+}
+
+html.theme-fade-fallback,
+html.theme-fade-fallback *,
+html.theme-fade-fallback *::before,
+html.theme-fade-fallback *::after {
+  transition: background-color 200ms ease, border-color 200ms ease,
+    color 200ms ease, fill 200ms ease, stroke 200ms ease !important;
+}
+
+[popover].theme-prism-popover {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 2147483647;
 }
 
 @layer components {
@@ -146,7 +225,12 @@ html.theme-transition *::after {
     @apply inline-flex items-center justify-center gap-2 rounded-ctl text-body font-medium select-none whitespace-nowrap;
     min-height: 40px;
     padding: 0 16px;
-    transition: background-color 150ms, border-color 150ms, box-shadow 150ms, color 150ms, transform 150ms;
+    transition:
+      background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
   }
   .btn:disabled { @apply opacity-50 cursor-not-allowed; }
   .btn-primary { @apply bg-primary text-primary-ink hover:bg-primary-hover active:bg-primary-pressed; }
@@ -168,7 +252,7 @@ html.theme-transition *::after {
   .btn-dashed:hover { border-color: rgb(var(--accent) / 0.6); background: rgb(var(--accent) / 0.04); }
 
   .input {
-    @apply w-full rounded-ctl bg-surface text-ink placeholder:text-ink3 text-body;
+    @apply w-full rounded-ctl bg-surface text-ink placeholder:text-ink3 text-[16px] sm:text-body;
     min-height: 44px;
     padding: 0 12px;
     border: 1px solid var(--card-border);
@@ -176,7 +260,7 @@ html.theme-transition *::after {
     transition: box-shadow 150ms, border-color 150ms;
   }
   .input:hover { border-color: rgb(var(--accent) / 0.35); }
-  .input:focus { outline: none; border-color: rgb(var(--accent) / 0.8); box-shadow: 0 0 0 3px rgb(var(--accent) / 0.16); }
+  .input:focus { outline: 2px solid transparent; outline-offset: 2px; border-color: rgb(var(--accent) / 0.8); box-shadow: 0 0 0 3px rgb(var(--accent) / 0.16); }
   .input[aria-invalid='true'] { border-color: rgb(var(--risk)); }
   textarea.input { padding: 10px 12px; min-height: 88px; }
 
@@ -194,9 +278,259 @@ html.theme-transition *::after {
   .glass { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { scroll-behavior: auto !important; }
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }
 
 /* Barra de rolagem discreta */
 .scroll-thin { scrollbar-width: thin; scrollbar-color: rgb(var(--ink-3) / 0.35) transparent; }
+
+@keyframes pilarProgress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+/* Efeito de bordas suaves (Neumorphism) na tela de Login — preserva cores e estrutura */
+.auth-neu-card {
+  border-radius: 24px !important;
+  border: 1px solid rgba(255, 255, 255, 0.55) !important;
+  box-shadow:
+    10px 10px 24px rgba(31, 45, 61, 0.10),
+    -10px -10px 24px rgba(255, 255, 255, 0.92),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
+}
+.dark .auth-neu-card {
+  border: 1px solid rgba(169, 190, 220, 0.12) !important;
+  box-shadow:
+    10px 10px 26px rgba(4, 9, 18, 0.65),
+    -8px -8px 20px rgba(38, 58, 90, 0.26),
+    inset 0 1px 0 rgba(232, 238, 246, 0.08) !important;
+}
+
+.auth-neu-inset {
+  border-color: transparent !important;
+  box-shadow:
+    inset 4px 4px 10px rgba(31, 45, 61, 0.11),
+    inset -4px -4px 10px rgba(255, 255, 255, 0.95) !important;
+}
+.dark .auth-neu-inset {
+  border-color: transparent !important;
+  box-shadow:
+    inset 4px 4px 10px rgba(4, 9, 18, 0.68),
+    inset -3px -3px 8px rgba(42, 63, 96, 0.24) !important;
+}
+.auth-neu-inset:focus {
+  box-shadow:
+    inset 4px 4px 10px rgba(31, 45, 61, 0.11),
+    inset -4px -4px 10px rgba(255, 255, 255, 0.95),
+    0 0 0 2px rgb(var(--accent) / 0.45) !important;
+}
+.dark .auth-neu-inset:focus {
+  box-shadow:
+    inset 4px 4px 10px rgba(4, 9, 18, 0.68),
+    inset -3px -3px 8px rgba(42, 63, 96, 0.24),
+    0 0 0 2px rgb(var(--accent) / 0.5) !important;
+}
+.auth-neu-inset[aria-invalid='true'] {
+  box-shadow:
+    inset 4px 4px 10px rgba(31, 45, 61, 0.11),
+    inset -4px -4px 10px rgba(255, 255, 255, 0.95),
+    0 0 0 1.5px rgb(var(--risk)) !important;
+}
+.dark .auth-neu-inset[aria-invalid='true'] {
+  box-shadow:
+    inset 4px 4px 10px rgba(4, 9, 18, 0.68),
+    inset -3px -3px 8px rgba(42, 63, 96, 0.24),
+    0 0 0 1.5px rgb(var(--risk)) !important;
+}
+
+/* Cavidade neumórfica diretamente sobre o fundo da página (--page), sem borda externa */
+.page-neu-inset {
+  background-color: rgb(var(--sunken));
+  border-color: transparent !important;
+  box-shadow:
+    inset 2px 3px 5px rgba(31, 45, 61, 0.16),
+    inset 0 1px 2px rgba(31, 45, 61, 0.12),
+    inset -2px -2px 5px rgba(255, 255, 255, 0.95) !important;
+}
+.dark .page-neu-inset {
+  background-color: rgb(var(--sunken) / 0.75);
+  border-color: transparent !important;
+  box-shadow:
+    inset 2px 3px 5px rgba(2, 6, 14, 0.92),
+    inset 0 1px 2px rgba(1, 4, 10, 0.95),
+    inset -2px -2px 5px rgba(56, 84, 128, 0.34) !important;
+}
+
+.auth-neu-btn {
+  border: 1px solid rgba(31, 45, 61, 0.08) !important;
+  box-shadow:
+    4px 4px 10px rgba(31, 45, 61, 0.10),
+    -4px -4px 10px rgba(255, 255, 255, 0.85) !important;
+}
+.dark .auth-neu-btn {
+  border: 1px solid rgba(169, 190, 220, 0.14) !important;
+  box-shadow:
+    4px 4px 12px rgba(4, 9, 18, 0.58),
+    -3px -3px 8px rgba(38, 58, 90, 0.22) !important;
+}
+.auth-neu-btn:not(:disabled):hover {
+  transform: translateY(-1px);
+  box-shadow:
+    6px 6px 14px rgba(31, 45, 61, 0.12),
+    -5px -5px 12px rgba(255, 255, 255, 0.9) !important;
+}
+.dark .auth-neu-btn:not(:disabled):hover {
+  border-color: rgba(169, 190, 220, 0.24) !important;
+  box-shadow:
+    6px 6px 16px rgba(4, 9, 18, 0.66),
+    -4px -4px 10px rgba(45, 68, 105, 0.28) !important;
+}
+.auth-neu-btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.985);
+  box-shadow:
+    1px 1px 3px rgba(31, 45, 61, 0.12),
+    -1px -1px 3px rgba(255, 255, 255, 0.6) !important;
+}
+.dark .auth-neu-btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.985);
+  box-shadow:
+    1px 1px 4px rgba(4, 9, 18, 0.72),
+    -1px -1px 3px rgba(38, 58, 90, 0.18) !important;
+}
+.auth-neu-btn:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* Controle deslizante tátil para simuladores da landing — usa apenas tokens do sistema */
+.norteia-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  min-height: 44px;
+  background: transparent;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.norteia-range:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+.norteia-range::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 9999px;
+  background: rgb(var(--sunken));
+  border: 1px solid var(--card-border);
+}
+.norteia-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -7px;
+  border-radius: 9999px;
+  background: rgb(var(--accent));
+  border: 2px solid rgb(var(--surface));
+  box-shadow: 0 2px 6px rgba(14, 23, 38, 0.28);
+  transition: transform 150ms cubic-bezier(0.2, 0, 0, 1), background-color 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+.norteia-range:hover::-webkit-slider-thumb {
+  background: rgb(var(--accent-hover));
+  transform: scale(1.08);
+}
+.norteia-range::-moz-range-track {
+  height: 8px;
+  border-radius: 9999px;
+  background: rgb(var(--sunken));
+  border: 1px solid var(--card-border);
+}
+.norteia-range::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background: rgb(var(--accent));
+  border: 2px solid rgb(var(--surface));
+  box-shadow: 0 2px 6px rgba(14, 23, 38, 0.28);
+  transition: transform 150ms cubic-bezier(0.2, 0, 0, 1), background-color 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+.norteia-range:hover::-moz-range-thumb {
+  background: rgb(var(--accent-hover));
+  transform: scale(1.08);
+}
+@media (pointer: coarse) {
+  .norteia-range::-webkit-slider-thumb {
+    width: 24px;
+    height: 24px;
+    margin-top: -9px;
+  }
+  .norteia-range::-moz-range-thumb {
+    width: 24px;
+    height: 24px;
+  }
+}
+
+/* Encaixe por seções no deslizar mobile da Landing Page */
+@media (max-width: 1023px) {
+  html.landing-mobile-snap {
+    scroll-snap-type: y proximity;
+    scroll-padding-top: 0.5rem;
+  }
+  html.landing-mobile-snap .mobile-snap-section {
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.landing-mobile-snap {
+    scroll-snap-type: none;
+  }
+}
+
+/* Brilho sutil de borda para o CTA da introdução da bússola */
+@keyframes heroBorderSweep {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(220%); }
+}
+
+.hero-cta-glow {
+  position: relative;
+  overflow: hidden;
+  border-color: rgb(var(--accent) / 0.35) !important;
+  box-shadow:
+    var(--card-highlight),
+    0 0 0 1px rgb(var(--accent) / 0.14),
+    0 8px 24px rgb(var(--accent) / 0.16);
+}
+.hero-cta-glow:hover {
+  border-color: rgb(var(--accent) / 0.65) !important;
+  box-shadow:
+    var(--card-highlight),
+    0 0 0 1px rgb(var(--accent) / 0.25),
+    0 10px 28px rgb(var(--accent) / 0.24);
+}
+.hero-cta-glow::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgb(var(--accent) / 0.18),
+    transparent
+  );
+  transform: translateX(-120%);
+  pointer-events: none;
+  animation: heroBorderSweep 4.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-cta-glow::after {
+    display: none;
+  }
+}
+
 

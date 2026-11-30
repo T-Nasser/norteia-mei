@@ -5,7 +5,7 @@ import {
   Plus, Upload, FileText, Receipt, Search, CheckCircle2, AlertTriangle, X,
   ChevronDown, ChevronUp, Download, Printer, Send, Share2, Copy, ExternalLink,
   Trash2, ArrowRight, ChevronLeft, RotateCcw, Smartphone, Check, HelpCircle,
-  Info, Calendar, ArrowUpRight, CopyCheck, Tag,
+  Info, Calendar, ArrowUpRight, CopyCheck, Tag, Ban,
 } from 'lucide-react';
 import { StatusChip, EmptyState, Field, Modal, Banner } from '@/components/ui';
 import { FixedOrientationBlock } from '@/components/FixedOrientationBlock';
@@ -57,12 +57,20 @@ export function NotasPage({ forceFlow = false }) {
 
   // Banner informativo da aba recibos (fechável na sessão)
   const [bannerVisivel, setBannerVisivel] = useState(() => {
-    return sessionStorage.getItem('norteia_banner_recibo_oculto') !== '1';
+    try {
+      return sessionStorage.getItem('norteia_banner_recibo_oculto') !== '1';
+    } catch {
+      return true;
+    }
   });
 
   const fecharBanner = () => {
     setBannerVisivel(false);
-    sessionStorage.setItem('norteia_banner_recibo_oculto', '1');
+    try {
+      sessionStorage.setItem('norteia_banner_recibo_oculto', '1');
+    } catch {
+      // Ignora em contextos sem acesso ao sessionStorage
+    }
   };
 
   // Filtros da aba de recibos
@@ -76,7 +84,6 @@ export function NotasPage({ forceFlow = false }) {
   const [abaMobileNovo, setAbaMobileNovo] = useState('form'); // 'form' | 'previa'
   const [reciboVisualizar, setReciboVisualizar] = useState(null);
   const [reciboParaCancelar, setReciboParaCancelar] = useState(null);
-  const [reciboParaEnvio, setReciboParaEnvio] = useState(null);
   const [modalPrecosAberto, setModalPrecosAberto] = useState(false);
 
   // Estados do formulário de novo recibo
@@ -103,14 +110,27 @@ export function NotasPage({ forceFlow = false }) {
   const [formServicoVinculadoId, setFormServicoVinculadoId] = useState(null);
   const [erroForm, setErroForm] = useState('');
 
+  // Filtros da aba de notas importadas
+  const [filtroNotaPeriodo, setFiltroNotaPeriodo] = useState('todos');
+  const [filtroNotaCliente, setFiltroNotaCliente] = useState('');
+  const [buscaNotaTexto, setBuscaNotaTexto] = useState('');
+
   // Estados da aba de importação de notas
   const [modalImportarNotaAberto, setModalImportarNotaAberto] = useState(importarParam);
   const [filaImportacao, setFilaImportacao] = useState([]);
   const [indiceFila, setIndiceFila] = useState(0);
   const [notaEmRevisao, setNotaEmRevisao] = useState(null);
   const [avisoDuplicidade, setAvisoDuplicidade] = useState(null);
+  const [notaVisualizar, setNotaVisualizar] = useState(null);
   const [notaParaExcluir, setNotaParaExcluir] = useState(null);
   const [excluirReceitaVinculada, setExcluirReceitaVinculada] = useState(true);
+
+  const abrirImportarNota = () => {
+    setFilaImportacao([]);
+    setNotaEmRevisao(null);
+    setAvisoDuplicidade(null);
+    setModalImportarNotaAberto(true);
+  };
 
   // Calculando próximo número de recibo sugerido
   const proximoNumeroSugerido = useMemo(() => {
@@ -122,13 +142,21 @@ export function NotasPage({ forceFlow = false }) {
     return nums.length ? Math.max(...nums) + 1 : 1;
   }, [data?.recibos]);
 
-  // Sincroniza formulário com parâmetros de rota
+  const verParam = location.state?.reciboVisualizarId || params.get('ver');
+
+  // Abre modal de visualização quando houver ?ver= ou state
   useEffect(() => {
-    const verId = location.state?.reciboVisualizarId || params.get('ver');
-    if (verId && data?.recibos) {
-      const r = data.recibos.find((x) => x.id === verId);
+    if (verParam && data?.recibos) {
+      const r = data.recibos.find((x) => x.id === verParam);
       if (r) setReciboVisualizar(r);
     }
+  }, [verParam, data?.recibos]);
+
+  // Sincroniza aba e fluxos de entrada apenas quando os parâmetros de rota mudam
+  useEffect(() => {
+    if (abaParam === 'notas' || importarParam) setAbaAtiva('notas');
+    else if (abaParam === 'guia') setAbaAtiva('guia');
+    else if (abaParam === 'recibos') setAbaAtiva('recibos');
 
     if (novoParam) {
       iniciarNovoRecibo({
@@ -141,7 +169,7 @@ export function NotasPage({ forceFlow = false }) {
       setAbaAtiva('notas');
       setModalImportarNotaAberto(true);
     }
-  }, [novoParam, importarParam, clienteParam, receitaParam, servicoParam, location.state?.reciboVisualizarId, data?.recibos]);
+  }, [abaParam, novoParam, importarParam, clienteParam, receitaParam, servicoParam]);
 
   const iniciarNovoRecibo = ({ clienteId, receitaId, servicoId, dadosIniciais } = {}) => {
     setEmNovoRecibo(true);
@@ -378,6 +406,40 @@ export function NotasPage({ forceFlow = false }) {
   }, [recibosFiltrados]);
 
   /* =========================================================================
+     FILTRAGEM DE NOTAS IMPORTADAS
+     ========================================================================= */
+  const notasFiltradas = useMemo(() => {
+    const list = data?.notas || [];
+    const hojeIso = todayISO();
+    const anoAtual = yearOf(hojeIso);
+    const mesAtual = monthKeyOf(hojeIso);
+    const term = normalize(buscaNotaTexto);
+
+    return list.filter((n) => {
+      if (filtroNotaPeriodo === 'mes' && monthKeyOf(n.data) !== mesAtual) return false;
+      if (filtroNotaPeriodo === 'ano' && yearOf(n.data) !== anoAtual) return false;
+
+      if (filtroNotaCliente && n.clienteId !== filtroNotaCliente) return false;
+
+      if (term) {
+        const cliNome = derived?.clienteById?.[n.clienteId]?.nome || '';
+        const str = normalize(
+          `${n.numero || ''} ${cliNome} ${n.descricao || ''} ${n.arquivoNome || ''}`,
+        );
+        if (!str.includes(term)) return false;
+      }
+
+      return true;
+    });
+  }, [data?.notas, derived?.clienteById, filtroNotaPeriodo, filtroNotaCliente, buscaNotaTexto]);
+
+  const totalNotasPeriodo = useMemo(() => {
+    return notasFiltradas.reduce((sum, n) => sum + (Number(n.valor) || 0), 0);
+  }, [notasFiltradas]);
+
+  const qtdNotasPeriodo = notasFiltradas.length;
+
+  /* =========================================================================
      IMPORTAÇÃO DE NOTAS FISCAIS (XML e PDF)
      ========================================================================= */
   const handleArquivosDrop = async (files) => {
@@ -434,8 +496,8 @@ export function NotasPage({ forceFlow = false }) {
           clienteNome: '',
           clienteDoc: '',
           registrarReceita: true,
-          imagemPura: true,
-          erroLeitura: err.message || 'Erro na leitura do arquivo',
+          imagemPura: false,
+          erroLeitura: err.message || 'Não foi possível extrair os dados automaticamente. Preencha os campos abaixo.',
         });
       }
     }
@@ -614,6 +676,23 @@ export function NotasPage({ forceFlow = false }) {
     }
   };
 
+  const fecharNovoRecibo = () => {
+    const temDadosNaoSalvos = Boolean(
+      formClienteNome.trim() ||
+        formDescricao.trim() ||
+        formValorNum > 0 ||
+        formAssinaturaCanvas,
+    );
+    if (
+      temDadosNaoSalvos &&
+      !window.confirm('Você tem dados preenchidos neste recibo. Deseja sair sem gerar?')
+    ) {
+      return;
+    }
+    setEmNovoRecibo(false);
+    navigate('/notas', { replace: true });
+  };
+
   /* =========================================================================
      RENDERIZAÇÃO DO FORMULÁRIO DE NOVO RECIBO (2 COLUNAS)
      ========================================================================= */
@@ -624,23 +703,26 @@ export function NotasPage({ forceFlow = false }) {
         <div className="flex items-center justify-between gap-3">
           <button
             type="button"
-            onClick={() => {
-              setEmNovoRecibo(false);
-              navigate('/notas', { replace: true });
-            }}
-            className="btn btn-link text-body inline-flex items-center gap-1.5"
+            onClick={fecharNovoRecibo}
+            className="btn btn-link text-body inline-flex items-center gap-1.5 min-h-[40px]"
           >
             <ChevronLeft className="w-4 h-4" /> Voltar para lista de recibos
           </button>
-          <span className="text-aux text-ink3 font-medium">Recibo nº {formNumero}</span>
+          <span className="text-aux text-ink3 font-medium num">Recibo nº {formNumero}</span>
         </div>
 
         {/* Abas mobile para alternar entre preencher e prévia */}
-        <div className="lg:hidden flex border-b border-line">
+        <div
+          className="lg:hidden flex border-b border-line"
+          role="tablist"
+          aria-label="Modo de visualização do novo recibo"
+        >
           <button
             type="button"
+            role="tab"
+            aria-selected={abaMobileNovo === 'form'}
             onClick={() => setAbaMobileNovo('form')}
-            className={`flex-1 py-2.5 text-body font-semibold text-center border-b-2 transition-colors ${
+            className={`flex-1 py-2.5 min-h-[44px] text-body font-semibold text-center border-b-2 transition-colors ${
               abaMobileNovo === 'form'
                 ? 'border-accent text-accent'
                 : 'border-transparent text-ink3'
@@ -650,8 +732,10 @@ export function NotasPage({ forceFlow = false }) {
           </button>
           <button
             type="button"
+            role="tab"
+            aria-selected={abaMobileNovo === 'previa'}
             onClick={() => setAbaMobileNovo('previa')}
-            className={`flex-1 py-2.5 text-body font-semibold text-center border-b-2 transition-colors ${
+            className={`flex-1 py-2.5 min-h-[44px] text-body font-semibold text-center border-b-2 transition-colors ${
               abaMobileNovo === 'previa'
                 ? 'border-accent text-accent'
                 : 'border-transparent text-ink3'
@@ -676,7 +760,7 @@ export function NotasPage({ forceFlow = false }) {
                   <span>Recibo nº</span>
                   {!formNumeroCustomizado ? (
                     <>
-                      <strong className="text-ink font-bold num">{formNumero}</strong>
+                      <strong className="text-ink font-semibold num">{formNumero}</strong>
                       <button
                         type="button"
                         onClick={() => setFormNumeroCustomizado(true)}
@@ -690,7 +774,7 @@ export function NotasPage({ forceFlow = false }) {
                       type="text"
                       value={formNumero}
                       onChange={(e) => setFormNumero(e.target.value)}
-                      className="input num w-24 py-1 px-2 text-aux"
+                      className="input num w-24 py-1 px-2 text-[16px] sm:text-aux"
                       placeholder="0001"
                     />
                   )}
@@ -711,9 +795,10 @@ export function NotasPage({ forceFlow = false }) {
                     Quem pagou (cliente ou pagador) *
                   </label>
                   {/* Marcador Recebi / Recebemos */}
-                  <div className="inline-flex items-center rounded-ctl bg-sunken p-0.5 border border-line text-aux">
+                  <div className="inline-flex items-center rounded-ctl bg-sunken p-0.5 border border-line text-aux" role="group" aria-label="Pronome do recibo">
                     <button
                       type="button"
+                      aria-pressed={formPronomeRecebimento === 'recebi'}
                       onClick={() => setFormPronomeRecebimento('recebi')}
                       className={`px-2.5 py-1 rounded text-xs font-semibold transition-colors ${
                         formPronomeRecebimento === 'recebi'
@@ -725,6 +810,7 @@ export function NotasPage({ forceFlow = false }) {
                     </button>
                     <button
                       type="button"
+                      aria-pressed={formPronomeRecebimento === 'recebemos'}
                       onClick={() => setFormPronomeRecebimento('recebemos')}
                       className={`px-2.5 py-1 rounded text-xs font-semibold transition-colors ${
                         formPronomeRecebimento === 'recebemos'
@@ -846,14 +932,33 @@ export function NotasPage({ forceFlow = false }) {
                 </Field>
               </div>
 
+              {/* Forma de pagamento no formulário principal */}
+              <Field label="Forma de pagamento" htmlFor="rec-forma-main">
+                <select
+                  id="rec-forma-main"
+                  value={formFormaPagamento}
+                  onChange={(e) => setFormFormaPagamento(e.target.value)}
+                  className="input"
+                >
+                  <option value="Pix">Pix</option>
+                  <option value="Dinheiro">Dinheiro</option>
+                  <option value="Cartão de crédito">Cartão de crédito</option>
+                  <option value="Cartão de débito">Cartão de débito</option>
+                  <option value="Transferência / TED">Transferência / TED</option>
+                  <option value="Boleto">Boleto bancário</option>
+                  <option value="Outro">Outro</option>
+                </select>
+              </Field>
+
               {/* Seção retrátil: Mais detalhes (opcional) */}
               <div className="border border-line rounded-card overflow-hidden">
                 <button
                   type="button"
+                  aria-expanded={formMaisDetalhesAberto}
                   onClick={() => setFormMaisDetalhesAberto((v) => !v)}
-                  className="w-full px-4 py-3 bg-sunken/50 hover:bg-sunken flex items-center justify-between text-body font-medium text-ink transition-colors"
+                  className="w-full px-4 py-3 bg-sunken/50 hover:bg-sunken flex items-center justify-between text-body font-medium text-ink transition-colors min-h-[44px]"
                 >
-                  <span>Mais detalhes (CPF/CNPJ, forma de pagamento, assinatura...)</span>
+                  <span>Mais detalhes (CPF/CNPJ, condição de pagamento, assinatura...)</span>
                   {formMaisDetalhesAberto ? (
                     <ChevronUp className="w-4 h-4 text-ink3" />
                   ) : (
@@ -863,34 +968,15 @@ export function NotasPage({ forceFlow = false }) {
 
                 {formMaisDetalhesAberto && (
                   <div className="p-4 sm:p-5 space-y-4 border-t border-line bg-page/50">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <Field label="CPF ou CNPJ de quem pagou" htmlFor="rec-doc" optional>
-                        <input
-                          id="rec-doc"
-                          value={formClienteDoc}
-                          onChange={(e) => setFormClienteDoc(maskDoc(e.target.value))}
-                          placeholder="000.000.000-00 ou CNPJ"
-                          className="input num"
-                        />
-                      </Field>
-
-                      <Field label="Forma de pagamento" htmlFor="rec-forma">
-                        <select
-                          id="rec-forma"
-                          value={formFormaPagamento}
-                          onChange={(e) => setFormFormaPagamento(e.target.value)}
-                          className="input"
-                        >
-                          <option value="Pix">Pix</option>
-                          <option value="Dinheiro">Dinheiro</option>
-                          <option value="Cartão de crédito">Cartão de crédito</option>
-                          <option value="Cartão de débito">Cartão de débito</option>
-                          <option value="Transferência / TED">Transferência / TED</option>
-                          <option value="Boleto">Boleto bancário</option>
-                          <option value="Outro">Outro</option>
-                        </select>
-                      </Field>
-                    </div>
+                    <Field label="CPF ou CNPJ de quem pagou" htmlFor="rec-doc" optional>
+                      <input
+                        id="rec-doc"
+                        value={formClienteDoc}
+                        onChange={(e) => setFormClienteDoc(maskDoc(e.target.value))}
+                        placeholder="000.000.000-00 ou CNPJ"
+                        className="input num"
+                      />
+                    </Field>
 
                     {/* Tipo de pagamento: Total vs Entrada/Parcial */}
                     <div className="space-y-3 pt-2">
@@ -976,9 +1062,10 @@ export function NotasPage({ forceFlow = false }) {
                     <div className="space-y-3 pt-3 border-t border-line">
                       <div className="flex items-center justify-between">
                         <span className="text-body font-medium text-ink">Assinatura no recibo</span>
-                        <div className="flex items-center gap-2 text-aux">
+                        <div className="flex items-center gap-2 text-aux" role="group" aria-label="Tipo de assinatura">
                           <button
                             type="button"
+                            aria-pressed={formAssinaturaTipo === 'nome'}
                             onClick={() => setFormAssinaturaTipo('nome')}
                             className={`px-2.5 py-1 rounded transition-colors ${
                               formAssinaturaTipo === 'nome'
@@ -990,6 +1077,7 @@ export function NotasPage({ forceFlow = false }) {
                           </button>
                           <button
                             type="button"
+                            aria-pressed={formAssinaturaTipo === 'desenhada'}
                             onClick={() => setFormAssinaturaTipo('desenhada')}
                             className={`px-2.5 py-1 rounded transition-colors ${
                               formAssinaturaTipo === 'desenhada'
@@ -1030,7 +1118,7 @@ export function NotasPage({ forceFlow = false }) {
                     className="mt-1 w-4 h-4 rounded accent-accent"
                   />
                   <div className="text-aux text-ink2">
-                    <strong className="text-ink font-semibold">
+                    <strong className="text-ink font-semibold num">
                       Registrar este valor como receita no meu controle financeiro ({money(formValorNum)})
                     </strong>
                     <p className="mt-0.5 text-ink3">
@@ -1052,12 +1140,12 @@ export function NotasPage({ forceFlow = false }) {
               <div className="flex items-center justify-between pt-3 border-t border-line">
                 <button
                   type="button"
-                  onClick={() => setEmNovoRecibo(false)}
-                  className="btn btn-secondary"
+                  onClick={fecharNovoRecibo}
+                  className="btn btn-secondary min-h-[44px]"
                 >
                   Cancelar
                 </button>
-                <button type="submit" className="btn btn-primary min-w-[160px]">
+                <button type="submit" className="btn btn-primary min-w-[160px] min-h-[44px]">
                   <Check className="w-4 h-4" />
                   <span>Gerar recibo</span>
                 </button>
@@ -1110,22 +1198,23 @@ export function NotasPage({ forceFlow = false }) {
           >
             <div className="space-y-3">
               {(data?.precosSalvos || []).map((p) => (
-                <div
+                <button
                   key={p.id}
+                  type="button"
                   onClick={() => {
                     setFormDescricao(p.nome);
                     setFormValorStr(moneyInputFromNumber(p.precoSugerido));
                     setModalPrecosAberto(false);
                     toast(`"${p.nome}" selecionado com valor de ${money(p.precoSugerido)}.`);
                   }}
-                  className="card card-hover p-3 flex items-center justify-between gap-3 cursor-pointer"
+                  className="w-full text-left card card-hover p-3.5 min-h-[48px] flex items-center justify-between gap-3 cursor-pointer"
                 >
                   <div>
                     <p className="text-body font-semibold text-ink">{p.nome}</p>
                     <p className="text-aux text-ink3">{p.tipo === 'servico' ? 'Serviço' : 'Produto'}</p>
                   </div>
-                  <span className="text-body font-bold text-ink num">{money(p.precoSugerido)}</span>
-                </div>
+                  <span className="text-body font-semibold text-ink num">{money(p.precoSugerido)}</span>
+                </button>
               ))}
             </div>
           </Modal>
@@ -1151,11 +1240,8 @@ export function NotasPage({ forceFlow = false }) {
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
-            onClick={() => {
-              setFilaImportacao([]);
-              setNotaEmRevisao(null);
-              setModalImportarNotaAberto(true);
-            }}
+            data-tour="notas-importar-xml"
+            onClick={abrirImportarNota}
             className="btn btn-secondary"
           >
             <Upload className="w-4 h-4 text-accent" />
@@ -1164,6 +1250,7 @@ export function NotasPage({ forceFlow = false }) {
 
           <button
             type="button"
+            data-tour="notas-form-recibo"
             onClick={() => iniciarNovoRecibo()}
             className="btn btn-primary"
           >
@@ -1174,35 +1261,61 @@ export function NotasPage({ forceFlow = false }) {
       </motion.div>
 
       {/* Navegação entre as 3 abas */}
-      <motion.div variants={rise} className="border-b border-line flex items-center gap-2 overflow-x-auto scroll-thin">
+      <motion.div
+        variants={rise}
+        className="border-b border-line flex items-center gap-2 overflow-x-auto scroll-thin"
+        role="tablist"
+        aria-label="Seções de recibos e notas"
+      >
         {[
           { id: 'recibos', label: 'Recibos', count: data?.recibos?.length },
           { id: 'notas', label: 'Notas importadas', count: data?.notas?.length },
           { id: 'guia', label: 'Guia NFS-e', badge: 'Gratuito' },
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setAbaAtiva(tab.id)}
-            className={`py-3 px-4 text-body font-semibold border-b-2 whitespace-nowrap inline-flex items-center gap-2 transition-colors ${
-              abaAtiva === tab.id
-                ? 'border-accent text-accent'
-                : 'border-transparent text-ink3 hover:text-ink'
-            }`}
-          >
-            <span>{tab.label}</span>
-            {tab.count !== undefined && (
-              <span className="num text-xs px-2 py-0.5 rounded-full bg-sunken text-ink2">
-                {tab.count}
-              </span>
-            )}
-            {tab.badge && (
-              <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-pos-soft text-pos">
-                {tab.badge}
-              </span>
-            )}
-          </button>
-        ))}
+        ].map((tab, idx, arr) => {
+          const ativo = abaAtiva === tab.id;
+          return (
+            <button
+              key={tab.id}
+              id={`notas-tab-${tab.id}`}
+              type="button"
+              role="tab"
+              data-tour={tab.id === 'guia' ? 'notas-aba-guia-nfse' : undefined}
+              aria-selected={ativo}
+              tabIndex={ativo ? 0 : -1}
+              onClick={() => setAbaAtiva(tab.id)}
+              onKeyDown={(e) => {
+                let nextIdx = null;
+                if (e.key === 'ArrowRight') nextIdx = (idx + 1) % arr.length;
+                else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + arr.length) % arr.length;
+                else if (e.key === 'Home') nextIdx = 0;
+                else if (e.key === 'End') nextIdx = arr.length - 1;
+                if (nextIdx !== null) {
+                  e.preventDefault();
+                  const nextId = arr[nextIdx].id;
+                  setAbaAtiva(nextId);
+                  document.getElementById(`notas-tab-${nextId}`)?.focus();
+                }
+              }}
+              className={`py-3 px-4 min-h-[44px] text-body font-semibold border-b-2 whitespace-nowrap inline-flex items-center gap-2 transition-colors ${
+                ativo
+                  ? 'border-accent text-accent'
+                  : 'border-transparent text-ink3 hover:text-ink'
+              }`}
+            >
+              <span>{tab.label}</span>
+              {tab.count !== undefined && (
+                <span className="num text-xs px-2 py-0.5 rounded-full bg-sunken text-ink2">
+                  {tab.count}
+                </span>
+              )}
+              {tab.badge && (
+                <span className="text-[10px] uppercase font-semibold tracking-wider px-1.5 py-0.5 rounded bg-pos-soft text-pos">
+                  {tab.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </motion.div>
 
       {/* =====================================================================
@@ -1212,7 +1325,10 @@ export function NotasPage({ forceFlow = false }) {
         <motion.div variants={rise} className="space-y-6">
           {/* Banner informativo */}
           {bannerVisivel && (
-            <div className="relative rounded-card border border-accent/30 bg-accent-soft/30 p-4 sm:p-5 flex items-start justify-between gap-4">
+            <div
+              data-tour="notas-diferenca-banner"
+              className="relative rounded-card border border-accent/30 bg-accent-soft/30 p-4 sm:p-5 flex items-start justify-between gap-4"
+            >
               <div className="flex items-start gap-3">
                 <Info className="w-5 h-5 text-accent shrink-0 mt-0.5" />
                 <div className="space-y-1">
@@ -1232,7 +1348,7 @@ export function NotasPage({ forceFlow = false }) {
                 type="button"
                 onClick={fecharBanner}
                 aria-label="Fechar aviso"
-                className="text-ink3 hover:text-ink p-1 rounded"
+                className="text-ink3 hover:text-ink min-w-[40px] min-h-[40px] -m-1.5 inline-flex items-center justify-center rounded-ctl"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1240,25 +1356,16 @@ export function NotasPage({ forceFlow = false }) {
           )}
 
           {/* Card de resumo rápido */}
-          <div className="card p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="card p-5 sm:p-6">
             <div className="space-y-1">
               <p className="label-caps">Resumo de recibos emitidos ({filtroPeriodo === 'mes' ? 'este mês' : filtroPeriodo === 'ano' ? 'este ano' : 'todo o período'})</p>
-              <div className="flex items-baseline gap-3">
-                <span className="text-stat font-bold text-ink num">{money(totalRecibosValidosPeriodo)}</span>
-                <span className="text-aux text-ink3">
+              <div className="flex flex-wrap items-baseline gap-3">
+                <span className="text-stat font-semibold text-ink num">{money(totalRecibosValidosPeriodo)}</span>
+                <span className="text-aux text-ink3 num">
                   ({qtdRecibosValidosPeriodo} {qtdRecibosValidosPeriodo === 1 ? 'recibo válido' : 'recibos válidos'})
                 </span>
               </div>
             </div>
-
-            <button
-              type="button"
-              onClick={() => iniciarNovoRecibo()}
-              className="btn btn-primary shrink-0"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Novo recibo</span>
-            </button>
           </div>
 
           {/* Filtros e Busca */}
@@ -1319,10 +1426,10 @@ export function NotasPage({ forceFlow = false }) {
           </div>
 
           {/* Lista ou Estado Vazio */}
-          {recibosFiltrados.length === 0 ? (
+          {(data?.recibos || []).length === 0 ? (
             <EmptyState
               icon={Receipt}
-              title="Você ainda não emitiu nenhum recibo neste período"
+              title="Você ainda não emitiu nenhum recibo"
               description="Recibos são a forma mais simples de comprovar pagamentos recebidos de pessoas físicas e manter seu controle em dia."
               action={
                 <button
@@ -1331,6 +1438,26 @@ export function NotasPage({ forceFlow = false }) {
                   className="btn btn-primary"
                 >
                   <Plus className="w-4 h-4" /> Emitir meu primeiro recibo
+                </button>
+              }
+            />
+          ) : recibosFiltrados.length === 0 ? (
+            <EmptyState
+              icon={Search}
+              title="Nenhum recibo encontrado com esses filtros"
+              description="Tente alterar o período, o cliente, a situação ou limpar a busca para ver seus recibos."
+              action={
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFiltroPeriodo('todos');
+                    setFiltroCliente('');
+                    setFiltroSituacao('todos');
+                    setBuscaTexto('');
+                  }}
+                  className="btn btn-secondary"
+                >
+                  Limpar filtros
                 </button>
               }
             />
@@ -1356,7 +1483,7 @@ export function NotasPage({ forceFlow = false }) {
                       const isCancelado = r.situacao === 'cancelado';
                       return (
                         <tr key={r.id} className="hover:bg-sunken/50 transition-colors">
-                          <td className="py-3.5 pr-3 font-bold text-ink num">
+                          <td className="py-3.5 pr-3 font-semibold text-ink num">
                             #{formatarNumeroRecibo(r.numero)}
                           </td>
                           <td className="py-3.5 px-3 text-ink2 num">{fmtDate(r.data)}</td>
@@ -1366,17 +1493,14 @@ export function NotasPage({ forceFlow = false }) {
                           <td className="py-3.5 px-3 text-ink2 max-w-xs truncate" title={r.descricao}>
                             {r.descricao}
                           </td>
-                          <td className="py-3.5 px-3 text-right font-bold text-ink num">
+                          <td className="py-3.5 px-3 text-right font-semibold text-ink num">
                             {money(r.valor)}
                           </td>
                           <td className="py-3.5 px-3">
                             {isCancelado ? (
-                              <span
-                                className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-red-500/15 text-red-500"
-                                title={r.motivoCancelamento || 'Cancelado'}
-                              >
+                              <StatusChip tone="risk" icon={Ban}>
                                 Cancelado
-                              </span>
+                              </StatusChip>
                             ) : (
                               <StatusChip tone="pos">Válido</StatusChip>
                             )}
@@ -1391,21 +1515,24 @@ export function NotasPage({ forceFlow = false }) {
                             )}
                           </td>
                           <td className="py-3.5 pl-3 text-right">
-                            <div className="flex items-center justify-end gap-1.5">
+                            <div className="flex items-center justify-end gap-1">
                               <button
                                 type="button"
                                 onClick={() => setReciboVisualizar(r)}
-                                className="btn btn-secondary btn-sm"
+                                className="btn btn-secondary btn-sm min-h-[40px]"
                                 title="Abrir e opções de envio"
                               >
                                 Abrir
                               </button>
                               <button
                                 type="button"
-                                onClick={() => baixarPdfRecibo(r, data?.company)}
+                                onClick={() => {
+                                  baixarPdfRecibo(r, data?.company);
+                                  toast(`PDF do recibo #${formatarNumeroRecibo(r.numero)} baixado.`);
+                                }}
                                 aria-label="Baixar PDF"
                                 title="Baixar PDF"
-                                className="p-1.5 text-ink3 hover:text-ink rounded"
+                                className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center text-ink3 hover:text-ink hover:bg-sunken rounded-ctl transition-colors"
                               >
                                 <Download className="w-4 h-4" />
                               </button>
@@ -1414,7 +1541,7 @@ export function NotasPage({ forceFlow = false }) {
                                 onClick={() => iniciarNovoRecibo({ dadosIniciais: r })}
                                 aria-label="Duplicar recibo"
                                 title="Duplicar recibo"
-                                className="p-1.5 text-ink3 hover:text-ink rounded"
+                                className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center text-ink3 hover:text-ink hover:bg-sunken rounded-ctl transition-colors"
                               >
                                 <Copy className="w-4 h-4" />
                               </button>
@@ -1422,11 +1549,11 @@ export function NotasPage({ forceFlow = false }) {
                                 <button
                                   type="button"
                                   onClick={() => setReciboParaCancelar(r)}
-                                  aria-label="Cancelar recibo"
-                                  title="Cancelar recibo"
-                                  className="p-1.5 text-ink3 hover:text-risk rounded"
+                                  aria-label="Cancelar recibo (marcar como cancelado)"
+                                  title="Cancelar recibo (marcar como cancelado)"
+                                  className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center text-ink3 hover:text-risk hover:bg-risk-soft/40 rounded-ctl transition-colors"
                                 >
-                                  <X className="w-4 h-4" />
+                                  <Ban className="w-4 h-4" />
                                 </button>
                               )}
                             </div>
@@ -1445,13 +1572,13 @@ export function NotasPage({ forceFlow = false }) {
                   return (
                     <div key={r.id} className="rounded-card bg-sunken/60 p-4 space-y-3 border border-line">
                       <div className="flex items-center justify-between">
-                        <span className="font-bold text-ink num">
+                        <span className="font-semibold text-ink num">
                           Recibo #{formatarNumeroRecibo(r.numero)}
                         </span>
                         {isCancelado ? (
-                          <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-red-500/15 text-red-500">
+                          <StatusChip tone="risk" icon={Ban}>
                             Cancelado
-                          </span>
+                          </StatusChip>
                         ) : (
                           <StatusChip tone="pos">Válido</StatusChip>
                         )}
@@ -1471,31 +1598,45 @@ export function NotasPage({ forceFlow = false }) {
                             </span>
                           )}
                         </div>
-                        <strong className="text-body font-bold text-ink num">{money(r.valor)}</strong>
+                        <strong className="text-body font-semibold text-ink num">{money(r.valor)}</strong>
                       </div>
 
-                      <div className="flex items-center justify-end gap-2 pt-2 border-t border-line/60">
+                      <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-line/60">
                         <button
                           type="button"
                           onClick={() => setReciboVisualizar(r)}
-                          className="btn btn-secondary btn-sm flex-1"
+                          className="btn btn-secondary btn-sm min-h-[40px] flex-1"
                         >
-                          Visualizar
+                          Abrir
                         </button>
                         <button
                           type="button"
-                          onClick={() => baixarPdfRecibo(r, data?.company)}
-                          className="btn btn-secondary btn-sm"
+                          onClick={() => {
+                            baixarPdfRecibo(r, data?.company);
+                            toast(`PDF do recibo #${formatarNumeroRecibo(r.numero)} baixado.`);
+                          }}
+                          className="btn btn-secondary btn-sm min-h-[40px]"
                         >
                           <Download className="w-3.5 h-3.5" /> PDF
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => iniciarNovoRecibo({ dadosIniciais: r })}
+                          aria-label="Duplicar recibo"
+                          title="Duplicar recibo"
+                          className="btn btn-secondary btn-sm min-h-[40px] px-2.5"
+                        >
+                          <Copy className="w-3.5 h-3.5" />
                         </button>
                         {!isCancelado && (
                           <button
                             type="button"
                             onClick={() => setReciboParaCancelar(r)}
-                            className="btn btn-ghost btn-sm text-risk"
+                            aria-label="Cancelar recibo"
+                            title="Cancelar recibo"
+                            className="btn btn-ghost btn-sm min-h-[40px] text-risk px-2.5"
                           >
-                            Cancelar
+                            <Ban className="w-4 h-4" />
                           </button>
                         )}
                       </div>
@@ -1513,25 +1654,66 @@ export function NotasPage({ forceFlow = false }) {
          ===================================================================== */}
       {abaAtiva === 'notas' && (
         <motion.div variants={rise} className="space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 card p-5">
-            <div>
-              <h2 className="text-card font-semibold text-ink">Notas fiscais importadas (XML e PDF)</h2>
-              <p className="text-aux text-ink2 mt-0.5">
-                Organize suas notas de serviço emitidas no emissor do governo para atualizar o seu limite e alimentar o controle.
+          {/* Card de resumo rápido (paridade com a aba Recibos) */}
+          <div className="card p-5 sm:p-6">
+            <div className="space-y-1">
+              <p className="label-caps">
+                Resumo de notas importadas ({filtroNotaPeriodo === 'mes' ? 'este mês' : filtroNotaPeriodo === 'ano' ? 'este ano' : 'todo o período'})
+              </p>
+              <div className="flex flex-wrap items-baseline gap-3">
+                <span className="text-stat font-semibold text-ink num">{money(totalNotasPeriodo)}</span>
+                <span className="text-aux text-ink3 num">
+                  ({qtdNotasPeriodo} {qtdNotasPeriodo === 1 ? 'nota importada' : 'notas importadas'})
+                </span>
+              </div>
+              <p className="text-aux text-ink2 pt-0.5">
+                Notas fiscais (XML e PDF) emitidas no emissor oficial que atualizam o seu limite e alimentam o controle financeiro.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                setFilaImportacao([]);
-                setNotaEmRevisao(null);
-                setModalImportarNotaAberto(true);
-              }}
-              className="btn btn-primary shrink-0"
-            >
-              <Upload className="w-4 h-4" />
-              <span>Importar nota</span>
-            </button>
+          </div>
+
+          {/* Barra de Filtros e Busca */}
+          <div className="card p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <Field label="Período" htmlFor="flt-nota-per">
+              <select
+                id="flt-nota-per"
+                value={filtroNotaPeriodo}
+                onChange={(e) => setFiltroNotaPeriodo(e.target.value)}
+                className="input"
+              >
+                <option value="todos">Todo o histórico</option>
+                <option value="mes">Este mês</option>
+                <option value="ano">Este ano</option>
+              </select>
+            </Field>
+
+            <Field label="Cliente (Tomador)" htmlFor="flt-nota-cli">
+              <select
+                id="flt-nota-cli"
+                value={filtroNotaCliente}
+                onChange={(e) => setFiltroNotaCliente(e.target.value)}
+                className="input"
+              >
+                <option value="">Todos os clientes</option>
+                {data?.clientes?.map((c) => (
+                  <option key={c.id} value={c.id}>{c.nome}</option>
+                ))}
+              </select>
+            </Field>
+
+            <Field label="Buscar" htmlFor="flt-nota-busca">
+              <div className="relative">
+                <Search className="w-4 h-4 text-ink3 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  id="flt-nota-busca"
+                  type="search"
+                  value={buscaNotaTexto}
+                  onChange={(e) => setBuscaNotaTexto(e.target.value)}
+                  placeholder="Cliente, descrição ou nº da nota"
+                  className="input pl-9"
+                />
+              </div>
+            </Field>
           </div>
 
           {(data?.notas || []).length === 0 ? (
@@ -1542,10 +1724,29 @@ export function NotasPage({ forceFlow = false }) {
               action={
                 <button
                   type="button"
-                  onClick={() => setModalImportarNotaAberto(true)}
+                  onClick={abrirImportarNota}
                   className="btn btn-primary"
                 >
                   <Upload className="w-4 h-4" /> Importar minha primeira nota
+                </button>
+              }
+            />
+          ) : notasFiltradas.length === 0 ? (
+            <EmptyState
+              icon={Search}
+              title="Nenhuma nota encontrada com esses filtros"
+              description="Tente alterar o período, o cliente ou limpar a busca para ver suas notas importadas."
+              action={
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFiltroNotaPeriodo('todos');
+                    setFiltroNotaCliente('');
+                    setBuscaNotaTexto('');
+                  }}
+                  className="btn btn-secondary"
+                >
+                  Limpar filtros
                 </button>
               }
             />
@@ -1561,32 +1762,46 @@ export function NotasPage({ forceFlow = false }) {
                       <th className="py-2.5 px-3 font-medium">Descrição</th>
                       <th className="py-2.5 px-3 font-medium text-right">Valor</th>
                       <th className="py-2.5 px-3 font-medium">Origem</th>
-                      <th className="py-2.5 pl-3 font-medium text-right">Ação</th>
+                      <th className="py-2.5 pl-3 font-medium text-right">Ações</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line text-body">
-                    {data.notas.map((n) => (
-                      <tr key={n.id} className="hover:bg-sunken/50">
-                        <td className="py-3.5 pr-3 font-bold text-ink num">#{n.numero}</td>
+                    {notasFiltradas.map((n) => (
+                      <tr key={n.id} className="hover:bg-sunken/50 transition-colors">
+                        <td className="py-3.5 pr-3 font-semibold text-ink num">#{n.numero}</td>
                         <td className="py-3.5 px-3 text-ink2 num">{fmtDate(n.data)}</td>
                         <td className="py-3.5 px-3 text-ink font-semibold">
                           {derived?.clienteById?.[n.clienteId]?.nome || 'Cliente'}
                         </td>
-                        <td className="py-3.5 px-3 text-ink2 max-w-xs truncate">{n.descricao}</td>
-                        <td className="py-3.5 px-3 text-right font-bold text-ink num">{money(n.valor)}</td>
+                        <td className="py-3.5 px-3 text-ink2 max-w-xs truncate" title={n.descricao}>
+                          {n.descricao}
+                        </td>
+                        <td className="py-3.5 px-3 text-right font-semibold text-ink num">{money(n.valor)}</td>
                         <td className="py-3.5 px-3">
                           <StatusChip tone="pos">
                             Emitida {n.origemRegistro === 'pdf' ? '(PDF)' : '(XML)'}
                           </StatusChip>
                         </td>
                         <td className="py-3.5 pl-3 text-right">
-                          <button
-                            type="button"
-                            onClick={() => setNotaParaExcluir(n)}
-                            className="btn btn-link text-aux text-risk"
-                          >
-                            Excluir
-                          </button>
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setNotaVisualizar(n)}
+                              className="btn btn-secondary btn-sm min-h-[40px]"
+                              title="Ver detalhes da nota fiscal"
+                            >
+                              Abrir
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setNotaParaExcluir(n)}
+                              aria-label="Excluir nota fiscal"
+                              title="Excluir nota fiscal"
+                              className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center text-ink3 hover:text-risk hover:bg-risk-soft/40 rounded-ctl transition-colors"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -1596,10 +1811,10 @@ export function NotasPage({ forceFlow = false }) {
 
               {/* Mobile */}
               <div className="md:hidden space-y-3">
-                {data.notas.map((n) => (
-                  <div key={n.id} className="rounded-card bg-sunken/60 p-4 space-y-2 border border-line">
+                {notasFiltradas.map((n) => (
+                  <div key={n.id} className="rounded-card bg-sunken/60 p-4 space-y-2.5 border border-line">
                     <div className="flex items-center justify-between">
-                      <span className="font-bold text-ink num">Nota #{n.numero}</span>
+                      <span className="font-semibold text-ink num">Nota #{n.numero}</span>
                       <StatusChip tone="pos">
                         Emitida {n.origemRegistro === 'pdf' ? '(PDF)' : '(XML)'}
                       </StatusChip>
@@ -1609,15 +1824,24 @@ export function NotasPage({ forceFlow = false }) {
                     </p>
                     <div className="flex items-center justify-between text-aux text-ink2 num pt-1 border-t border-line/60">
                       <span>{fmtDate(n.data)}</span>
-                      <strong className="text-ink font-bold">{money(n.valor)}</strong>
+                      <strong className="text-ink font-semibold">{money(n.valor)}</strong>
                     </div>
-                    <div className="flex justify-end pt-1">
+                    <div className="flex items-center justify-end gap-2 pt-2 border-t border-line/60">
+                      <button
+                        type="button"
+                        onClick={() => setNotaVisualizar(n)}
+                        className="btn btn-secondary btn-sm min-h-[40px] flex-1"
+                      >
+                        Abrir
+                      </button>
                       <button
                         type="button"
                         onClick={() => setNotaParaExcluir(n)}
-                        className="btn btn-ghost btn-sm text-risk"
+                        aria-label="Excluir nota fiscal"
+                        title="Excluir nota fiscal"
+                        className="btn btn-ghost btn-sm min-h-[40px] min-w-[40px] text-ink3 hover:text-risk px-2.5"
                       >
-                        Excluir
+                        <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
                   </div>
@@ -1639,7 +1863,7 @@ export function NotasPage({ forceFlow = false }) {
               <CheckCircle2 className="w-4 h-4" />
               <span>Emissão 100% gratuita no App Oficial do Governo</span>
             </div>
-            <h2 className="text-page font-bold text-ink">
+            <h2 className="text-page font-semibold text-ink">
               Como emitir nota fiscal de serviço (NFS-e) no app oficial
             </h2>
             <p className="text-body text-ink2 max-w-2xl leading-relaxed">
@@ -1687,12 +1911,24 @@ export function NotasPage({ forceFlow = false }) {
             <div className="grid grid-cols-1 gap-3">
               {GUIA_NFSE_CONTENT.passoAPasso.map((p) => (
                 <div key={p.numero} className="card p-5 flex items-start gap-4">
-                  <div className="w-8 h-8 rounded-full bg-accent-soft text-accent font-bold text-sm flex items-center justify-center shrink-0">
+                  <div className="w-8 h-8 rounded-full bg-accent-soft text-accent font-semibold text-sm flex items-center justify-center shrink-0 num">
                     {p.numero}
                   </div>
-                  <div className="space-y-1">
-                    <h4 className="text-body font-bold text-ink">{p.titulo}</h4>
+                  <div className="space-y-1.5 flex-1">
+                    <h4 className="text-body font-semibold text-ink">{p.titulo}</h4>
                     <p className="text-body text-ink2 leading-relaxed">{p.descricao}</p>
+                    {p.numero === 5 && (
+                      <div className="pt-2">
+                        <button
+                          type="button"
+                          onClick={abrirImportarNota}
+                          className="btn btn-primary btn-sm min-h-[40px]"
+                        >
+                          <Upload className="w-4 h-4" aria-hidden="true" />
+                          <span>Importar nota agora</span>
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}
@@ -1743,7 +1979,7 @@ export function NotasPage({ forceFlow = false }) {
                 <span>Recibo nº {formatarNumeroRecibo(reciboVisualizar.numero)} pronto para compartilhamento.</span>
               </div>
               {reciboVisualizar.envio?.tipo && (
-                <span className="text-[11px] bg-white/40 px-2 py-0.5 rounded num">
+                <span className="text-[11px] bg-surface/85 text-pos border border-pos/30 px-2 py-0.5 rounded num">
                   Enviado por {reciboVisualizar.envio.tipo}
                 </span>
               )}
@@ -1779,9 +2015,9 @@ export function NotasPage({ forceFlow = false }) {
                 <button
                   type="button"
                   onClick={() => handleEnviarWhatsApp(reciboVisualizar)}
-                  className="btn btn-secondary inline-flex items-center justify-center gap-2"
+                  className="btn bg-emerald-700 hover:bg-emerald-800 text-white border border-emerald-700 dark:bg-pos dark:hover:bg-pos/90 dark:text-primary-ink dark:border-pos font-semibold shadow-sm inline-flex items-center justify-center gap-2 min-h-[44px]"
                 >
-                  <Send className="w-4 h-4 text-pos" />
+                  <Send className="w-4 h-4" />
                   <span>Enviar por WhatsApp</span>
                 </button>
 
@@ -1797,7 +2033,7 @@ export function NotasPage({ forceFlow = false }) {
                 <button
                   type="button"
                   onClick={() => baixarPdfRecibo(reciboVisualizar, data?.company)}
-                  className="btn btn-primary inline-flex items-center justify-center gap-2"
+                  className="btn btn-secondary inline-flex items-center justify-center gap-2"
                 >
                   <Download className="w-4 h-4" />
                   <span>Baixar PDF</span>
@@ -1880,7 +2116,7 @@ export function NotasPage({ forceFlow = false }) {
                   className="mt-0.5 accent-accent"
                 />
                 <div>
-                  <strong className="text-ink">Estornar a receita vinculada ({money(reciboParaCancelar.valor)})</strong>
+                  <strong className="text-ink num">Estornar a receita vinculada ({money(reciboParaCancelar.valor)})</strong>
                   <p className="text-ink3 mt-0.5">
                     Remove o lançamento de receita para não contabilizar no seu limite anual.
                   </p>
@@ -1896,7 +2132,7 @@ export function NotasPage({ forceFlow = false }) {
               >
                 Voltar
               </button>
-              <button type="submit" className="btn btn-primary bg-risk border-risk text-white">
+              <button type="submit" className="btn btn-danger">
                 Confirmar cancelamento
               </button>
             </div>
@@ -1936,7 +2172,7 @@ export function NotasPage({ forceFlow = false }) {
                   <Upload className="w-6 h-6" />
                 </div>
                 <div>
-                  <p className="text-body font-bold text-ink">Arraste os arquivos XML ou PDF aqui</p>
+                  <p className="text-body font-semibold text-ink">Arraste os arquivos XML ou PDF aqui</p>
                   <p className="text-aux text-ink3 mt-0.5">
                     Suporta múltiplos arquivos de uma vez. Lido diretamente no seu navegador.
                   </p>
@@ -1984,27 +2220,25 @@ export function NotasPage({ forceFlow = false }) {
           ) : (
             /* Etapa de Revisão Obrigatória */
             <div className="space-y-4">
+              {/* Erro de leitura automática (XML ou PDF) */}
+              {notaEmRevisao.erroLeitura && (
+                <Banner tone="risk" title="Não foi possível ler o arquivo automaticamente">
+                  {notaEmRevisao.erroLeitura}
+                </Banner>
+              )}
+
               {/* Aviso se PDF for imagem pura */}
-              {notaEmRevisao.imagemPura && (
-                <div className="rounded-card bg-amber-500/15 border border-amber-500/30 p-3.5 flex items-start gap-2.5 text-aux text-amber-700 dark:text-amber-300">
-                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <div>
-                    <strong>PDF digitalizado como imagem:</strong> Não foi possível extrair o texto automaticamente. Preencha os campos abaixo para salvar.
-                  </div>
-                </div>
+              {notaEmRevisao.tipoArquivo === 'pdf' && notaEmRevisao.imagemPura && !notaEmRevisao.erroLeitura && (
+                <Banner tone="warn" title="PDF digitalizado como imagem">
+                  Não foi possível extrair o texto automaticamente. Preencha os campos abaixo para salvar.
+                </Banner>
               )}
 
               {/* Aviso de duplicidade */}
               {avisoDuplicidade && (
-                <div className="rounded-card bg-amber-500/15 border border-amber-500/30 p-3.5 space-y-2 text-aux text-amber-700 dark:text-amber-300">
-                  <div className="flex items-center gap-2 font-semibold">
-                    <AlertTriangle className="w-4 h-4 shrink-0" />
-                    <span>Nota já importada anteriormente</span>
-                  </div>
-                  <p>
-                    Uma nota com o número <strong>#{avisoDuplicidade.notaExistente.numero}</strong> já foi importada em {fmtDate(avisoDuplicidade.notaExistente.data)}. Deseja substituir os dados existentes?
-                  </p>
-                </div>
+                <Banner tone="warn" title="Nota já importada anteriormente">
+                  Uma nota com o número <strong className="num">#{avisoDuplicidade.notaExistente.numero}</strong> já foi importada em <span className="num">{fmtDate(avisoDuplicidade.notaExistente.data)}</span>. Deseja substituir os dados existentes?
+                </Banner>
               )}
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -2015,7 +2249,7 @@ export function NotasPage({ forceFlow = false }) {
                     onChange={(e) => setNotaEmRevisao({ ...notaEmRevisao, numero: e.target.value })}
                     placeholder="123"
                     className={`input num font-semibold ${
-                      !notaEmRevisao.numero ? 'border-amber-400 bg-amber-50/10' : ''
+                      !notaEmRevisao.numero ? 'border-warn bg-warn-soft/20' : ''
                     }`}
                     required
                   />
@@ -2045,8 +2279,8 @@ export function NotasPage({ forceFlow = false }) {
                     }
                     placeholder="0,00"
                     className={`input num font-semibold ${
-                      parseBRNumber(notaEmRevisao.valorStr) <= 0
-                        ? 'border-amber-400 bg-amber-50/10'
+                      !(parseBRNumber(notaEmRevisao.valorStr) > 0)
+                        ? 'border-warn bg-warn-soft/20'
                         : ''
                     }`}
                     required
@@ -2104,7 +2338,7 @@ export function NotasPage({ forceFlow = false }) {
                   className="mt-0.5 accent-accent"
                 />
                 <div>
-                  <strong className="text-ink">
+                  <strong className="text-ink num">
                     Registrar como receita ({money(parseBRNumber(notaEmRevisao.valorStr) || 0)})
                   </strong>
                   <p className="text-ink3 mt-0.5">
@@ -2135,7 +2369,7 @@ export function NotasPage({ forceFlow = false }) {
                 <button
                   type="button"
                   onClick={confirmarSalvarNota}
-                  disabled={!notaEmRevisao.numero.trim() || parseBRNumber(notaEmRevisao.valorStr) <= 0}
+                  disabled={!notaEmRevisao.numero.trim() || !(parseBRNumber(notaEmRevisao.valorStr) > 0)}
                   className="btn btn-primary"
                 >
                   <Check className="w-4 h-4" />
@@ -2146,6 +2380,86 @@ export function NotasPage({ forceFlow = false }) {
           )}
         </Modal>
       )}
+
+      {/* Modal: Visualizar Detalhes da Nota Fiscal Importada */}
+      {notaVisualizar && (() => {
+        const clienteNota = derived?.clienteById?.[notaVisualizar.clienteId];
+        return (
+          <Modal
+            open={Boolean(notaVisualizar)}
+            onClose={() => setNotaVisualizar(null)}
+            title={`Nota fiscal #${notaVisualizar.numero}`}
+            subtitle="Detalhes da nota importada para o seu controle financeiro"
+            maxWidth="max-w-lg"
+          >
+            <div className="space-y-5">
+              <div className="rounded-ctl bg-sunken/60 border border-line p-4 flex items-center justify-between gap-3">
+                <div>
+                  <span className="label-caps text-ink3 block">Valor da nota</span>
+                  <span className="text-stat font-semibold text-ink num">
+                    {money(notaVisualizar.valor)}
+                  </span>
+                </div>
+                <StatusChip tone="pos">
+                  Emitida {notaVisualizar.origemRegistro === 'pdf' ? '(PDF)' : '(XML)'}
+                </StatusChip>
+              </div>
+
+              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-body">
+                <div className="rounded-ctl bg-surface border border-line/70 p-3">
+                  <dt className="text-aux text-ink3">Data de emissão</dt>
+                  <dd className="font-semibold text-ink num mt-0.5">{fmtDate(notaVisualizar.data)}</dd>
+                </div>
+                <div className="rounded-ctl bg-surface border border-line/70 p-3">
+                  <dt className="text-aux text-ink3">Tomador (Cliente)</dt>
+                  <dd className="font-semibold text-ink mt-0.5">
+                    {clienteNota?.nome || 'Cliente não informado'}
+                  </dd>
+                  {clienteNota?.doc && (
+                    <dd className="text-[12px] text-ink3 num mt-0.5">
+                      {maskDoc(clienteNota.doc)}
+                    </dd>
+                  )}
+                </div>
+                <div className="sm:col-span-2 rounded-ctl bg-surface border border-line/70 p-3">
+                  <dt className="text-aux text-ink3">Discriminação dos serviços</dt>
+                  <dd className="text-ink mt-0.5 leading-relaxed">
+                    {notaVisualizar.descricao || 'Sem descrição informada.'}
+                  </dd>
+                </div>
+                {notaVisualizar.arquivoNome && (
+                  <div className="sm:col-span-2 rounded-ctl bg-sunken/40 border border-line/60 px-3 py-2 flex items-center justify-between gap-2 text-aux">
+                    <span className="text-ink3">Arquivo importado</span>
+                    <span className="text-ink2 font-medium truncate">{notaVisualizar.arquivoNome}</span>
+                  </div>
+                )}
+              </dl>
+
+              <div className="flex items-center justify-between pt-3 border-t border-line">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const alvo = notaVisualizar;
+                    setNotaVisualizar(null);
+                    setNotaParaExcluir(alvo);
+                  }}
+                  className="btn btn-ghost btn-sm text-risk inline-flex items-center gap-1.5"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  <span>Excluir nota</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setNotaVisualizar(null)}
+                  className="btn btn-primary"
+                >
+                  Fechar
+                </button>
+              </div>
+            </div>
+          </Modal>
+        );
+      })()}
 
       {/* Modal: Confirmação de Exclusão de Nota */}
       {notaParaExcluir && (
@@ -2170,7 +2484,7 @@ export function NotasPage({ forceFlow = false }) {
               />
               <div>
                 <strong className="text-ink">Remover também o lançamento de receita correspondente</strong>
-                <p className="text-ink3 mt-0.5">
+                <p className="text-ink3 mt-0.5 num">
                   Garante que o valor de {money(notaParaExcluir.valor)} seja deduzido do faturamento do mês.
                 </p>
               </div>
@@ -2191,7 +2505,7 @@ export function NotasPage({ forceFlow = false }) {
                   toast(`Nota #${notaParaExcluir.numero} removida.`);
                   setNotaParaExcluir(null);
                 }}
-                className="btn btn-primary bg-risk border-risk text-white"
+                className="btn btn-danger"
               >
                 Excluir nota
               </button>

@@ -125,7 +125,7 @@ export const STATUS_SERVICO = {
   orcamento: { label: 'Orçamento enviado', tone: 'warn' },
   aguardando: { label: 'Aguardando aprovação', tone: 'warn' },
   andamento: { label: 'Em andamento', tone: 'info' },
-  nota_pendente: { label: 'Nota pendente', tone: 'pos' },
-  concluido: { label: 'Concluído', tone: 'neutral' },
+  nota_pendente: { label: 'Nota pendente', tone: 'warn' },
+  concluido: { label: 'Concluído', tone: 'pos' },
 };
 

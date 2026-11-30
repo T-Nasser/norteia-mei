@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans": "^5.1.0",
+    "driver.js": "^1.14.0",
     "framer-motion": "^11.11.17",
     "idb-keyval": "^6.2.1",
     "jspdf": "^4.2.1",

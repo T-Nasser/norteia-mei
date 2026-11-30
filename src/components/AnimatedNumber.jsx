@@ -1,11 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'framer-motion';
 
 /**
  * Anima números com propósito: mostra a transição quando um valor muda (receita lançada,
  * simulação ajustada, aba trocada). Respeita a preferência por menos movimento.
  */
-export function AnimatedNumber({ value = 0, format = (v) => String(Math.round(v)), className = '' }) {
+export const AnimatedNumber = memo(function AnimatedNumber({
+  value = 0,
+  format = (v) => String(Math.round(v)),
+  className = '',
+}) {
   const reduce = useReducedMotion();
   const [display, setDisplay] = useState(value);
   const prevRef = useRef(value);
@@ -33,5 +37,5 @@ export function AnimatedNumber({ value = 0, format = (v) => String(Math.round(v)
   }, [value, reduce]);
 
   return <span className={`num ${className}`}>{format(display)}</span>;
-}
+});
 

@@ -9,13 +9,8 @@ import { todayISO } from '@/lib/dates';
 const StoreContext = createContext(null);
 
 export function StoreProvider({ children }) {
-  // Garante que todo novo acesso ao site comece deslogado na tela de login (/entrar)
-  const [sessao, setSessaoState] = useState(() => {
-    const salvo = repository.getSessao();
-    const inicial = { ...(salvo || {}), logado: false };
-    repository.setSessao(inicial);
-    return inicial;
-  });
+  // Restaura a sessão persistida para manter o usuário autenticado ao recarregar a página
+  const [sessao, setSessaoState] = useState(() => repository.getSessao());
   const [data, setData] = useState(null);
   const [status, setStatus] = useState('idle'); // idle | loading | ready | error
   const [erro, setErro] = useState(null);
@@ -86,13 +81,14 @@ export function StoreProvider({ children }) {
 
     return {
       /* Sessão */
-      entrar(email) {
+      entrar(email, options = {}) {
         const s = repository.getSessao();
         const mesmoUsuario = s?.email && s.email.toLowerCase() === email.toLowerCase();
         setSessao({
           ...(s || {}),
           logado: true,
           email,
+          manterConectado: Boolean(options?.manterConectado),
           onboardingConcluido: true,
           modo: mesmoUsuario && s?.modo ? s.modo : 'demo',
         });
@@ -442,6 +438,12 @@ export function StoreProvider({ children }) {
       },
       dispensarPasso(id) {
         update((d) => ({ ...d, proximosPassosDispensados: [...(d.proximosPassosDispensados || []), id] }));
+      },
+      restaurarPasso(id) {
+        update((d) => ({
+          ...d,
+          proximosPassosDispensados: (d.proximosPassosDispensados || []).filter((item) => item !== id),
+        }));
       },
       salvarPreferencias(p) {
         update((d) => ({ ...d, preferencias: { ...d.preferencias, ...p, avisos: { ...d.preferencias?.avisos, ...(p.avisos || {}) } } }));

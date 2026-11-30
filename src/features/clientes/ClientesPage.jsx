@@ -1,10 +1,31 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useLocation, Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
-  Plus, Search, Users, Building2, User, FileText, Briefcase, Edit3, Trash2, Mail, Phone, MapPin, Receipt,
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  Briefcase,
+  Building2,
+  CheckCircle2,
+  ChevronRight,
+  Clock,
+  Edit3,
+  FileText,
+  Mail,
+  MapPin,
+  MessageCircle,
+  Phone,
+  Plus,
+  Receipt,
+  RotateCcw,
+  Search,
+  Trash2,
+  User,
+  Users,
 } from 'lucide-react';
-import { StatusChip, EmptyState, Drawer, Field } from '@/components/ui';
+import { Banner, Drawer, EmptyState, Field, ScreenStatus, StatusChip } from '@/components/ui';
+import { AnimatedNumber } from '@/components/AnimatedNumber';
 import { FixedOrientationBlock } from '@/components/FixedOrientationBlock';
 import { useStore } from '@/data/store';
 import { useUI } from '@/components/UIContext';
@@ -12,20 +33,91 @@ import { useToast } from '@/components/Toast';
 import { STATUS_SERVICO } from '@/data/fiscalConfig';
 import { maskDoc } from '@/lib/cnpj';
 import { money, normalize, onlyDigits } from '@/lib/format';
-import { fmtDate } from '@/lib/dates';
-import { stagger, rise } from '@/lib/motion';
+import { fmtDate, todayISO } from '@/lib/dates';
+import { dur, ease } from '@/lib/motion';
+
+const ABAS_CLIENTES = ['clientes', 'servicos'];
+
+const KANBAN_COLUNAS = [
+  {
+    id: 'orcamentos',
+    titulo: 'Orçamentos',
+    Icon: Briefcase,
+    badgeCls: 'bg-sunken text-ink2',
+    mostrarBadgeInterno: true,
+    filtro: (s) => s.situacao === 'orcamento' || s.situacao === 'aguardando',
+  },
+  {
+    id: 'andamento',
+    titulo: 'Em andamento',
+    Icon: Clock,
+    badgeCls: 'bg-accent-soft text-accent',
+    mostrarBadgeInterno: false,
+    filtro: (s) => s.situacao === 'andamento',
+  },
+  {
+    id: 'nota_pendente',
+    titulo: 'Nota pendente',
+    Icon: AlertCircle,
+    badgeCls: 'bg-warn-soft text-warn',
+    mostrarBadgeInterno: false,
+    filtro: (s) => s.situacao === 'nota_pendente',
+  },
+  {
+    id: 'concluidos',
+    titulo: 'Concluídos',
+    Icon: CheckCircle2,
+    badgeCls: 'bg-pos-soft text-pos',
+    mostrarBadgeInterno: false,
+    filtro: (s) => s.situacao === 'concluido',
+  },
+];
+
+const PROXIMA_ETAPA = {
+  orcamento: { situacao: 'andamento', label: 'Iniciar' },
+  aguardando: { situacao: 'andamento', label: 'Iniciar' },
+  andamento: { situacao: 'nota_pendente', label: 'Pedir nota' },
+  nota_pendente: { situacao: 'concluido', label: 'Concluir' },
+};
+
+function buildWhatsAppUrl(telefone) {
+  const digits = onlyDigits(telefone);
+  if (!digits || /^0+$/.test(digits)) return null;
+  if (digits.length === 10 || digits.length === 11) return `https://wa.me/55${digits}`;
+  if ((digits.length === 12 || digits.length === 13) && digits.startsWith('55')) {
+    return `https://wa.me/${digits}`;
+  }
+  return null;
+}
 
 export function ClientesPage() {
-  const { data, derived, salvarCliente, remove } = useStore();
+  const { data, derived, salvarCliente, salvarServico, remove } = useStore();
   const { setServicoModal } = useUI();
   const { toast } = useToast();
   const location = useLocation();
+  const navigate = useNavigate();
+  const prefersReducedMotion = useReducedMotion();
 
-  const [aba, setAba] = useState('clientes'); // clientes | servicos
+  const [aba, setAba] = useState(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('cliente')) return 'clientes';
+    return params.get('aba') === 'servicos' ? 'servicos' : 'clientes';
+  });
   const [busca, setBusca] = useState('');
-  const [selecionadoId, setSelecionadoId] = useState(null);
+  const [selecionadoId, setSelecionadoId] = useState(() => {
+    return new URLSearchParams(location.search).get('cliente') || null;
+  });
+  const [detalheMobileAberto, setDetalheMobileAberto] = useState(() => {
+    return Boolean(new URLSearchParams(location.search).get('cliente'));
+  });
   const [painelAberto, setPainelAberto] = useState(false);
   const [editando, setEditando] = useState(null);
+  const [confirmarExclusaoCliente, setConfirmarExclusaoCliente] = useState(false);
+  const [ultimoClienteRemovido, setUltimoClienteRemovido] = useState(null);
+  const [kanbanColAtiva, setKanbanColAtiva] = useState('orcamentos');
+  const kanbanScrollRef = useRef(null);
+  const kanbanColsRef = useRef({});
+  const telInputRef = useRef(null);
 
   // Campos do painel de cadastro
   const [nome, setNome] = useState('');
@@ -33,37 +125,106 @@ export function ClientesPage() {
   const [doc, setDoc] = useState('');
   const [email, setEmail] = useState('');
   const [telefone, setTelefone] = useState('');
-  const [cidade, setCidade] = useState('São Paulo');
-  const [erro, setErro] = useState('');
+  const [cidade, setCidade] = useState('');
+  const [erros, setErros] = useState({});
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
-    if (params.get('aba') === 'servicos') setAba('servicos');
+    const a = params.get('aba');
     const cId = params.get('cliente');
     if (cId) {
       setAba('clientes');
       setSelecionadoId(cId);
+      setDetalheMobileAberto(true);
+    } else if (a === 'servicos') {
+      setAba('servicos');
+    } else if (a === 'clientes') {
+      setAba('clientes');
     }
   }, [location.search]);
 
+  useEffect(() => {
+    setConfirmarExclusaoCliente(false);
+  }, [selecionadoId]);
+
+  const clientesLista = data?.clientes;
+  const receitasLista = data?.receitas;
+  const servicosLista = data?.servicos;
+
   const clientesFiltrados = useMemo(() => {
-    if (!data) return [];
+    if (!clientesLista) return [];
     const t = normalize(busca);
-    return data.clientes.filter(
-      (c) => !t || normalize(`${c.nome} ${c.cidade} ${c.doc} ${c.email}`).includes(t),
+    return clientesLista.filter(
+      (c) => !t || normalize(`${c.nome} ${c.cidade} ${c.doc} ${c.email} ${c.telefone}`).includes(t),
     );
-  }, [data, busca]);
+  }, [clientesLista, busca]);
+
+  const resumoPorCliente = useMemo(() => {
+    const map = {};
+    if (!receitasLista && !servicosLista) return map;
+    for (const r of receitasLista || []) {
+      if (!r.clienteId) continue;
+      if (!map[r.clienteId]) map[r.clienteId] = { faturado: 0, servicosAbertos: 0 };
+      if (r.situacao === 'recebida') map[r.clienteId].faturado += Number(r.valor) || 0;
+    }
+    for (const s of servicosLista || []) {
+      if (!s.clienteId) continue;
+      if (!map[s.clienteId]) map[s.clienteId] = { faturado: 0, servicosAbertos: 0 };
+      if (s.situacao !== 'concluido') map[s.clienteId].servicosAbertos += 1;
+    }
+    return map;
+  }, [receitasLista, servicosLista]);
 
   useEffect(() => {
-    if (!selecionadoId && clientesFiltrados.length > 0) {
+    const existeSelecionado = selecionadoId && clientesLista?.some((c) => c.id === selecionadoId);
+    if (!existeSelecionado && clientesFiltrados.length > 0) {
       setSelecionadoId(clientesFiltrados[0].id);
+      setDetalheMobileAberto(false);
     }
-  }, [clientesFiltrados, selecionadoId]);
+  }, [clientesLista, clientesFiltrados, selecionadoId]);
 
-  if (!data || !derived) return null;
+  const selecionarAba = useCallback(
+    (novaAba) => {
+      if (!ABAS_CLIENTES.includes(novaAba)) return;
+      setAba(novaAba);
+      const next = new URLSearchParams(location.search);
+      if (novaAba === 'servicos') {
+        next.set('aba', 'servicos');
+        next.delete('cliente');
+      } else {
+        next.delete('aba');
+      }
+      const qs = next.toString();
+      navigate(qs ? `/clientes?${qs}` : '/clientes', { replace: true });
+    },
+    [location.search, navigate],
+  );
+
+  const handleTabKeyDown = useCallback(
+    (e, currentId) => {
+      const idx = ABAS_CLIENTES.indexOf(currentId);
+      if (idx === -1) return;
+      let nextIdx = null;
+      if (e.key === 'ArrowRight') nextIdx = (idx + 1) % ABAS_CLIENTES.length;
+      else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + ABAS_CLIENTES.length) % ABAS_CLIENTES.length;
+      else if (e.key === 'Home') nextIdx = 0;
+      else if (e.key === 'End') nextIdx = ABAS_CLIENTES.length - 1;
+
+      if (nextIdx !== null) {
+        e.preventDefault();
+        const targetId = ABAS_CLIENTES[nextIdx];
+        selecionarAba(targetId);
+        document.getElementById(`cli-tab-${targetId}`)?.focus();
+      }
+    },
+    [selecionarAba],
+  );
+
+  if (!data || !derived) return <ScreenStatus loading />;
 
   const { clienteById } = derived;
   const clienteAtivo = data.clientes.find((c) => c.id === selecionadoId) || null;
+  const whatsappUrl = clienteAtivo ? buildWhatsAppUrl(clienteAtivo.telefone) : null;
 
   const abrirNovo = () => {
     setEditando(null);
@@ -72,12 +233,12 @@ export function ClientesPage() {
     setDoc('');
     setEmail('');
     setTelefone('');
-    setCidade('São Paulo');
-    setErro('');
+    setCidade(data.company?.cidade || '');
+    setErros({});
     setPainelAberto(true);
   };
 
-  const abrirEdicao = (c) => {
+  const abrirEdicao = (c, opcoes = {}) => {
     setEditando(c);
     setNome(c.nome || '');
     setTipo(c.tipo || 'pessoa');
@@ -85,21 +246,46 @@ export function ClientesPage() {
     setEmail(c.email || '');
     setTelefone(c.telefone || '');
     setCidade(c.cidade || '');
-    setErro('');
+    setErros({});
     setPainelAberto(true);
+    if (opcoes.focarTelefone) {
+      setTimeout(() => telInputRef.current?.focus(), 140);
+    }
+  };
+
+  const limparErro = (campo) => {
+    setErros((prev) => {
+      if (!prev[campo]) return prev;
+      const next = { ...prev };
+      delete next[campo];
+      return next;
+    });
   };
 
   const salvarFormulario = (e) => {
     e.preventDefault();
+    const digits = onlyDigits(doc);
+    const novosErros = {};
+
     if (!nome.trim()) {
-      setErro('Informe o nome ou a razão social do cliente.');
+      novosErros.nome = 'Informe o nome ou a razão social do cliente.';
+    }
+    if (digits.length > 0 && digits.length !== 11 && digits.length !== 14) {
+      novosErros.doc = 'Informe 11 dígitos para CPF ou 14 para CNPJ.';
+    }
+
+    if (Object.keys(novosErros).length > 0) {
+      setErros(novosErros);
       return;
     }
-    const digits = onlyDigits(doc);
+
+    const tipoFinal =
+      digits.length === 14 ? 'empresa' : digits.length === 11 ? 'pessoa' : tipo;
+
     const salvo = salvarCliente({
       ...(editando || {}),
       nome: nome.trim(),
-      tipo: digits.length > 11 ? 'empresa' : tipo,
+      tipo: tipoFinal,
       doc: digits,
       email: email.trim(),
       telefone: telefone.trim(),
@@ -108,6 +294,66 @@ export function ClientesPage() {
     setSelecionadoId(salvo.id);
     setPainelAberto(false);
     toast(editando ? 'Cliente atualizado.' : 'Cliente cadastrado.');
+  };
+
+  const removerClienteAtivo = () => {
+    if (!clienteAtivo) return;
+    setUltimoClienteRemovido({ ...clienteAtivo });
+    remove('clientes', clienteAtivo.id);
+    setConfirmarExclusaoCliente(false);
+    setSelecionadoId(null);
+    setDetalheMobileAberto(false);
+    toast('Cliente removido.');
+  };
+
+  const desfazerRemocaoCliente = () => {
+    if (!ultimoClienteRemovido) return;
+    const restaurado = salvarCliente(ultimoClienteRemovido);
+    setSelecionadoId(restaurado.id);
+    setUltimoClienteRemovido(null);
+    toast('Cliente restaurado.');
+  };
+
+  const avancarEtapaServico = (servico, destino) => {
+    if (!destino) return;
+    salvarServico({
+      ...servico,
+      situacao: destino.situacao,
+      dataConclusao:
+        destino.situacao === 'concluido' ? todayISO() : servico.dataConclusao || null,
+    });
+    toast(`Movido para ${STATUS_SERVICO[destino.situacao]?.label || destino.situacao}.`);
+  };
+
+  const focarColunaMobile = (colId) => {
+    setKanbanColAtiva(colId);
+    const el = kanbanColsRef.current[colId];
+    el?.scrollIntoView({
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+      inline: 'center',
+      block: 'nearest',
+    });
+  };
+
+  const handleKanbanScroll = () => {
+    const container = kanbanScrollRef.current;
+    if (!container) return;
+    const centerX = container.scrollLeft + container.clientWidth / 2;
+    let closestId = null;
+    let minDist = Infinity;
+    for (const col of KANBAN_COLUNAS) {
+      const el = kanbanColsRef.current[col.id];
+      if (!el) continue;
+      const elCenter = el.offsetLeft + el.offsetWidth / 2;
+      const dist = Math.abs(elCenter - centerX);
+      if (dist < minDist) {
+        minDist = dist;
+        closestId = col.id;
+      }
+    }
+    if (closestId && closestId !== kanbanColAtiva) {
+      setKanbanColAtiva(closestId);
+    }
   };
 
   // Totais e vínculos do cliente selecionado
@@ -128,348 +374,715 @@ export function ClientesPage() {
     : [];
   const recibosCliente = clienteAtivo
     ? (data.recibos || []).filter(
-        (r) => r.clienteId === clienteAtivo.id || r.clienteNome?.toLowerCase() === clienteAtivo.nome?.toLowerCase(),
+        (r) =>
+          r.clienteId === clienteAtivo.id ||
+          (!r.clienteId && r.clienteNome?.toLowerCase() === clienteAtivo.nome?.toLowerCase()),
       )
     : [];
+  const vinculosClienteCount = servicosCliente.length + recibosCliente.length + notasCliente.length;
 
   return (
-    <motion.div variants={stagger(0.04)} initial="hidden" animate="show" className="space-y-6">
-      {/* Cabeçalho */}
-      <motion.div variants={rise} className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
+    <div className="space-y-6">
+      {/* Cabeçalho e ações principais (ordem fixa entre abas) */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div className="min-w-0">
           <h1 className="text-page font-semibold text-ink mt-0.5">Clientes e serviços</h1>
           <p className="text-body text-ink2 mt-0.5">
             Cadastro simples para organizar orçamentos, entregas e notas fiscais.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
+        <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2.5 w-full sm:w-auto shrink-0">
+          <motion.button
             type="button"
+            whileHover={prefersReducedMotion ? undefined : { y: -1 }}
+            whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
             onClick={() => setServicoModal('novo')}
-            className="btn btn-secondary"
+            className="btn btn-secondary auth-neu-btn min-h-[44px] justify-center order-2 sm:order-1"
           >
-            <Briefcase className="w-4 h-4 text-accent" />
+            <Briefcase className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
             <span>Novo serviço ou orçamento</span>
-          </button>
-          <button type="button" onClick={abrirNovo} className="btn btn-primary">
-            <Plus className="w-4 h-4" />
+          </motion.button>
+          <motion.button
+            type="button"
+            data-tour="cli-btn-novo"
+            whileHover={prefersReducedMotion ? undefined : { y: -1 }}
+            whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
+            onClick={abrirNovo}
+            className="btn btn-primary auth-neu-btn min-h-[44px] justify-center order-1 sm:order-2"
+          >
+            <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Novo cliente</span>
-          </button>
+          </motion.button>
         </div>
-      </motion.div>
+      </div>
 
-      {/* Seletor entre Clientes e Quadro de serviços em andamento */}
-      <motion.div variants={rise} className="inline-flex p-1 rounded-ctl bg-sunken" role="tablist">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={aba === 'clientes'}
-          onClick={() => setAba('clientes')}
-          className={`px-3.5 py-2 rounded-ctl text-body font-medium transition-colors ${
-            aba === 'clientes' ? 'bg-surface text-ink shadow-sm' : 'text-ink2 hover:text-ink'
-          }`}
-        >
-          Clientes ({data.clientes.length})
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={aba === 'servicos'}
-          onClick={() => setAba('servicos')}
-          className={`px-3.5 py-2 rounded-ctl text-body font-medium transition-colors ${
-            aba === 'servicos' ? 'bg-surface text-ink shadow-sm' : 'text-ink2 hover:text-ink'
-          }`}
-        >
-          Serviços e orçamentos ({data.servicos.length})
-        </button>
-      </motion.div>
+      {/* Barra de 2 abas com indicador deslizante e cavidade neumórfica */}
+      <div
+        className="inline-flex p-1 rounded-ctl page-neu-inset gap-1 w-full sm:w-auto max-w-full"
+        role="tablist"
+        aria-label="Seções de clientes e serviços"
+      >
+        {[
+          { id: 'clientes', label: 'Clientes', Icon: Users, badge: data.clientes.length },
+          { id: 'servicos', label: 'Serviços e orçamentos', Icon: Briefcase, badge: data.servicos.length },
+        ].map(({ id, label, Icon, badge }) => {
+          const ativa = aba === id;
+          return (
+            <button
+              key={id}
+              id={`cli-tab-${id}`}
+              type="button"
+              role="tab"
+              data-tour={id === 'servicos' ? 'cli-aba-servicos' : undefined}
+              aria-selected={ativa}
+              aria-controls={`cli-panel-${id}`}
+              tabIndex={ativa ? 0 : -1}
+              onClick={() => selecionarAba(id)}
+              onKeyDown={(e) => handleTabKeyDown(e, id)}
+              className={`relative flex-auto sm:flex-initial justify-center px-2.5 sm:px-4 min-h-[40px] py-1.5 rounded-ctl text-[13px] sm:text-body font-medium transition-colors duration-150 inline-flex items-center gap-1.5 sm:gap-2 whitespace-nowrap ${
+                ativa ? 'text-ink font-semibold' : 'text-ink2 hover:text-ink'
+              }`}
+            >
+              {ativa && (
+                <motion.span
+                  layoutId={prefersReducedMotion ? undefined : 'clientes-tab-pill'}
+                  transition={
+                    prefersReducedMotion
+                      ? { duration: 0 }
+                      : { type: 'spring', stiffness: 420, damping: 32 }
+                  }
+                  className="absolute inset-0 rounded-ctl bg-surface border border-line/80 shadow-sm"
+                  aria-hidden="true"
+                />
+              )}
+              <Icon
+                className={`relative z-10 w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${
+                  ativa ? 'text-accent' : 'text-ink3'
+                }`}
+                aria-hidden="true"
+              />
+              <span className="relative z-10">{label}</span>
+              <span className="relative z-10 num text-[11px] font-semibold px-1.5 py-0.5 rounded-full bg-accent-soft text-accent leading-none">
+                {badge}
+              </span>
+            </button>
+          );
+        })}
+      </div>
 
-      {aba === 'clientes' ? (
-        <motion.div variants={rise}>
-          {data.clientes.length === 0 ? (
+      {/* Banner para desfazer remoção acidental de cliente */}
+      <AnimatePresence initial={false}>
+        {ultimoClienteRemovido && (
+          <motion.div
+            initial={prefersReducedMotion ? false : { opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6 }}
+            transition={{ duration: prefersReducedMotion ? 0 : dur.fast, ease }}
+          >
+            <Banner
+              tone="info"
+              title={`Cliente "${ultimoClienteRemovido.nome}" removido.`}
+              onDismiss={() => setUltimoClienteRemovido(null)}
+              action={
+                <button
+                  type="button"
+                  onClick={desfazerRemocaoCliente}
+                  className="btn btn-secondary auth-neu-btn btn-sm min-h-[40px]"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Desfazer</span>
+                </button>
+              }
+            >
+              Se foi por engano, restaure o cadastro com o histórico vinculado.
+            </Banner>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Conteúdo das abas (transição enter-only sem bloqueio de AnimatePresence mode="wait") */}
+      <motion.div
+        key={aba}
+        id={`cli-panel-${aba}`}
+        role="tabpanel"
+        aria-labelledby={`cli-tab-${aba}`}
+        initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: prefersReducedMotion ? 0 : 0.2, ease }}
+      >
+        {aba === 'clientes' ? (
+          data.clientes.length === 0 ? (
             <EmptyState
               icon={Users}
               title="Cadastre seu primeiro cliente"
               description="Guarde os dados básicos para acompanhar o que já foi faturado, o que falta receber e preparar notas."
+              className="auth-neu-card"
               action={
-                <button type="button" onClick={abrirNovo} className="btn btn-primary">
-                  <Plus className="w-4 h-4" /> Cadastrar primeiro cliente
+                <button type="button" onClick={abrirNovo} className="btn btn-primary auth-neu-btn min-h-[44px]">
+                  <Plus className="w-4 h-4" aria-hidden="true" /> Cadastrar primeiro cliente
                 </button>
               }
             />
           ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              {/* Lista de clientes com busca (5 colunas) */}
-              <div className="lg:col-span-5 card p-4 space-y-3">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
+              {/* Lista de clientes (no mobile fica oculta enquanto a ficha dedicada está aberta) */}
+              <div
+                data-tour="cli-lista-cards"
+                className={`${
+                  detalheMobileAberto ? 'hidden lg:flex' : 'flex'
+                } flex-col lg:col-span-5 card auth-neu-card p-4 space-y-3`}
+              >
                 <div className="relative">
-                  <Search className="w-4 h-4 text-ink3 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <Search
+                    className="w-4 h-4 text-ink3 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    aria-hidden="true"
+                  />
                   <input
                     type="search"
                     value={busca}
                     onChange={(e) => setBusca(e.target.value)}
-                    placeholder="Buscar cliente por nome ou cidade..."
-                    className="input pl-10"
+                    placeholder="Buscar por nome, cidade ou documento..."
+                    className="input pl-10 min-h-[44px]"
                     aria-label="Buscar cliente"
                   />
                 </div>
 
-                <div className="space-y-1.5 max-h-[480px] overflow-y-auto pr-1 scroll-thin">
-                  {clientesFiltrados.map((c) => {
-                    const ativo = c.id === clienteAtivo?.id;
-                    return (
-                      <button
-                        key={c.id}
-                        type="button"
-                        onClick={() => setSelecionadoId(c.id)}
-                        className={`w-full text-left rounded-ctl p-3 transition-colors flex items-center justify-between gap-3 ${
-                          ativo
-                            ? 'bg-accent-soft/80 border border-accent/35'
-                            : 'hover:bg-sunken/70 border border-transparent'
-                        }`}
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div className="icon-tile shrink-0">
-                            {c.tipo === 'empresa' ? (
-                              <Building2 className="w-4 h-4" />
-                            ) : (
-                              <User className="w-4 h-4" />
+                {clientesFiltrados.length === 0 ? (
+                  <div className="rounded-ctl bg-sunken/50 border border-line/60 p-6 text-center space-y-2.5">
+                    <p className="text-body font-medium text-ink">
+                      Nenhum cliente encontrado para &ldquo;{busca.trim()}&rdquo;
+                    </p>
+                    <p className="text-aux text-ink3">
+                      Tente outro nome, cidade ou limpe o filtro.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setBusca('')}
+                      className="btn btn-secondary auth-neu-btn btn-sm min-h-[40px]"
+                    >
+                      Limpar busca
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-1.5 max-h-[520px] overflow-y-auto pr-1 scroll-thin">
+                    {clientesFiltrados.map((c) => {
+                      const ativo = c.id === clienteAtivo?.id;
+                      const resumo = resumoPorCliente[c.id] || { faturado: 0, servicosAbertos: 0 };
+                      return (
+                        <motion.button
+                          key={c.id}
+                          type="button"
+                          aria-current={ativo ? 'true' : undefined}
+                          whileHover={prefersReducedMotion ? undefined : { y: -1 }}
+                          whileTap={prefersReducedMotion ? undefined : { scale: 0.99 }}
+                          transition={{ duration: prefersReducedMotion ? 0 : 0.14, ease }}
+                          onClick={() => {
+                            setSelecionadoId(c.id);
+                            setDetalheMobileAberto(true);
+                          }}
+                          className={`w-full text-left rounded-ctl p-3 min-h-[56px] transition-colors flex items-center justify-between gap-3 ${
+                            ativo
+                              ? 'bg-accent-soft/85 border border-accent/35'
+                              : 'hover:bg-sunken/70 border border-transparent'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3 min-w-0 flex-1">
+                            <div className="icon-tile shrink-0">
+                              {c.tipo === 'empresa' ? (
+                                <Building2 className="w-4 h-4" aria-hidden="true" />
+                              ) : (
+                                <User className="w-4 h-4" aria-hidden="true" />
+                              )}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="text-body font-semibold text-ink truncate">{c.nome}</p>
+                              <p className="text-aux text-ink3 truncate">
+                                {c.tipo === 'empresa' ? 'Empresa' : 'Pessoa física'}
+                                {c.cidade ? ` · ${c.cidade}` : ''}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            <div className="text-right">
+                              {resumo.servicosAbertos > 0 && (
+                                <p className="text-[11px] font-semibold text-accent num leading-tight">
+                                  {resumo.servicosAbertos} em aberto
+                                </p>
+                              )}
+                              {resumo.faturado > 0 && (
+                                <p className="text-aux font-medium text-ink2 num leading-tight">
+                                  {money(resumo.faturado)}
+                                </p>
+                              )}
+                            </div>
+                            <ChevronRight
+                              className="w-4 h-4 text-ink3 lg:hidden"
+                              aria-hidden="true"
+                            />
+                          </div>
+                        </motion.button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Painel de detalhes do cliente (no mobile abre em visão dedicada com botão Voltar) */}
+              {clienteAtivo && (
+                <div className={`${detalheMobileAberto ? 'block' : 'hidden lg:block'} lg:col-span-7 min-w-0`}>
+                  <div className="lg:hidden mb-3">
+                    <button
+                      type="button"
+                      onClick={() => setDetalheMobileAberto(false)}
+                      className="btn btn-secondary auth-neu-btn min-h-[44px] px-3.5 inline-flex items-center gap-2 text-body font-medium text-ink2 hover:text-ink"
+                    >
+                      <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>Voltar para clientes</span>
+                    </button>
+                  </div>
+
+                  <motion.section
+                    key={clienteAtivo.id}
+                    initial={
+                      prefersReducedMotion
+                        ? false
+                        : {
+                            opacity: 0,
+                            x: detalheMobileAberto ? 18 : 0,
+                            y: detalheMobileAberto ? 0 : 8,
+                          }
+                    }
+                    animate={{ opacity: 1, x: 0, y: 0 }}
+                    transition={{ duration: prefersReducedMotion ? 0 : 0.22, ease }}
+                    className="card auth-neu-card p-5 sm:p-6 space-y-6"
+                  >
+                    <div className="space-y-3 pb-4 border-b border-line">
+                      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3.5">
+                        <div className="space-y-1.5 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h2 className="text-card font-semibold text-ink break-words">
+                              {clienteAtivo.nome}
+                            </h2>
+                            <StatusChip tone={clienteAtivo.tipo === 'empresa' ? 'info' : 'neutral'}>
+                              {clienteAtivo.tipo === 'empresa' ? 'Empresa (pede nota)' : 'Pessoa física'}
+                            </StatusChip>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-aux text-ink3">
+                            {clienteAtivo.doc && <span className="num">{maskDoc(clienteAtivo.doc)}</span>}
+                            {clienteAtivo.cidade && (
+                              <span className="inline-flex items-center gap-1">
+                                <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                <span>{clienteAtivo.cidade}</span>
+                              </span>
+                            )}
+                            {clienteAtivo.email && (
+                              <span className="inline-flex items-center gap-1 break-all">
+                                <Mail className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                <span>{clienteAtivo.email}</span>
+                              </span>
+                            )}
+                            {clienteAtivo.telefone && (
+                              <span className="inline-flex items-center gap-1 num">
+                                <Phone className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                <span>{clienteAtivo.telefone}</span>
+                              </span>
                             )}
                           </div>
-                          <div className="min-w-0">
-                            <p className="text-body font-semibold text-ink truncate">{c.nome}</p>
-                            <p className="text-aux text-ink3 truncate">
-                              {c.tipo === 'empresa' ? 'Empresa' : 'Pessoa física'}
-                              {c.cidade ? ` · ${c.cidade}` : ''}
-                            </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          {whatsappUrl ? (
+                            <a
+                              href={whatsappUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title="Abrir conversa no WhatsApp"
+                              aria-label={`Abrir conversa no WhatsApp com ${clienteAtivo.nome}`}
+                              className="btn btn-secondary auth-neu-btn btn-sm min-h-[40px] px-3 text-pos hover:text-pos"
+                            >
+                              <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                              <span>WhatsApp</span>
+                            </a>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => abrirEdicao(clienteAtivo, { focarTelefone: true })}
+                              className="btn btn-secondary auth-neu-btn btn-sm min-h-[40px] px-3 text-ink2 hover:text-ink"
+                            >
+                              <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                              <span>Adicionar WhatsApp</span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => abrirEdicao(clienteAtivo)}
+                            className="btn btn-secondary auth-neu-btn btn-sm min-h-[40px] px-3"
+                          >
+                            <Edit3 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            <span>Editar</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmarExclusaoCliente((v) => !v)}
+                            aria-label="Remover cliente"
+                            aria-expanded={confirmarExclusaoCliente}
+                            title="Remover cliente"
+                            className="btn btn-ghost btn-sm min-h-[40px] min-w-[40px] text-risk"
+                          >
+                            <Trash2 className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Confirmação explícita para exclusão de cliente */}
+                      {confirmarExclusaoCliente && (
+                        <div
+                          role="alert"
+                          className="rounded-ctl bg-risk-soft border border-risk/30 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                        >
+                          <p className="text-aux text-ink">
+                            Excluir <strong>{clienteAtivo.nome}</strong>?
+                            {vinculosClienteCount > 0 && (
+                              <span className="text-ink2">
+                                {' '}
+                                ({vinculosClienteCount}{' '}
+                                {vinculosClienteCount === 1
+                                  ? 'item vinculado ficará sem cliente'
+                                  : 'itens vinculados ficarão sem cliente'}
+                                ).
+                              </span>
+                            )}
+                          </p>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => setConfirmarExclusaoCliente(false)}
+                              className="btn btn-secondary btn-sm min-h-[40px]"
+                            >
+                              Cancelar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={removerClienteAtivo}
+                              className="btn btn-danger btn-sm min-h-[40px]"
+                            >
+                              Confirmar exclusão
+                            </button>
                           </div>
                         </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+                      )}
+                    </div>
 
-              {/* Detalhe do cliente (7 colunas) */}
-              {clienteAtivo && (
-                <section className="lg:col-span-7 card p-6 space-y-6">
-                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-4 border-b border-line">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <h2 className="text-card font-semibold text-ink">{clienteAtivo.nome}</h2>
-                        <StatusChip tone={clienteAtivo.tipo === 'empresa' ? 'info' : 'neutral'}>
-                          {clienteAtivo.tipo === 'empresa' ? 'Empresa (pede nota)' : 'Pessoa física'}
-                        </StatusChip>
+                    {/* Indicadores do cliente: total faturado e valores a receber */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
+                      <div className="rounded-ctl bg-sunken/60 border border-line/60 p-4">
+                        <p className="label-caps">Total faturado com este cliente</p>
+                        <p className="text-stat font-semibold text-ink num mt-1">
+                          <AnimatedNumber value={totalFaturado} format={money} />
+                        </p>
                       </div>
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-aux text-ink3">
-                        {clienteAtivo.doc && <span className="num">{maskDoc(clienteAtivo.doc)}</span>}
-                        {clienteAtivo.cidade && (
-                          <span className="inline-flex items-center gap-1">
-                            <MapPin className="w-3.5 h-3.5" /> {clienteAtivo.cidade}
-                          </span>
-                        )}
-                        {clienteAtivo.email && (
-                          <span className="inline-flex items-center gap-1">
-                            <Mail className="w-3.5 h-3.5" /> {clienteAtivo.email}
-                          </span>
-                        )}
-                        {clienteAtivo.telefone && (
-                          <span className="inline-flex items-center gap-1">
-                            <Phone className="w-3.5 h-3.5" /> {clienteAtivo.telefone}
-                          </span>
-                        )}
+                      <div className="rounded-ctl bg-sunken/60 border border-line/60 p-4">
+                        <p className="label-caps">Valores a receber</p>
+                        <p className="text-stat font-semibold text-pos num mt-1">
+                          <AnimatedNumber value={totalAReceber} format={money} />
+                        </p>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
-                      <Link
-                        to={`/notas?novo=1&clienteId=${clienteAtivo.id}`}
-                        className="btn btn-secondary btn-sm"
-                      >
-                        <Receipt className="w-3.5 h-3.5 text-pos" /> Novo recibo
-                      </Link>
-                      <button
-                        type="button"
-                        onClick={() => abrirEdicao(clienteAtivo)}
-                        className="btn btn-secondary btn-sm"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" /> Editar
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          remove('clientes', clienteAtivo.id);
-                          setSelecionadoId(null);
-                          toast('Cliente removido.');
-                        }}
-                        aria-label="Remover cliente"
-                        className="btn btn-ghost btn-sm text-risk"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                    {/* Serviços ligados ao cliente */}
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-body font-semibold text-ink">Serviços e orçamentos</h3>
+                        <button
+                          type="button"
+                          onClick={() => setServicoModal({ clienteId: clienteAtivo.id, situacao: 'orcamento' })}
+                          className="btn-link text-aux min-h-[40px] inline-flex items-center"
+                        >
+                          + Adicionar serviço
+                        </button>
+                      </div>
+                      {servicosCliente.length === 0 ? (
+                        <p className="text-aux text-ink3">Nenhum serviço registrado para este cliente.</p>
+                      ) : (
+                        <div className="space-y-2">
+                          {servicosCliente.map((s) => {
+                            const st = STATUS_SERVICO[s.situacao] || STATUS_SERVICO.andamento;
+                            return (
+                              <motion.button
+                                key={s.id}
+                                type="button"
+                                whileHover={prefersReducedMotion ? undefined : { y: -1 }}
+                                whileTap={prefersReducedMotion ? undefined : { scale: 0.99 }}
+                                transition={{ duration: prefersReducedMotion ? 0 : 0.14, ease }}
+                                onClick={() => setServicoModal(s)}
+                                className="w-full text-left rounded-ctl bg-sunken/50 hover:bg-sunken border border-line/50 p-3 flex items-center justify-between gap-2.5 transition-colors"
+                              >
+                                <div className="min-w-0">
+                                  <p className="text-body font-medium text-ink truncate">{s.titulo}</p>
+                                  <p className="text-aux text-ink3 num">
+                                    Prazo: {fmtDate(s.prazo)} · {money(s.valor)}
+                                  </p>
+                                </div>
+                                <StatusChip
+                                  tone={st.tone}
+                                  icon={s.situacao === 'nota_pendente' ? AlertCircle : undefined}
+                                  className="shrink-0"
+                                >
+                                  {st.label}
+                                </StatusChip>
+                              </motion.button>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
-                  </div>
 
-                  {/* Indicadores do cliente: total faturado e valores a receber */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="rounded-ctl bg-sunken/60 p-4">
-                      <p className="label-caps">Total faturado com este cliente</p>
-                      <p className="text-stat font-semibold text-ink num mt-1">{money(totalFaturado)}</p>
-                    </div>
-                    <div className="rounded-ctl bg-sunken/60 p-4">
-                      <p className="label-caps">Valores a receber</p>
-                      <p className="text-stat font-semibold text-pos num mt-1">{money(totalAReceber)}</p>
-                    </div>
-                  </div>
-
-                  {/* Serviços ligados ao cliente */}
-                  <div className="space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-body font-semibold text-ink">Serviços e orçamentos</h3>
-                      <button
-                        type="button"
-                        onClick={() => setServicoModal({ clienteId: clienteAtivo.id, situacao: 'orcamento' })}
-                        className="btn btn-link text-aux"
-                      >
-                        + Adicionar serviço
-                      </button>
-                    </div>
-                    {servicosCliente.length === 0 ? (
-                      <p className="text-aux text-ink3">Nenhum serviço registrado para este cliente.</p>
-                    ) : (
-                      <div className="space-y-2">
-                        {servicosCliente.map((s) => {
-                          const st = STATUS_SERVICO[s.situacao] || STATUS_SERVICO.andamento;
-                          return (
+                    {/* Recibos ligados ao cliente */}
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-body font-semibold text-ink">Recibos emitidos</h3>
+                        <Link
+                          to={`/notas?novo=1&clienteId=${clienteAtivo.id}`}
+                          className="btn-link text-aux min-h-[40px] inline-flex items-center"
+                        >
+                          + Novo recibo
+                        </Link>
+                      </div>
+                      {recibosCliente.length === 0 ? (
+                        <p className="text-aux text-ink3">Nenhum recibo emitido para este cliente.</p>
+                      ) : (
+                        <div className="space-y-2">
+                          {recibosCliente.map((r) => (
                             <div
-                              key={s.id}
-                              onClick={() => setServicoModal(s)}
-                              className="cursor-pointer rounded-ctl bg-sunken/50 hover:bg-sunken p-3 flex items-center justify-between gap-2"
+                              key={r.id}
+                              className="rounded-ctl bg-sunken/50 border border-line/50 p-3 flex items-center justify-between gap-2.5 text-body"
                             >
-                              <div>
-                                <p className="text-body font-medium text-ink">{s.titulo}</p>
-                                <p className="text-aux text-ink3 num">
-                                  Prazo: {fmtDate(s.prazo)} · {money(s.valor)}
-                                </p>
-                              </div>
-                              <StatusChip tone={st.tone}>{st.label}</StatusChip>
+                              <span className="inline-flex items-center gap-2 text-ink min-w-0">
+                                <Receipt className="w-4 h-4 text-pos shrink-0" aria-hidden="true" />
+                                <span className="truncate">
+                                  <span className="num">Recibo #{r.numero}</span> · {r.descricao}
+                                </span>
+                              </span>
+                              <span className="font-semibold text-ink num shrink-0">{money(r.valor)}</span>
                             </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Recibos ligados ao cliente */}
-                  <div className="space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-body font-semibold text-ink">Recibos emitidos</h3>
-                      <Link to={`/notas?novo=1&clienteId=${clienteAtivo.id}`} className="btn btn-link text-aux">
-                        + Novo recibo
-                      </Link>
+                          ))}
+                        </div>
+                      )}
                     </div>
-                    {recibosCliente.length === 0 ? (
-                      <p className="text-aux text-ink3">Nenhum recibo emitido para este cliente.</p>
-                    ) : (
-                      <div className="space-y-2">
-                        {recibosCliente.map((r) => (
-                          <div
-                            key={r.id}
-                            className="rounded-ctl bg-sunken/50 p-3 flex items-center justify-between gap-2 text-body"
-                          >
-                            <span className="inline-flex items-center gap-2 text-ink">
-                              <Receipt className="w-4 h-4 text-pos" />
-                              <span>Recibo #{r.numero} · {r.descricao}</span>
-                            </span>
-                            <span className="font-semibold text-ink num">{money(r.valor)}</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
 
-                  {/* Notas fiscais ligadas ao cliente */}
-                  <div className="space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-body font-semibold text-ink">Notas fiscais importadas</h3>
-                      <Link to="/notas?aba=guia" className="btn btn-link text-aux">
-                        Guia NFS-e
-                      </Link>
-                    </div>
-                    {notasCliente.length === 0 ? (
-                      <p className="text-aux text-ink3">Nenhuma nota registrada para este cliente.</p>
-                    ) : (
-                      <div className="space-y-2">
-                        {notasCliente.map((n) => (
-                          <div
-                            key={n.id}
-                            className="rounded-ctl bg-sunken/50 p-3 flex items-center justify-between gap-2 text-body"
-                          >
-                            <span className="inline-flex items-center gap-2 text-ink">
-                              <FileText className="w-4 h-4 text-accent" />
-                              <span>Nota #{n.numero} · {n.descricao}</span>
-                            </span>
-                            <span className="font-semibold text-ink num">{money(n.valor)}</span>
-                          </div>
-                        ))}
+                    {/* Notas fiscais ligadas ao cliente */}
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-body font-semibold text-ink">Notas fiscais importadas</h3>
+                        <Link
+                          to="/notas?aba=guia"
+                          className="btn-link text-aux min-h-[40px] inline-flex items-center"
+                        >
+                          Guia NFS-e
+                        </Link>
                       </div>
-                    )}
-                  </div>
-                </section>
+                      {notasCliente.length === 0 ? (
+                        <p className="text-aux text-ink3">Nenhuma nota registrada para este cliente.</p>
+                      ) : (
+                        <div className="space-y-2">
+                          {notasCliente.map((n) => (
+                            <div
+                              key={n.id}
+                              className="rounded-ctl bg-sunken/50 border border-line/50 p-3 flex items-center justify-between gap-2.5 text-body"
+                            >
+                              <span className="inline-flex items-center gap-2 text-ink min-w-0">
+                                <FileText className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                                <span className="truncate">
+                                  <span className="num">Nota #{n.numero}</span> · {n.descricao}
+                                </span>
+                              </span>
+                              <span className="font-semibold text-ink num shrink-0">{money(n.valor)}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </motion.section>
+                </div>
               )}
             </div>
-          )}
-        </motion.div>
-      ) : (
-        /* ===================================================================
-           QUADRO DE SERVIÇOS E ORÇAMENTOS EM ANDAMENTO
-           =================================================================== */
-        <motion.div variants={rise} className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-          {[
-            { titulo: 'Orçamentos', filtro: (s) => s.situacao === 'orcamento' || s.situacao === 'aguardando' },
-            { titulo: 'Em andamento', filtro: (s) => s.situacao === 'andamento' },
-            { titulo: 'Nota pendente', filtro: (s) => s.situacao === 'nota_pendente' },
-            { titulo: 'Concluídos', filtro: (s) => s.situacao === 'concluido' },
-          ].map((col) => {
-            const itens = data.servicos.filter(col.filtro);
-            return (
-              <div key={col.titulo} className="card p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-body font-semibold text-ink">{col.titulo}</h2>
-                  <span className="text-aux text-ink3 num">{itens.length}</span>
-                </div>
-                <div className="space-y-2.5">
-                  {itens.length === 0 ? (
-                    <p className="text-aux text-ink3 py-6 text-center">Nenhum item</p>
-                  ) : (
-                    itens.map((s) => {
-                      const st = STATUS_SERVICO[s.situacao] || STATUS_SERVICO.andamento;
-                      return (
-                        <div
-                          key={s.id}
-                          onClick={() => setServicoModal(s)}
-                          className="cursor-pointer rounded-ctl bg-sunken/60 hover:bg-sunken p-3 space-y-1.5"
-                        >
-                          <p className="text-body font-semibold text-ink">{s.titulo}</p>
-                          <p className="text-aux text-ink2">{clienteById[s.clienteId]?.nome || 'Sem cliente'}</p>
-                          <div className="flex items-center justify-between pt-1 text-aux num">
-                            <strong className="text-ink">{money(s.valor)}</strong>
-                            <StatusChip tone={st.tone}>{st.label}</StatusChip>
-                          </div>
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </motion.div>
-      )}
+          )
+        ) : data.servicos.length === 0 ? (
+          <EmptyState
+            icon={Briefcase}
+            title="Nenhum serviço ou orçamento ainda"
+            description="Organize orçamentos enviados, serviços em andamento e notas pendentes em um só quadro."
+            className="auth-neu-card"
+            action={
+              <button
+                type="button"
+                onClick={() => setServicoModal('novo')}
+                className="btn btn-primary auth-neu-btn min-h-[44px]"
+              >
+                <Plus className="w-4 h-4" aria-hidden="true" /> Adicionar primeiro serviço
+              </button>
+            }
+          />
+        ) : (
+          /* =================================================================
+             QUADRO KANBAN DE SERVIÇOS E ORÇAMENTOS
+             ================================================================= */
+          <div className="space-y-3">
+            {/* Atalhos rápidos por coluna no mobile */}
+            <div className="flex md:hidden items-center gap-1.5 overflow-x-auto pb-1 scroll-thin -mx-4 px-4">
+              {KANBAN_COLUNAS.map((col) => {
+                const qtd = data.servicos.filter(col.filtro).length;
+                const ativa = kanbanColAtiva === col.id;
+                return (
+                  <button
+                    key={col.id}
+                    type="button"
+                    aria-pressed={ativa}
+                    onClick={() => focarColunaMobile(col.id)}
+                    className={`min-h-[40px] px-3 py-1 rounded-full text-aux font-medium whitespace-nowrap transition-colors border shrink-0 ${
+                      ativa
+                        ? 'bg-surface text-ink border-accent/40 shadow-sm font-semibold'
+                        : 'bg-sunken/80 text-ink2 border-line/60 hover:text-ink'
+                    }`}
+                  >
+                    {col.titulo} <span className="num text-ink3">({qtd})</span>
+                  </button>
+                );
+              })}
+            </div>
 
-      <motion.div variants={rise}>
-        <FixedOrientationBlock />
+            <div
+              ref={kanbanScrollRef}
+              onScroll={handleKanbanScroll}
+              className="flex md:grid md:grid-cols-2 xl:grid-cols-4 gap-4 overflow-x-auto md:overflow-visible snap-x snap-mandatory pb-3 -mx-4 px-4 md:mx-0 md:px-0 scroll-thin items-stretch"
+            >
+              {KANBAN_COLUNAS.map((col) => {
+                const itens = data.servicos.filter(col.filtro);
+                const somaColuna = itens.reduce((acc, s) => acc + (Number(s.valor) || 0), 0);
+                const ColIcon = col.Icon;
+
+                return (
+                  <section
+                    key={col.id}
+                    ref={(el) => {
+                      kanbanColsRef.current[col.id] = el;
+                    }}
+                    aria-label={`${col.titulo}: ${itens.length} itens`}
+                    className="card auth-neu-card p-3.5 sm:p-4 w-[85vw] max-w-[340px] md:w-auto md:max-w-none shrink-0 snap-center flex flex-col gap-3"
+                  >
+                    <header className="pb-2.5 border-b border-line/70 space-y-1.5">
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className={`w-7 h-7 rounded-ctl inline-flex items-center justify-center shrink-0 ${col.badgeCls}`}
+                        >
+                          <ColIcon className="w-4 h-4" aria-hidden="true" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <h2 className="text-body font-semibold text-ink leading-snug">
+                            {col.titulo}{' '}
+                            <span className="text-aux font-medium text-ink3 num whitespace-nowrap">
+                              ({itens.length}) · {money(somaColuna)}
+                            </span>
+                          </h2>
+                        </div>
+                      </div>
+                      {col.id === 'nota_pendente' && (
+                        <p className="text-aux text-ink3 pl-9">
+                          Emitiu o serviço para empresa?{' '}
+                          <Link to="/notas?aba=guia" className="btn-link text-aux">
+                            Ver guia NFS-e
+                          </Link>
+                        </p>
+                      )}
+                    </header>
+
+                    <div className="space-y-2.5 flex-1">
+                      {itens.length === 0 ? (
+                        <div className="rounded-ctl border border-dashed border-line/80 py-8 px-3 text-center">
+                          <p className="text-aux text-ink3">Nenhum item nesta etapa</p>
+                        </div>
+                      ) : (
+                        itens.map((s) => {
+                          const st = STATUS_SERVICO[s.situacao] || STATUS_SERVICO.andamento;
+                          const proxima = PROXIMA_ETAPA[s.situacao];
+                          return (
+                            <motion.div
+                              key={s.id}
+                              whileHover={prefersReducedMotion ? undefined : { y: -2 }}
+                              transition={{ duration: prefersReducedMotion ? 0 : 0.15, ease }}
+                              className="w-full min-w-0 overflow-hidden rounded-ctl bg-sunken/60 hover:bg-sunken border border-line/60 transition-colors"
+                            >
+                              <button
+                                type="button"
+                                onClick={() => setServicoModal(s)}
+                                className="w-full min-w-0 text-left p-3.5 space-y-2"
+                              >
+                                <div className="space-y-0.5 min-w-0">
+                                  <p className="text-body font-semibold text-ink leading-snug break-words">
+                                    {s.titulo}
+                                  </p>
+                                  <p className="text-aux text-ink2 truncate">
+                                    {clienteById[s.clienteId]?.nome || 'Sem cliente'}
+                                  </p>
+                                </div>
+
+                                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 pt-1 text-aux">
+                                  <strong className="text-ink num font-semibold whitespace-nowrap">
+                                    {money(s.valor)}
+                                  </strong>
+                                  {col.mostrarBadgeInterno ? (
+                                    <StatusChip tone={st.tone} className="max-w-full">
+                                      {st.label}
+                                    </StatusChip>
+                                  ) : (
+                                    s.prazo && (
+                                      <span className="text-ink3 num whitespace-nowrap">
+                                        Prazo: {fmtDate(s.prazo)}
+                                      </span>
+                                    )
+                                  )}
+                                </div>
+                              </button>
+
+                              {proxima && (
+                                <div className="border-t border-line/50 px-3.5 py-1.5 flex items-center justify-between gap-2 bg-surface/40">
+                                  {s.situacao === 'nota_pendente' ? (
+                                    <Link
+                                      to="/notas?aba=guia"
+                                      className="text-aux text-ink2 hover:text-ink underline underline-offset-2 min-h-[36px] inline-flex items-center"
+                                    >
+                                      Guia NFS-e
+                                    </Link>
+                                  ) : (
+                                    <span className="text-aux text-ink3">Próximo passo</span>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => avancarEtapaServico(s, proxima)}
+                                    aria-label={`Avançar ${s.titulo} para ${STATUS_SERVICO[proxima.situacao]?.label}`}
+                                    className="btn-link text-aux min-h-[36px] inline-flex items-center gap-1"
+                                  >
+                                    <span>{proxima.label}</span>
+                                    <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                  </button>
+                                </div>
+                              )}
+                            </motion.div>
+                          );
+                        })
+                      )}
+                    </div>
+                  </section>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </motion.div>
+
+      <FixedOrientationBlock />
 
       {/* Painel de cadastro/edição de cliente */}
       <Drawer
@@ -479,11 +1092,16 @@ export function ClientesPage() {
         subtitle="Apenas os dados essenciais para organizar seu trabalho."
       >
         <form onSubmit={salvarFormulario} className="space-y-4">
-          <Field label="Nome ou razão social" htmlFor="cli-nome" error={erro}>
+          <Field label="Nome ou razão social" htmlFor="cli-nome" error={erros.nome}>
             <input
               id="cli-nome"
               value={nome}
-              onChange={(e) => { setNome(e.target.value); setErro(''); }}
+              onChange={(e) => {
+                setNome(e.target.value);
+                limparErro('nome');
+              }}
+              aria-invalid={Boolean(erros.nome)}
+              aria-describedby={erros.nome ? 'cli-nome-feedback' : undefined}
               placeholder="Ex.: Café do Ponto ou Dra. Camila"
               className="input"
             />
@@ -500,12 +1118,18 @@ export function ClientesPage() {
             label="CPF ou CNPJ do cliente"
             htmlFor="cli-doc"
             optional
+            error={erros.doc}
             help="Necessário apenas para preparar notas."
           >
             <input
               id="cli-doc"
               value={doc}
-              onChange={(e) => setDoc(maskDoc(e.target.value))}
+              onChange={(e) => {
+                setDoc(maskDoc(e.target.value));
+                limparErro('doc');
+              }}
+              aria-invalid={Boolean(erros.doc)}
+              aria-describedby={erros.doc ? 'cli-doc-feedback' : undefined}
               placeholder="000.000.000-00 ou 00.000.000/0001-00"
               className="input num"
             />
@@ -524,11 +1148,12 @@ export function ClientesPage() {
             </Field>
             <Field label="Telefone / WhatsApp" htmlFor="cli-tel" optional>
               <input
+                ref={telInputRef}
                 id="cli-tel"
                 value={telefone}
                 onChange={(e) => setTelefone(e.target.value)}
                 placeholder="(11) 99999-0000"
-                className="input"
+                className="input num"
               />
             </Field>
           </div>
@@ -538,22 +1163,21 @@ export function ClientesPage() {
               id="cli-cid"
               value={cidade}
               onChange={(e) => setCidade(e.target.value)}
-              placeholder="Ex.: São Paulo"
+              placeholder="Ex.: Belo Horizonte"
               className="input"
             />
           </Field>
 
           <div className="flex justify-end gap-2 pt-4 border-t border-line">
-            <button type="button" onClick={() => setPainelAberto(false)} className="btn btn-secondary">
+            <button type="button" onClick={() => setPainelAberto(false)} className="btn btn-secondary auth-neu-btn min-h-[44px]">
               Cancelar
             </button>
-            <button type="submit" className="btn btn-primary">
+            <button type="submit" className="btn btn-primary auth-neu-btn min-h-[44px]">
               Salvar cliente
             </button>
           </div>
         </form>
       </Drawer>
-    </motion.div>
+    </div>
   );
 }
-
