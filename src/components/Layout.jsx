@@ -4,12 +4,13 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   Search, Plus, MessageSquare, Bell, Copy, Check, Home, CalendarCheck2,
   Wallet, Users, Settings, LayoutGrid, LogOut, Download, Shield, User,
-  ChevronDown, ChevronRight, Calculator, Receipt, Smartphone,
+  ChevronDown, ChevronRight, Calculator, Receipt, Smartphone, Compass,
 } from 'lucide-react';
 import { ThemeToggle, Drawer } from './ui';
 import { useStore } from '@/data/store';
 import { repository } from '@/data/repository';
 import { useUI } from './UIContext';
+import { useMissions } from '@/features/missoes/MissionsContext';
 import { useToast } from './Toast';
 import { maskCNPJ } from '@/lib/cnpj';
 import { onlyDigits, initials } from '@/lib/format';
@@ -21,6 +22,20 @@ import { yearOf, todayISO } from '@/lib/dates';
 export function Layout({ children }) {
   const { data, derived, sessao, sair, trocarModo, marcarNotificacoesLidas } = useStore();
   const { setBuscaAberta, abrirRegistrar, abrirAssistente } = useUI();
+  const {
+    openDrawer: abrirMissoes,
+    completedCount: missoesConcluidas,
+    totalMissions: totalMissoes,
+    hasPendingMissions: temMissoesPendentes,
+    allCompleted: todasMissoesConcluidas,
+    shouldShowPulse: pulsarMissoes,
+  } = useMissions() || {
+    completedCount: 0,
+    totalMissions: 7,
+    hasPendingMissions: true,
+    allCompleted: false,
+    shouldShowPulse: false,
+  };
   const { toast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
@@ -442,8 +457,32 @@ export function Layout({ children }) {
             )}
           </nav>
 
-          {/* Direita: Botões circulares (Sino com bolinha amarela + Avatar LS; busca/tema no mobile) */}
+          {/* Direita: Botões circulares (Missões desktop + Sino com bolinha amarela + Avatar LS; busca/tema no mobile) */}
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            {/* Atalho dinâmico de Missões no desktop (>= lg): visível enquanto houver pendentes */}
+            {abrirMissoes && temMissoesPendentes && (
+              <button
+                type="button"
+                onClick={abrirMissoes}
+                aria-label={`Abrir Missões do MEI (${missoesConcluidas} de ${totalMissoes} concluídas)`}
+                title={`Missões do MEI (${missoesConcluidas}/${totalMissoes})`}
+                className="relative hidden lg:inline-flex items-center gap-2 h-10 px-2.5 xl:px-3.5 rounded-full bg-surface text-ink2 hover:text-ink transition-all shrink-0"
+                style={{ border: '1px solid var(--card-border)', boxShadow: 'var(--card-highlight)' }}
+              >
+                <Compass className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                <span className="hidden xl:inline text-aux font-medium text-ink">Missões</span>
+                <span className="num text-[11px] font-semibold px-1.5 py-0.5 rounded-full bg-accent-soft text-accent leading-none">
+                  {missoesConcluidas}/{totalMissoes}
+                </span>
+                {pulsarMissoes && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-accent ring-2 ring-surface"
+                  />
+                )}
+              </button>
+            )}
+
             {/* Busca no celular/tablet */}
             <button
               type="button"
@@ -569,6 +608,29 @@ export function Layout({ children }) {
                       >
                         <User className="w-4 h-4" /> Perfil e empresa
                       </button>
+                      {abrirMissoes && (
+                        <button
+                          type="button"
+                          onClick={() => { setAvatarAberto(false); abrirMissoes(); }}
+                          className="w-full text-left px-3 py-2 rounded-ctl text-body text-ink2 hover:text-ink hover:bg-sunken/60 flex items-center justify-between gap-2"
+                        >
+                          <span className="inline-flex items-center gap-2.5 min-w-0">
+                            <Compass className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                            <span className="truncate">Missões do MEI</span>
+                          </span>
+                          <span
+                            className={`num text-[11px] font-semibold px-1.5 py-0.5 rounded-full leading-none shrink-0 ${
+                              todasMissoesConcluidas
+                                ? 'bg-pos-soft text-pos'
+                                : 'bg-accent-soft text-accent'
+                            }`}
+                          >
+                            {todasMissoesConcluidas
+                              ? 'Concluído'
+                              : `${missoesConcluidas}/${totalMissoes}`}
+                          </span>
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => { setAvatarAberto(false); navigate('/configuracoes?secao=privacidade'); }}
@@ -728,6 +790,20 @@ export function Layout({ children }) {
                   transition={{ duration: 0.15 }}
                   className="flex flex-col items-end gap-2"
                 >
+                  {abrirMissoes && temMissoesPendentes && (
+                    <button
+                      type="button"
+                      onClick={() => { setFabAberto(false); abrirMissoes(); }}
+                      className="glass rounded-full px-4 py-2.5 min-h-[44px] shadow-lg text-body font-medium text-ink flex items-center gap-2"
+                      style={{ border: '1px solid var(--glass-border)' }}
+                    >
+                      <Compass className="w-4 h-4 text-accent" aria-hidden="true" />
+                      <span>Missões do MEI</span>
+                      <span className="num text-[11px] font-semibold px-1.5 py-0.5 rounded-full bg-accent-soft text-accent leading-none">
+                        {missoesConcluidas}/{totalMissoes}
+                      </span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => { setFabAberto(false); abrirAssistente(true); }}
@@ -758,9 +834,9 @@ export function Layout({ children }) {
             <button
               type="button"
               onClick={() => setFabAberto((v) => !v)}
-              aria-label="Ações rápidas: Registrar venda, Novo recibo e Assistente"
+              aria-label="Ações rápidas: Missões, Registrar venda, Novo recibo e Assistente"
               aria-expanded={fabAberto}
-              className="w-12 h-12 rounded-full bg-primary text-primary-ink shadow-lg flex items-center justify-center"
+              className="relative w-12 h-12 rounded-full bg-primary text-primary-ink shadow-lg flex items-center justify-center"
             >
               <Plus className={`w-6 h-6 transition-transform duration-150 ${fabAberto ? 'rotate-45' : ''}`} />
             </button>
@@ -880,11 +956,19 @@ export function Layout({ children }) {
                   menuAtivo ? 'text-accent font-semibold' : 'text-ink3 hover:text-ink font-medium'
                 }`}
               >
-                <LayoutGrid
-                  className="w-5 h-5"
-                  strokeWidth={menuAtivo ? 2.2 : 1.8}
-                  aria-hidden="true"
-                />
+                <div className="relative inline-flex items-center justify-center">
+                  <LayoutGrid
+                    className="w-5 h-5"
+                    strokeWidth={menuAtivo ? 2.2 : 1.8}
+                    aria-hidden="true"
+                  />
+                  {pulsarMissoes && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-accent ring-2 ring-page"
+                    />
+                  )}
+                </div>
                 <span className="text-[10.5px] sm:text-[11px] leading-none whitespace-nowrap">
                   Menu
                 </span>
@@ -923,19 +1007,63 @@ export function Layout({ children }) {
       >
         <div className="min-h-full flex flex-col justify-between gap-6">
           <div className="space-y-6">
-            {/* 1. Ação principal */}
-            <motion.button
-              type="button"
-              whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
-              onClick={() => {
-                setMaisAberto(false);
-                abrirRegistrar('receita');
-              }}
-              className="btn btn-primary auth-neu-btn w-full justify-center min-h-[44px] py-3"
-            >
-              <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Registrar nova venda</span>
-            </motion.button>
+            {/* 1. Ação principal + Destaque Modo de Missões */}
+            <div className="space-y-2.5">
+              <motion.button
+                type="button"
+                whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
+                onClick={() => {
+                  setMaisAberto(false);
+                  abrirRegistrar('receita');
+                }}
+                className="btn btn-primary auth-neu-btn w-full justify-center min-h-[44px] py-3"
+              >
+                <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Registrar nova venda</span>
+              </motion.button>
+
+              {abrirMissoes && (
+                <motion.button
+                  type="button"
+                  whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
+                  onClick={() => {
+                    setMaisAberto(false);
+                    abrirMissoes();
+                  }}
+                  className="w-full text-left card p-3.5 border-accent/40 bg-accent-soft/35 hover:bg-accent-soft/50 transition-colors flex items-center justify-between gap-3"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="icon-tile w-9 h-9 shrink-0 bg-accent text-white dark:text-page">
+                      <Compass className="w-4 h-4" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <p className="text-body font-semibold text-ink truncate">
+                          Missões do MEI
+                        </p>
+                        <span
+                          className={`num text-[10.5px] font-semibold px-1.5 py-0.5 rounded-full leading-none shrink-0 ${
+                            todasMissoesConcluidas
+                              ? 'bg-pos-soft text-pos'
+                              : 'bg-accent-soft text-accent'
+                          }`}
+                        >
+                          {todasMissoesConcluidas
+                            ? 'Concluído'
+                            : `${missoesConcluidas}/${totalMissoes}`}
+                        </span>
+                      </div>
+                      <p className="text-aux text-ink2 truncate">
+                        {todasMissoesConcluidas
+                          ? 'Trilha concluída · rever ou refazer passos'
+                          : 'Aprenda passo a passo no seu ritmo'}
+                      </p>
+                    </div>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                </motion.button>
+              )}
+            </div>
 
             {/* 2. Ferramentas comerciais */}
             <div className="space-y-2.5">

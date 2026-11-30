@@ -5,6 +5,7 @@ import { ThemeProvider } from './components/ThemeProvider';
 import { ToastProvider } from './components/Toast';
 import { StoreProvider, useStore } from './data/store';
 import { UIProvider } from './components/UIContext';
+import { MissionsProvider } from './features/missoes/MissionsContext';
 import { ScreenStatus } from './components/ui';
 import { LandingPage } from './features/landing/LandingPage';
 import { pageVariants } from './lib/motion';
@@ -16,6 +17,10 @@ const AssistantDrawer = lazy(() => import('./components/AssistantDrawer').then((
 const ImportStatementModal = lazy(() => import('./components/ImportStatementModal').then((m) => ({ default: m.ImportStatementModal })));
 const AccountantConsentModal = lazy(() => import('./components/AccountantConsentModal').then((m) => ({ default: m.AccountantConsentModal })));
 const ServiceModal = lazy(() => import('./components/ServiceModal').then((m) => ({ default: m.ServiceModal })));
+const MissionsDrawer = lazy(() => import('./features/missoes/MissionsDrawer').then((m) => ({ default: m.MissionsDrawer })));
+const MissionsWelcomeModal = lazy(() => import('./features/missoes/MissionsWelcomeModal').then((m) => ({ default: m.MissionsWelcomeModal })));
+const MissionsDiscoveryCallout = lazy(() => import('./features/missoes/MissionsDiscoveryCallout').then((m) => ({ default: m.MissionsDiscoveryCallout })));
+const MissionsCompletedModal = lazy(() => import('./features/missoes/MissionsCompletedModal').then((m) => ({ default: m.MissionsCompletedModal })));
 
 const AuthPage = lazy(() => import('./features/auth/AuthPage').then((m) => ({ default: m.AuthPage })));
 const InicioPage = lazy(() => import('./features/inicio/InicioPage').then((m) => ({ default: m.InicioPage })));
@@ -84,40 +89,46 @@ function AppRoutes() {
         element={
           <>
             <UIProvider>
-              <Layout>
-                <ScreenStatus loading={status === 'loading' || status === 'idle'} error={status === 'error' ? erro : null} onRetry={recarregar}>
-                  <PageFrame>
-                    <Suspense fallback={<ScreenStatus loading />}>
-                      <Routes>
-                        <Route path="/" element={<InicioPage />} />
-                        <Route path="/preco-certo" element={<PrecoCertoPage />} />
-                        <Route path="/das" element={<DasPage />} />
-                        <Route path="/notas" element={<NotasPage />} />
-                        <Route path="/notas/nova" element={<NotasPage forceFlow />} />
-                        <Route path="/financeiro" element={<FinanceiroPage />} />
-                        <Route path="/clientes" element={<ClientesPage />} />
-                        <Route path="/declaracao" element={<DasPage abaInicial="declaracao" />} />
-                        <Route path="/saude" element={<DasPage abaInicial="saude" />} />
-                        <Route path="/simulador" element={<DasPage abaInicial="simulador" />} />
-                        <Route path="/contadores" element={<ContadoresPage />} />
-                        <Route path="/configuracoes" element={<ConfiguracoesPage />} />
-                        <Route path="/entrar" element={<Navigate to="/" replace />} />
-                        <Route path="*" element={<Navigate to="/" replace />} />
-                      </Routes>
-                    </Suspense>
-                  </PageFrame>
-                </ScreenStatus>
-              </Layout>
+              <MissionsProvider>
+                <Layout>
+                  <ScreenStatus loading={status === 'loading' || status === 'idle'} error={status === 'error' ? erro : null} onRetry={recarregar}>
+                    <PageFrame>
+                      <Suspense fallback={<ScreenStatus loading />}>
+                        <Routes>
+                          <Route path="/" element={<InicioPage />} />
+                          <Route path="/preco-certo" element={<PrecoCertoPage />} />
+                          <Route path="/das" element={<DasPage />} />
+                          <Route path="/notas" element={<NotasPage />} />
+                          <Route path="/notas/nova" element={<NotasPage forceFlow />} />
+                          <Route path="/financeiro" element={<FinanceiroPage />} />
+                          <Route path="/clientes" element={<ClientesPage />} />
+                          <Route path="/declaracao" element={<DasPage abaInicial="declaracao" />} />
+                          <Route path="/saude" element={<DasPage abaInicial="saude" />} />
+                          <Route path="/simulador" element={<DasPage abaInicial="simulador" />} />
+                          <Route path="/contadores" element={<ContadoresPage />} />
+                          <Route path="/configuracoes" element={<ConfiguracoesPage />} />
+                          <Route path="/entrar" element={<Navigate to="/" replace />} />
+                          <Route path="*" element={<Navigate to="/" replace />} />
+                        </Routes>
+                      </Suspense>
+                    </PageFrame>
+                  </ScreenStatus>
+                </Layout>
 
-              {/* Painéis e janelas globais isolados em Suspense próprio */}
-              <Suspense fallback={null}>
-                <SearchDialog />
-                <QuickRegisterDrawer />
-                <AssistantDrawer />
-                <ImportStatementModal />
-                <AccountantConsentModal />
-                <ServiceModal />
-              </Suspense>
+                {/* Painéis e janelas globais isolados em Suspense próprio */}
+                <Suspense fallback={null}>
+                  <SearchDialog />
+                  <QuickRegisterDrawer />
+                  <AssistantDrawer />
+                  <ImportStatementModal />
+                  <AccountantConsentModal />
+                  <ServiceModal />
+                  <MissionsDrawer />
+                  <MissionsWelcomeModal />
+                  <MissionsDiscoveryCallout />
+                  <MissionsCompletedModal />
+                </Suspense>
+              </MissionsProvider>
             </UIProvider>
           </>
         }

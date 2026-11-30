@@ -981,8 +981,83 @@ export function PrecoCertoPage() {
   }, [passo, form]);
 
   // Persiste o rascunho localmente com debounce para não perder dados em reload mobile
+  const tourPreviewActiveRef = useRef(false);
+  const tourSnapshotRef = useRef(null);
+  const latestTourStateRef = useRef(null);
+  latestTourStateRef.current = {
+    form,
+    passo,
+    abaAtiva,
+    usuarioInteragiu,
+    temDadosReais,
+  };
+
+  useEffect(() => {
+    const onTourControl = (event) => {
+      const detail = event?.detail;
+      if (!detail || detail.target !== "preco-certo") return;
+
+      if (detail.action === "set-step") {
+        const current = latestTourStateRef.current;
+        if (!tourSnapshotRef.current && current) {
+          tourSnapshotRef.current = {
+            form: current.form,
+            passo: current.passo,
+            abaAtiva: current.abaAtiva,
+            usuarioInteragiu: current.usuarioInteragiu,
+          };
+        }
+
+        if (detail.aba === "calcular" || detail.aba === "salvos") {
+          setAbaAtiva(detail.aba);
+        }
+
+        if (typeof detail.passo === "number" && detail.passo >= 1 && detail.passo <= 5) {
+          setDirecaoPasso(detail.passo >= (current?.passo || 1) ? 1 : -1);
+          setPasso(detail.passo);
+        }
+
+        if (detail.previewExample && current && !current.temDadosReais) {
+          const ex = EXEMPLOS_PRECO_CERTO.A;
+          tourPreviewActiveRef.current = true;
+          setForm({
+            ...criarEstadoInicial(),
+            ...ex,
+            id: null,
+            itensMaterial: (ex.itensMaterial || []).map((m) => ({
+              ...m,
+              id: uid("mat"),
+            })),
+            precosMercado: [...(ex.precosMercado || ["", "", ""])],
+          });
+        } else if (!detail.previewExample && tourPreviewActiveRef.current && tourSnapshotRef.current) {
+          tourPreviewActiveRef.current = false;
+          setForm(tourSnapshotRef.current.form);
+          setUsuarioInteragiu(tourSnapshotRef.current.usuarioInteragiu);
+        }
+      } else if (detail.action === "restore") {
+        tourPreviewActiveRef.current = false;
+        const snap = tourSnapshotRef.current;
+        if (snap) {
+          setForm(snap.form);
+          setPasso(snap.passo);
+          setAbaAtiva(snap.abaAtiva);
+          setUsuarioInteragiu(snap.usuarioInteragiu);
+          tourSnapshotRef.current = null;
+        }
+      }
+    };
+
+    window.addEventListener("norteia:tour-control", onTourControl);
+    return () => {
+      tourPreviewActiveRef.current = false;
+      window.removeEventListener("norteia:tour-control", onTourControl);
+    };
+  }, []);
+
   useEffect(() => {
     if (typeof window === "undefined") return undefined;
+    if (tourPreviewActiveRef.current) return undefined;
     if (!temDadosReais && passo === 1) {
       return undefined;
     }
@@ -1065,6 +1140,7 @@ export function PrecoCertoPage() {
               id="tab-pc-salvos"
               type="button"
               role="tab"
+              data-tour="preco-aba-salvos"
               aria-selected={abaAtiva === "salvos"}
               aria-controls="painel-pc"
               tabIndex={abaAtiva === "salvos" ? 0 : -1}
@@ -1191,7 +1267,7 @@ export function PrecoCertoPage() {
         {abaAtiva === "calcular" ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* COLUNA ESQUERDA (8 colunas): Passos 1..4 + Resultado */}
-            <div className="lg:col-span-8 space-y-5 min-w-0">
+            <div data-tour="preco-custos-form" className="lg:col-span-8 space-y-5 min-w-0">
               {/* Stepper de progresso */}
               <div className="card auth-neu-card p-4 sm:p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1208,6 +1284,7 @@ export function PrecoCertoPage() {
 
                   <button
                     type="button"
+                    data-tour="preco-exemplos"
                     onClick={() => setExemplosAberto((v) => !v)}
                     aria-expanded={exemplosAberto}
                     aria-controls="pc-exemplos-rapidos"
@@ -1358,6 +1435,7 @@ export function PrecoCertoPage() {
                 {passo === 1 && (
                   <motion.form
                     key="passo-1"
+                    data-tour="preco-passo-1"
                     initial={
                       prefersReducedMotion
                         ? false
@@ -1620,6 +1698,7 @@ export function PrecoCertoPage() {
                 {passo === 2 && (
                   <motion.form
                     key="passo-2"
+                    data-tour="preco-passo-2"
                     initial={
                       prefersReducedMotion
                         ? false
@@ -2199,6 +2278,7 @@ export function PrecoCertoPage() {
                 {passo === 3 && (
                   <motion.form
                     key="passo-3"
+                    data-tour="preco-passo-3"
                     initial={
                       prefersReducedMotion
                         ? false
@@ -2881,6 +2961,7 @@ export function PrecoCertoPage() {
                 {passo === 4 && (
                   <motion.form
                     key="passo-4"
+                    data-tour="preco-passo-4"
                     initial={
                       prefersReducedMotion
                         ? false
@@ -3174,6 +3255,7 @@ export function PrecoCertoPage() {
                 {passo === 5 && (
                   <motion.div
                     key="passo-5"
+                    data-tour="preco-passo-5-resultado"
                     initial={
                       prefersReducedMotion
                         ? false
@@ -4004,7 +4086,10 @@ export function PrecoCertoPage() {
                 COLUNA DIREITA (4 COLUNAS): CARTÃO FIXO "SEU PREÇO ATÉ AGORA"
                =============================================================== */}
             <aside className="hidden lg:block lg:col-span-4 sticky top-24 space-y-4">
-              <div className="card auth-neu-card p-5 space-y-4">
+              <div
+                data-tour="preco-resultado-card"
+                className="card auth-neu-card p-5 space-y-4"
+              >
                 <div className="flex items-center justify-between gap-2 pb-3 border-b border-line">
                   <div className="flex items-center gap-2">
                     <div className="icon-tile w-8 h-8">

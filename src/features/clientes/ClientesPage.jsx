@@ -405,6 +405,7 @@ export function ClientesPage() {
           </motion.button>
           <motion.button
             type="button"
+            data-tour="cli-btn-novo"
             whileHover={prefersReducedMotion ? undefined : { y: -1 }}
             whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
             onClick={abrirNovo}
@@ -433,6 +434,7 @@ export function ClientesPage() {
               id={`cli-tab-${id}`}
               type="button"
               role="tab"
+              data-tour={id === 'servicos' ? 'cli-aba-servicos' : undefined}
               aria-selected={ativa}
               aria-controls={`cli-panel-${id}`}
               tabIndex={ativa ? 0 : -1}
@@ -526,6 +528,7 @@ export function ClientesPage() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
               {/* Lista de clientes (no mobile fica oculta enquanto a ficha dedicada está aberta) */}
               <div
+                data-tour="cli-lista-cards"
                 className={`${
                   detalheMobileAberto ? 'hidden lg:flex' : 'flex'
                 } flex-col lg:col-span-5 card auth-neu-card p-4 space-y-3`}

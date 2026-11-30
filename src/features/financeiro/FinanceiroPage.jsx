@@ -80,6 +80,7 @@ export function FinanceiroPage() {
   const [ultimoRemovido, setUltimoRemovido] = useState(null);
   const [transicaoMEAberto, setTransicaoMEAberto] = useState(false);
   const [transicaoMEMontado, setTransicaoMEMontado] = useState(false);
+  const [transicaoTourAba, setTransicaoTourAba] = useState(null);
 
   const abrirTransicaoME = useCallback(() => {
     setTransicaoMEMontado(true);
@@ -88,7 +89,29 @@ export function FinanceiroPage() {
 
   const fecharTransicaoME = useCallback(() => {
     setTransicaoMEAberto(false);
+    setTransicaoTourAba(null);
   }, []);
+
+  useEffect(() => {
+    const onTourControl = (event) => {
+      const detail = event?.detail;
+      if (!detail || detail.target !== "transicao-me") return;
+      if (detail.action === "open-modal") {
+        if (detail.aba === "simular" || detail.aba === "passos") {
+          setTransicaoTourAba(detail.aba);
+        }
+        abrirTransicaoME();
+      } else if (detail.action === "set-tab") {
+        if (detail.aba === "simular" || detail.aba === "passos") {
+          setTransicaoTourAba(detail.aba);
+        }
+      } else if (detail.action === "close-modal") {
+        fecharTransicaoME();
+      }
+    };
+    window.addEventListener("norteia:tour-control", onTourControl);
+    return () => window.removeEventListener("norteia:tour-control", onTourControl);
+  }, [abrirTransicaoME, fecharTransicaoME]);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -413,6 +436,7 @@ export function FinanceiroPage() {
           <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 w-full md:w-auto shrink-0">
             <motion.button
               type="button"
+              data-tour="fin-importar-extrato"
               whileHover={prefersReducedMotion ? undefined : { y: -1 }}
               whileTap={prefersReducedMotion ? undefined : { scale: 0.98 }}
               onClick={() => setImportarExtratoAberto(true)}
@@ -436,6 +460,7 @@ export function FinanceiroPage() {
             </motion.button>
             <motion.button
               type="button"
+              data-tour="fin-btn-nova-entrada"
               whileHover={prefersReducedMotion ? undefined : { y: -1 }}
               whileTap={prefersReducedMotion ? undefined : { scale: 0.98 }}
               onClick={() => abrirRegistrar("receita")}
@@ -449,7 +474,10 @@ export function FinanceiroPage() {
       </div>
 
       {/* 2. Faixa de KPIs Fixos (Mobile: 1 + 2 compacto; Desktop: 3 lado a lado) */}
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-3 md:gap-4">
+      <div
+        data-tour="fin-resumo-caixa"
+        className="grid grid-cols-2 md:grid-cols-3 gap-3 md:gap-4"
+      >
         <motion.section
           whileHover={prefersReducedMotion ? undefined : { y: -2 }}
           transition={{ duration: prefersReducedMotion ? 0 : 0.16, ease }}
@@ -527,6 +555,7 @@ export function FinanceiroPage() {
       {/* 2.5 Limite anual do MEI + Gatilho de Transição para ME */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 md:gap-4 items-stretch">
         <section
+          data-tour="fin-termometro-anual"
           aria-label="Limite anual de faturamento do MEI"
           className="lg:col-span-5 card auth-neu-card p-4 md:p-5 flex flex-col justify-between gap-3"
         >
@@ -1272,6 +1301,7 @@ export function FinanceiroPage() {
             onClose={fecharTransicaoME}
             faturamentoAnual={faturamentoAnual}
             limiteAnual={limiteAnual}
+            tourAba={transicaoTourAba}
           />
         </Suspense>
       )}

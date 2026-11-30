@@ -969,6 +969,7 @@ export function DasPage({ abaInicial = null }) {
 
         <button
           type="button"
+          data-tour="saude-aba-auxilio"
           onClick={() => setDireitosAberto(true)}
           aria-haspopup="dialog"
           aria-expanded={direitosAberto}
@@ -1378,6 +1379,7 @@ export function DasPage({ abaInicial = null }) {
                           <section
                             ref={guiaDetalheRef}
                             id="das-guia-detalhe"
+                            data-tour="das-resumo-valor"
                             className={`lg:col-span-5 scroll-mt-24 card auth-neu-card p-5 sm:p-6 flex flex-col justify-between gap-5 ${
                               guiaSelecionada.status === "atrasada"
                                 ? "ring-1 ring-risk/40"
@@ -1607,6 +1609,7 @@ export function DasPage({ abaInicial = null }) {
                                 </div>
                                 <button
                                   type="button"
+                                  data-tour="das-copiar-cnpj"
                                   onClick={() => copiarCnpj(false)}
                                   className="btn btn-secondary auth-neu-btn btn-sm min-h-[40px] shrink-0"
                                 >
@@ -1661,6 +1664,7 @@ export function DasPage({ abaInicial = null }) {
                                   href={cfg.links.pgmei}
                                   target="_blank"
                                   rel="noopener noreferrer"
+                                  data-tour="das-acao-pgmei"
                                   onClick={() => setAbriuPgmei(true)}
                                   className="btn btn-secondary auth-neu-btn btn-sm min-h-[40px] shrink-0"
                                 >
@@ -1724,7 +1728,10 @@ export function DasPage({ abaInicial = null }) {
                       )}
 
                       {/* Histórico do ano: tabela no desktop/tablet e lista de cartões no celular */}
-                      <section className="card auth-neu-card p-5 sm:p-6 space-y-4">
+                      <section
+                        data-tour="das-historico-meses"
+                        className="card auth-neu-card p-5 sm:p-6 space-y-4"
+                      >
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                           <div>
                             <h2 className="text-card font-semibold text-ink">

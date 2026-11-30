@@ -146,25 +146,10 @@ export function ProvisionalNote({ children = 'Texto provisório — sujeito à v
   );
 }
 
-/** Janela modal com vidro fosco, trava de scroll no fundo e fechamento por Esc. */
-export function Modal({ open, onClose, title, subtitle, children, maxWidth = 'max-w-lg' }) {
-  const prefersReducedMotion = useReducedMotion();
-  const dialogRef = useRef(null);
-
+/** Bloqueia a rolagem do documento enquanto um modal ou drawer estiver aberto, compensando a barra lateral. */
+function useLockBodyScroll(active) {
   useEffect(() => {
-    if (!open) return;
-    const onKey = (e) => { if (e.key === 'Escape') onClose?.(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
-
-  useEffect(() => {
-    if (!open) return;
-    const previouslyFocused = document.activeElement;
-    const raf = window.requestAnimationFrame(() => {
-      dialogRef.current?.focus({ preventScroll: true });
-    });
-
+    if (!active) return undefined;
     const html = document.documentElement;
     const body = document.body;
     const prevHtmlOverflow = html.style.overflow;
@@ -180,10 +165,36 @@ export function Modal({ open, onClose, title, subtitle, children, maxWidth = 'ma
     }
 
     return () => {
-      window.cancelAnimationFrame(raf);
       html.style.overflow = prevHtmlOverflow;
       body.style.overflow = prevBodyOverflow;
       body.style.paddingRight = prevBodyPaddingRight;
+    };
+  }, [active]);
+}
+
+/** Janela modal com vidro fosco, trava de scroll no fundo e fechamento por Esc. */
+export function Modal({ open, onClose, title, subtitle, children, maxWidth = 'max-w-lg' }) {
+  const prefersReducedMotion = useReducedMotion();
+  const dialogRef = useRef(null);
+
+  useLockBodyScroll(open);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e) => { if (e.key === 'Escape') onClose?.(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
+  useEffect(() => {
+    if (!open) return;
+    const previouslyFocused = document.activeElement;
+    const raf = window.requestAnimationFrame(() => {
+      dialogRef.current?.focus({ preventScroll: true });
+    });
+
+    return () => {
+      window.cancelAnimationFrame(raf);
       if (previouslyFocused && typeof previouslyFocused.focus === 'function') {
         previouslyFocused.focus({ preventScroll: true });
       }
@@ -247,12 +258,30 @@ export function Drawer({
   width = 'md:max-w-md',
 }) {
   const prefersReducedMotion = useReducedMotion();
+  const drawerCloseBtnRef = useRef(null);
+  const previousFocusRef = useRef(null);
+
+  useLockBodyScroll(open);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) return undefined;
+    previousFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const focusTimer = window.setTimeout(() => {
+      drawerCloseBtnRef.current?.focus({ preventScroll: true });
+    }, 30);
     const onKey = (e) => { if (e.key === 'Escape') onClose?.(); };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener('keydown', onKey);
+      const prev = previousFocusRef.current;
+      if (prev && prev.isConnected && typeof prev.focus === 'function') {
+        try {
+          prev.focus({ preventScroll: true });
+        } catch {}
+      }
+    };
   }, [open, onClose]);
 
   return (
@@ -291,6 +320,7 @@ export function Drawer({
                 </div>
               )}
               <button
+                ref={drawerCloseBtnRef}
                 type="button"
                 onClick={onClose}
                 aria-label="Fechar painel"
@@ -299,7 +329,7 @@ export function Drawer({
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto px-5 sm:px-6 pt-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] scroll-thin">
+            <div className="flex-1 overflow-y-auto overscroll-contain px-5 sm:px-6 pt-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] scroll-thin">
               {children}
             </div>
           </motion.div>

@@ -1240,6 +1240,7 @@ export function NotasPage({ forceFlow = false }) {
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
+            data-tour="notas-importar-xml"
             onClick={abrirImportarNota}
             className="btn btn-secondary"
           >
@@ -1249,6 +1250,7 @@ export function NotasPage({ forceFlow = false }) {
 
           <button
             type="button"
+            data-tour="notas-form-recibo"
             onClick={() => iniciarNovoRecibo()}
             className="btn btn-primary"
           >
@@ -1277,6 +1279,7 @@ export function NotasPage({ forceFlow = false }) {
               id={`notas-tab-${tab.id}`}
               type="button"
               role="tab"
+              data-tour={tab.id === 'guia' ? 'notas-aba-guia-nfse' : undefined}
               aria-selected={ativo}
               tabIndex={ativo ? 0 : -1}
               onClick={() => setAbaAtiva(tab.id)}
@@ -1322,7 +1325,10 @@ export function NotasPage({ forceFlow = false }) {
         <motion.div variants={rise} className="space-y-6">
           {/* Banner informativo */}
           {bannerVisivel && (
-            <div className="relative rounded-card border border-accent/30 bg-accent-soft/30 p-4 sm:p-5 flex items-start justify-between gap-4">
+            <div
+              data-tour="notas-diferenca-banner"
+              className="relative rounded-card border border-accent/30 bg-accent-soft/30 p-4 sm:p-5 flex items-start justify-between gap-4"
+            >
               <div className="flex items-start gap-3">
                 <Info className="w-5 h-5 text-accent shrink-0 mt-0.5" />
                 <div className="space-y-1">

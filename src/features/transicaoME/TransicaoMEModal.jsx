@@ -74,6 +74,7 @@ export const TransicaoMEModal = memo(function TransicaoMEModal({
   onClose,
   faturamentoAnual = 0,
   limiteAnual,
+  tourAba = null,
 }) {
   const prefersReducedMotion = useReducedMotion();
   const [aba, setAba] = useState("simular");
@@ -94,6 +95,27 @@ export const TransicaoMEModal = memo(function TransicaoMEModal({
     if (!isOpen) return;
     setValorInput(moneyInputFromNumber(Math.max(0, faturamentoAnual || 0)));
   }, [isOpen, faturamentoAnual]);
+
+  useEffect(() => {
+    if (isOpen && (tourAba === "simular" || tourAba === "passos")) {
+      setAba(tourAba);
+    }
+  }, [isOpen, tourAba]);
+
+  useEffect(() => {
+    const onTourControl = (event) => {
+      const detail = event?.detail;
+      if (!detail || detail.target !== "transicao-me") return;
+      if (
+        (detail.action === "set-tab" || detail.action === "open-modal") &&
+        (detail.aba === "simular" || detail.aba === "passos")
+      ) {
+        setAba(detail.aba);
+      }
+    };
+    window.addEventListener("norteia:tour-control", onTourControl);
+    return () => window.removeEventListener("norteia:tour-control", onTourControl);
+  }, []);
 
   const valorSimulado = useMemo(() => {
     const parsed = parseBRNumber(valorInput);
@@ -207,7 +229,10 @@ export const TransicaoMEModal = memo(function TransicaoMEModal({
               className="space-y-4"
             >
               {/* Campo editável pré-preenchido */}
-              <div className="rounded-ctl bg-sunken/55 border border-line/70 p-4 space-y-2.5">
+              <div
+                data-tour="transicao-modal-input"
+                className="rounded-ctl bg-sunken/55 border border-line/70 p-4 space-y-2.5"
+              >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <label
                     htmlFor="simulador-faturamento-anual"
@@ -260,6 +285,7 @@ export const TransicaoMEModal = memo(function TransicaoMEModal({
 
               {/* Card de diagnóstico dinâmico (3 faixas) */}
               <div
+                data-tour="transicao-modal-diagnostico"
                 aria-live="polite"
                 className={`rounded-card border p-4 sm:p-5 space-y-3 transition-colors ${diagStyle.wrap}`}
               >
@@ -393,7 +419,10 @@ export const TransicaoMEModal = memo(function TransicaoMEModal({
               className="space-y-5"
             >
               {/* Checklist interativo no topo para leitura imediata (scroll único, agrupado em 2 fases) */}
-              <div className="space-y-3.5">
+              <div
+                data-tour="transicao-modal-checklist"
+                className="space-y-3.5"
+              >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-body font-semibold text-ink">
                     Checklist de transição
@@ -486,7 +515,10 @@ export const TransicaoMEModal = memo(function TransicaoMEModal({
               </div>
 
               {/* Aviso importante sutil com atalho direto para /contadores */}
-              <div className="rounded-ctl bg-sunken/70 border border-line p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div
+                data-tour="transicao-modal-contador"
+                className="rounded-ctl bg-sunken/70 border border-line p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
                 <div className="flex items-start gap-3">
                   <Scale
                     className="w-4 h-4 text-accent shrink-0 mt-0.5"

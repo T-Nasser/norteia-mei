@@ -273,24 +273,26 @@ export function DeclaracaoPage({ embedded = false }) {
       </div>
 
       {/* Faixa de situação */}
-      <Banner
-        tone={bannerTone}
-        title={bannerTitle}
-        action={
-          <button
-            type="button"
-            onClick={baixarCalendario}
-            className="btn btn-secondary auth-neu-btn btn-sm min-h-[40px]"
-          >
-            <Calendar className="w-4 h-4 text-accent" aria-hidden="true" />
-            <span>Lembrar no calendário</span>
-          </button>
-        }
-      >
-        {diasRestantes < 0 && !enviada
-          ? 'Você ainda pode transmitir a declaração pelo portal oficial do Simples Nacional com multa mínima por atraso.'
-          : 'A declaração anual é obrigatória mesmo que você não tenha faturado no ano.'}
-      </Banner>
+      <div data-tour="dasn-prazo-oficial">
+        <Banner
+          tone={bannerTone}
+          title={bannerTitle}
+          action={
+            <button
+              type="button"
+              onClick={baixarCalendario}
+              className="btn btn-secondary auth-neu-btn btn-sm min-h-[40px]"
+            >
+              <Calendar className="w-4 h-4 text-accent" aria-hidden="true" />
+              <span>Lembrar no calendário</span>
+            </button>
+          }
+        >
+          {diasRestantes < 0 && !enviada
+            ? 'Você ainda pode transmitir a declaração pelo portal oficial do Simples Nacional com multa mínima por atraso.'
+            : 'A declaração anual é obrigatória mesmo que você não tenha faturado no ano.'}
+        </Banner>
+      </div>
 
       {/* Os 4 passos da preparação guiada */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
@@ -338,7 +340,10 @@ export function DeclaracaoPage({ embedded = false }) {
         </section>
 
         {/* Passo 2: Resumo para declarar */}
-        <section className="card auth-neu-card p-5 sm:p-6 flex flex-col justify-between gap-4">
+        <section
+          data-tour="dasn-resumo-somado"
+          className="card auth-neu-card p-5 sm:p-6 flex flex-col justify-between gap-4"
+        >
           <div className="space-y-2">
             <span className="inline-flex items-center gap-1.5 label-caps text-accent">
               {(enviada || resumoCopiadoUmaVez) && <Check className="w-3.5 h-3.5 text-pos" aria-hidden="true" />}

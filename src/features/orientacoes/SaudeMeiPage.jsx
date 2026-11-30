@@ -183,7 +183,10 @@ export function SaudeMeiPage({ embedded = false, onAbrirObrigacao = null }) {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Checklist do mês (5 colunas) */}
-        <section className="lg:col-span-5 card auth-neu-card p-5 sm:p-6 space-y-4">
+        <section
+          data-tour="saude-checklist-mei"
+          className="lg:col-span-5 card auth-neu-card p-5 sm:p-6 space-y-4"
+        >
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <h3 className="text-card font-semibold text-ink">Checklist de {fmtCompetencia(mk)}</h3>

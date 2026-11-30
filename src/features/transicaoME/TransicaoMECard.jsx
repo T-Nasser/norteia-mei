@@ -54,6 +54,7 @@ export const TransicaoMECard = memo(function TransicaoMECard({
   if (!desbloqueado) {
     return (
       <section
+        data-tour="transicao-card-root"
         aria-label="Orientação para transição de MEI para ME (bloqueada)"
         className="card auth-neu-card p-4 md:p-5 flex flex-col justify-between gap-3 border-line/80 bg-surface/75"
       >
@@ -84,23 +85,27 @@ export const TransicaoMECard = memo(function TransicaoMECard({
         </div>
 
         {/* Desbloqueio manual discreto */}
-        <ManualUnlockCheckbox
-          checked={manualUnlock}
-          onChange={setManualUnlock}
-          borderClass="border-line/60"
-          label="Preciso virar ME por outro motivo (ex: sócio, 2º funcionário ou atividade)"
-        />
+        <div data-tour="transicao-unlock-check">
+          <ManualUnlockCheckbox
+            checked={manualUnlock}
+            onChange={setManualUnlock}
+            borderClass="border-line/60"
+            label="Preciso virar ME por outro motivo (ex: sócio, 2º funcionário ou atividade)"
+          />
+        </div>
       </section>
     );
   }
 
   return (
     <section
+      data-tour="transicao-card-root"
       aria-label="Orientação para transição de MEI para ME"
       className="card auth-neu-card p-4 md:p-5 flex flex-col justify-between gap-3 border-warn/45 bg-warn-soft/35 dark:bg-warn-soft/20"
     >
       <button
         type="button"
+        data-tour="transicao-abrir-modal"
         onClick={onOpenModal}
         className="w-full text-left space-y-2 rounded-ctl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 group"
       >

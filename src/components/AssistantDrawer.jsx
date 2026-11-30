@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, ArrowRight, MessageSquare, ChevronLeft } from 'lucide-react';
+import { Search, ArrowRight, MessageSquare, ChevronLeft, Compass } from 'lucide-react';
 import { Drawer, ProvisionalNote } from './ui';
 import { useUI } from './UIContext';
 import { useStore } from '@/data/store';
 import { PERGUNTAS } from '@/data/assistente';
 import { normalize } from '@/lib/format';
+import { useMissions } from '@/features/missoes/MissionsContext';
 
 /**
  * Assistente guiado (seção 8.10): perguntas frequentes e fluxos prontos, sem inteligência artificial.
@@ -13,6 +14,7 @@ import { normalize } from '@/lib/format';
  */
 export function AssistantDrawer() {
   const { assistenteAberto, fecharAssistente } = useUI();
+  const { startMission } = useMissions() || {};
   const { data } = useStore();
   const [busca, setBusca] = useState('');
   const [selecionadaId, setSelecionadaId] = useState(null);
@@ -87,12 +89,27 @@ export function AssistantDrawer() {
             <h3 className="text-card font-semibold text-ink">{selecionada.pergunta}</h3>
             <p className="text-body text-ink2 leading-relaxed">{selecionada.resposta}</p>
             {selecionada.provisorio && <ProvisionalNote />}
-            {selecionada.acao && (
-              <div className="pt-1">
-                <button type="button" onClick={() => irPara(selecionada.acao.to)} className="btn btn-primary w-full">
-                  <span>{selecionada.acao.label}</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
+            {(selecionada.acao || selecionada.missaoId) && (
+              <div className="pt-1 space-y-2">
+                {selecionada.acao && (
+                  <button type="button" onClick={() => irPara(selecionada.acao.to)} className="btn btn-primary w-full">
+                    <span>{selecionada.acao.label}</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                )}
+                {selecionada.missaoId && startMission && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      fecharAssistente();
+                      startMission(selecionada.missaoId);
+                    }}
+                    className="btn btn-secondary auth-neu-btn w-full min-h-[42px]"
+                  >
+                    <Compass className="w-4 h-4 text-accent" aria-hidden="true" />
+                    <span>Aprender na prática (Iniciar missão)</span>
+                  </button>
+                )}
               </div>
             )}
           </div>
