@@ -540,6 +540,15 @@ export function LandingPanoramicFooter({
                     Recursos
                   </button>
                 </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => rolarParaSecao("secao-missoes")}
+                    className="min-h-[40px] py-1.5 inline-flex items-center hover:text-ink transition-colors text-left"
+                  >
+                    Modo de Missões
+                  </button>
+                </li>
               </ul>
             </div>
 

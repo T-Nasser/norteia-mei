@@ -7,6 +7,7 @@ const HUD_SECOES = [
   { id: "bussola", targetId: "hero-compass-stage", label: "Bússola" },
   { id: "tradutor", targetId: "secao-tradutor", label: "Tradutor" },
   { id: "simulador", targetId: "secao-simulador", label: "Simulador" },
+  { id: "missoes", targetId: "secao-missoes", label: "Missões" },
 ];
 
 const RULER_MARKS = [
@@ -64,29 +65,48 @@ export function CompassScrollHud({ heroScrollProgress, prefersReducedMotion, ocu
     if (typeof window === "undefined" || typeof IntersectionObserver === "undefined") {
       return undefined;
     }
-    const elements = HUD_SECOES.map((s) => document.getElementById(s.targetId)).filter(
-      Boolean,
-    );
-    if (elements.length === 0) return undefined;
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((e) => e.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
-        if (visible.length > 0) {
-          const found = HUD_SECOES.find((s) => s.targetId === visible[0].target.id);
-          if (found) setSecaoAtiva(found.id);
+    let io = null;
+    const conectarObservador = () => {
+      const elements = HUD_SECOES.map((s) => document.getElementById(s.targetId)).filter(
+        Boolean,
+      );
+      if (elements.length === 0) return false;
+      io?.disconnect();
+      io = new IntersectionObserver(
+        (entries) => {
+          const visible = entries
+            .filter((e) => e.isIntersecting)
+            .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
+          if (visible.length > 0) {
+            const found = HUD_SECOES.find((s) => s.targetId === visible[0].target.id);
+            if (found) setSecaoAtiva(found.id);
+          }
+        },
+        {
+          rootMargin: "-28% 0px -52% 0px",
+          threshold: [0, 0.2, 0.5],
+        },
+      );
+      elements.forEach((el) => io.observe(el));
+      return elements.length === HUD_SECOES.length;
+    };
+
+    const todosConectados = conectarObservador();
+    let mo = null;
+    if (!todosConectados && typeof MutationObserver !== "undefined") {
+      mo = new MutationObserver(() => {
+        if (conectarObservador()) {
+          mo?.disconnect();
         }
-      },
-      {
-        rootMargin: "-28% 0px -52% 0px",
-        threshold: [0, 0.2, 0.5],
-      },
-    );
+      });
+      mo.observe(document.body, { childList: true, subtree: true });
+    }
 
-    elements.forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
+    return () => {
+      io?.disconnect();
+      mo?.disconnect();
+    };
   }, []);
 
   const irParaSecao = (targetId) => {

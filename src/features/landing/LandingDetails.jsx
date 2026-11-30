@@ -11,18 +11,22 @@ import {
   ArrowRight,
   Calculator,
   CalendarCheck2,
+  CheckCircle2,
   Compass,
   FileText,
   HardDrive,
   LogIn,
+  Play,
   Receipt,
   ShieldCheck,
   Sparkles,
+  Timer,
   UserPlus,
   Wallet,
 } from "lucide-react";
 import { StatusChip } from "@/components/ui";
 import { fiscalConfig, FORMAS_PAGAMENTO_RECEITA } from "@/data/fiscalConfig";
+import { getSampleMissionsForLanding } from "@/data/missions";
 import {
   EXEMPLOS_PRECO_CERTO,
   avaliarPrecoCobradoHoje,
@@ -187,6 +191,8 @@ const BANCADA_TABS = [
   { id: "balcao", label: "Recibo & Extrato", Icon: Receipt },
 ];
 
+const MISSOES_AMOSTRA = getSampleMissionsForLanding();
+
 function getInitialPriceForExample(key, lucro = 20) {
   const calc = calcularPrecoCerto({ ...EXEMPLOS_PRECO_CERTO[key], lucro });
   return Math.max(1, Math.floor(calc.precoMinimo * 0.9 * 2) / 2);
@@ -251,6 +257,7 @@ export function LandingDetails({
   const manifestoRef = useRef(null);
   const tradutorRef = useRef(null);
   const faixa2Ref = useRef(null);
+  const missoesRef = useRef(null);
   const compromissosRef = useRef(null);
   const faixa4Ref = useRef(null);
 
@@ -335,6 +342,28 @@ export function LandingDetails({
     prefersReducedMotion ? [0, 0, 0, 0] : [30, 0, 0, -22],
   );
 
+  const { scrollYProgress: missoesRaw } = useScroll({
+    target: missoesRef,
+    offset: ["start end", "end start"],
+  });
+  const missoesSmooth = useSpring(missoesRaw, PARALLAX_SPRING);
+  const missoesIntroLayer = useBidirectionalLayer(
+    missoesSmooth,
+    prefersReducedMotion,
+    { enterY: 50, exitY: -32, minOpacity: 0.28 },
+  );
+  const missoesCardLayer = useBidirectionalLayer(
+    missoesSmooth,
+    prefersReducedMotion,
+    {
+      enterY: 76,
+      exitY: -44,
+      enterScale: 0.965,
+      exitScale: 0.975,
+      minOpacity: 0.28,
+    },
+  );
+
   const { scrollYProgress: compromissosRaw } = useScroll({
     target: compromissosRef,
     offset: ["start end", "end start"],
@@ -392,6 +421,13 @@ export function LandingDetails({
 
   // Faixa 1 — Tradutor de siglas
   const [siglaAtivaId, setSiglaAtivaId] = useState("das");
+
+  // Faixa 3 — Prévia interativa do Modo de Missões
+  const [missaoAmostraId, setMissaoAmostraId] = useState(
+    MISSOES_AMOSTRA[0]?.id || "guia-das",
+  );
+  const missaoAmostraAtiva =
+    MISSOES_AMOSTRA.find((m) => m.id === missaoAmostraId) || MISSOES_AMOSTRA[0];
 
   // Faixa 2 — Aba principal da bancada ao vivo (sincronizável pela Bússola, com fallback seguro)
   const [abaBancadaInterna, setAbaBancadaInterna] = useState("preco");
@@ -1772,6 +1808,214 @@ export function LandingDetails({
                     </motion.div>
                   )}
                 </AnimatePresence>
+              </motion.div>
+            </div>
+          </section>
+
+          {/* =================================================================
+              FAIXA 3: MODO DE MISSÕES (APRENDIZADO GUIADO SOB DEMANDA)
+             ================================================================= */}
+          <section
+            id="secao-missoes"
+            ref={missoesRef}
+            aria-labelledby="titulo-missoes"
+            className="mobile-snap-section scroll-mt-20 pt-8 sm:pt-16 lg:pt-20 border-t border-line grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start"
+          >
+            <motion.div
+              style={missoesIntroLayer}
+              className="lg:col-span-5 space-y-5 will-change-transform"
+            >
+              <div className="space-y-3">
+                <StatusChip tone="info" icon={Compass}>
+                  Modo de Missões
+                </StatusChip>
+                <h2
+                  id="titulo-missoes"
+                  className="text-[24px] sm:text-[32px] leading-[1.16] font-semibold text-ink tracking-tight"
+                >
+                  Novo no CNPJ? Aprenda fazendo, uma missão por vez.
+                </h2>
+                <p className="text-body sm:text-[15.5px] leading-relaxed text-ink2">
+                  Quem nunca mexeu com Receita Federal ou sistema financeiro não
+                  precisa adivinhar onde clicar. Você escolhe o que quer aprender
+                  e a tela destaca cada botão na prática, traduzindo o porquê de
+                  cada obrigação.
+                </p>
+              </div>
+
+              <ul className="space-y-3 pt-2 border-t border-line/80 text-aux sm:text-body text-ink2">
+                <li className="flex items-start gap-2.5">
+                  <Timer
+                    className="w-4 h-4 text-accent shrink-0 mt-1"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    <strong className="text-ink font-semibold num">
+                      7 missões curtas (1 a 2 min):
+                    </strong>{" "}
+                    sem tutoriais intermináveis logo na entrada.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <ShieldCheck
+                    className="w-4 h-4 text-pos shrink-0 mt-1"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    <strong className="text-ink font-semibold">
+                      Zero risco de errar:
+                    </strong>{" "}
+                    usa seus dados reais apenas como leitura (ou valores de
+                    exemplo se ainda estiver começando).
+                  </span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <Compass
+                    className="w-4 h-4 text-accent shrink-0 mt-1"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    <strong className="text-ink font-semibold">
+                      Sempre à mão:
+                    </strong>{" "}
+                    reabra quando quiser pelo painel ou continue de onde parou.
+                  </span>
+                </li>
+              </ul>
+            </motion.div>
+
+            <div className="lg:col-span-7 relative">
+              <AmbientLightSpot
+                tone="accent"
+                className="-top-10 -right-10 w-80 h-80 opacity-85"
+              />
+              <AmbientLightSpot
+                tone="pos"
+                className="-bottom-10 -left-10 w-72 h-72 opacity-75"
+              />
+              <motion.div
+                style={missoesCardLayer}
+                className="card relative z-10 bg-surface/85 dark:bg-surface/75 backdrop-blur-md p-5 sm:p-6 space-y-5 will-change-transform"
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-line">
+                  <div>
+                    <h3 className="text-card font-semibold text-ink">
+                      Espie como funciona na tela
+                    </h3>
+                    <p className="text-aux text-ink3">
+                      Toque em uma missão de amostra para ver os passos guiados.
+                    </p>
+                  </div>
+                  <span className="num text-[11px] font-semibold px-2.5 py-1 rounded-full bg-accent-soft text-accent self-start sm:self-center">
+                    Trilha guiada · 7 missões
+                  </span>
+                </div>
+
+                {/* Seletor de missões de amostra */}
+                <div
+                  role="tablist"
+                  aria-label="Amostras do Modo de Missões"
+                  className="grid grid-cols-1 sm:grid-cols-3 gap-2"
+                >
+                  {MISSOES_AMOSTRA.map((m) => {
+                    const ativo = m.id === missaoAmostraAtiva.id;
+                    return (
+                      <button
+                        key={m.id}
+                        id={`tab-missao-landing-${m.id}`}
+                        type="button"
+                        role="tab"
+                        aria-selected={ativo}
+                        aria-controls="painel-missao-landing"
+                        tabIndex={ativo ? 0 : -1}
+                        onClick={() => setMissaoAmostraId(m.id)}
+                        onKeyDown={(e) =>
+                          handleTabKeyDown(
+                            e,
+                            MISSOES_AMOSTRA,
+                            missaoAmostraAtiva.id,
+                            setMissaoAmostraId,
+                            "tab-missao-landing",
+                          )
+                        }
+                        className={`min-h-[44px] px-3 py-2 rounded-ctl border text-aux font-medium text-left sm:text-center transition-colors ${
+                          ativo
+                            ? "bg-accent-soft border-accent/50 text-accent font-semibold"
+                            : "bg-sunken/60 border-line text-ink2 hover:text-ink"
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Painel da missão selecionada */}
+                <div
+                  id="painel-missao-landing"
+                  role="tabpanel"
+                  aria-labelledby={`tab-missao-landing-${missaoAmostraAtiva.id}`}
+                  className="rounded-ctl bg-sunken/45 border border-line p-4 sm:p-5 space-y-4"
+                >
+                  <AnimatePresence mode="wait" initial={false}>
+                    <motion.div
+                      key={missaoAmostraAtiva.id}
+                      initial={
+                        prefersReducedMotion ? false : { opacity: 0, y: 6 }
+                      }
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={
+                        prefersReducedMotion ? undefined : { opacity: 0, y: -4 }
+                      }
+                      transition={{ duration: dur.fast, ease }}
+                      className="space-y-4"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <span className="text-[11px] font-medium text-ink3 num">
+                            {missaoAmostraAtiva.categoria} ·{" "}
+                            {missaoAmostraAtiva.tempo}
+                          </span>
+                          <h4 className="text-body sm:text-card font-semibold text-ink">
+                            {missaoAmostraAtiva.titulo}
+                          </h4>
+                        </div>
+                        <StatusChip tone="pos" icon={CheckCircle2}>
+                          Passo a passo visual
+                        </StatusChip>
+                      </div>
+
+                      <ol className="space-y-2.5">
+                        {missaoAmostraAtiva.passos.map((passoTexto, idx) => (
+                          <li
+                            key={passoTexto}
+                            className="rounded-ctl bg-surface border border-line/80 px-3.5 py-2.5 flex items-start gap-3 text-aux sm:text-body text-ink2"
+                          >
+                            <span className="w-6 h-6 rounded-full bg-accent-soft text-accent text-aux font-semibold inline-flex items-center justify-center shrink-0 num mt-0.5">
+                              {idx + 1}
+                            </span>
+                            <span className="leading-snug">{passoTexto}</span>
+                          </li>
+                        ))}
+                      </ol>
+                    </motion.div>
+                  </AnimatePresence>
+                </div>
+
+                <div className="pt-2 border-t border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <p className="text-aux text-ink3">
+                    Abra o modo demonstração com o Menu de Missões já pronto
+                    para testar.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => onAbrirDemo("/?missoes=1")}
+                    className="btn btn-primary min-h-[44px] self-start sm:self-auto shrink-0"
+                  >
+                    <Play className="w-4 h-4" aria-hidden="true" />
+                    <span>Experimentar Missões</span>
+                  </button>
+                </div>
               </motion.div>
             </div>
           </section>
