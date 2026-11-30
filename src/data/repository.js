@@ -19,7 +19,42 @@ const LS = {
   precoCertoNovoVisto: 'norteia:preco-certo-novo-visto',
   precoCertoBannerOcultoAte: 'norteia:preco-certo-banner-oculto-ate',
   precoCertoRascunho: 'norteia:preco-certo-rascunho',
+  missoesPrefix: 'norteia:missoes:',
 };
+
+const MISSOES_ESTADO_PADRAO = {
+  version: 1,
+  preferences: {
+    welcomeSeen: false,
+    welcomeChoice: 'pending', // 'pending' | 'accepted' | 'declined'
+    welcomeRespondedAt: null,
+    discoveryCalloutSeen: false,
+    celebratedTotal: 0,
+  },
+  missions: {},
+};
+
+function chaveMissoes(sessao) {
+  if (sessao?.modo === 'real') {
+    const conta = String(sessao?.email || 'conta').trim().toLowerCase() || 'conta';
+    return `${LS.missoesPrefix}real:${conta}`;
+  }
+  return `${LS.missoesPrefix}demo`;
+}
+
+function normalizarEstadoMissoes(raw) {
+  const base = raw && typeof raw === 'object' ? raw : {};
+  const prefs = base.preferences && typeof base.preferences === 'object' ? base.preferences : {};
+  const missions = base.missions && typeof base.missions === 'object' ? base.missions : {};
+  return {
+    version: 1,
+    preferences: {
+      ...MISSOES_ESTADO_PADRAO.preferences,
+      ...prefs,
+    },
+    missions: { ...missions },
+  };
+}
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const simularErro = () => typeof location !== 'undefined' && new URLSearchParams(location.search).has('simularErro');
@@ -148,11 +183,69 @@ export const repository = {
     localStorage.setItem(LS.uso, JSON.stringify(u));
   },
 
+  /* ---------------------------- Modo de Missões ----------------------------
+   * Etapa 1: salvo no localStorage por escopo (demo vs. conta real).
+   * Etapa 2 (futuro Banco de Dados): quando o banco for criado, estas informações
+   * (decisão do convite único, aviso de descoberta e progresso por missão) deverão
+   * ser salvas diretamente no banco de dados da conta autenticada sem alterar as telas.
+   * ------------------------------------------------------------------------ */
+  getMissoesEstado(sessao) {
+    try {
+      const raw = localStorage.getItem(chaveMissoes(sessao));
+      return normalizarEstadoMissoes(raw ? JSON.parse(raw) : null);
+    } catch {
+      return normalizarEstadoMissoes(null);
+    }
+  },
+  salvarPreferenciasMissoes(sessao, patch = {}) {
+    const atual = repository.getMissoesEstado(sessao);
+    const proximo = {
+      ...atual,
+      preferences: {
+        ...atual.preferences,
+        ...patch,
+      },
+    };
+    try {
+      localStorage.setItem(chaveMissoes(sessao), JSON.stringify(proximo));
+    } catch {}
+    return proximo;
+  },
+  salvarProgressoMissao(sessao, missaoId, patch = {}) {
+    const atual = repository.getMissoesEstado(sessao);
+    const anteriorMissao = atual.missions?.[missaoId] || {
+      status: 'not_started',
+      lastStep: 0,
+      totalSteps: 4,
+      completedCount: 0,
+      completedAt: null,
+      updatedAt: null,
+    };
+    const proximo = {
+      ...atual,
+      missions: {
+        ...atual.missions,
+        [missaoId]: {
+          ...anteriorMissao,
+          ...patch,
+          updatedAt: new Date().toISOString(),
+        },
+      },
+    };
+    try {
+      localStorage.setItem(chaveMissoes(sessao), JSON.stringify(proximo));
+    } catch {}
+    return proximo;
+  },
+
   /* ----------------------------- Apagar tudo ------------------------------ */
   async apagarTudo() {
     const all = await keys();
     await Promise.all(all.filter((k) => String(k).startsWith('norteia:')).map((k) => del(k)));
-    Object.values(LS).forEach((k) => { if (k !== LS.tema) localStorage.removeItem(k); });
+    Object.values(LS).forEach((k) => { if (k !== LS.tema && k !== LS.missoesPrefix) localStorage.removeItem(k); });
+    Object.keys(localStorage)
+      .filter((k) => k.startsWith(LS.missoesPrefix))
+      .forEach((k) => localStorage.removeItem(k));
   },
 };
 
