@@ -1080,7 +1080,7 @@ export function PrecoCertoPage() {
   }, [resultado.cenariosPagamento]);
 
   return (
-    <div className="space-y-6 pb-[calc(9.5rem+env(safe-area-inset-bottom))] lg:pb-6">
+    <div className="space-y-6 pb-4 lg:pb-6">
       {/* =====================================================================
           CABEÇALHO + SELETOR SEGMENTADO (Calcular | Meus preços)
          ===================================================================== */}

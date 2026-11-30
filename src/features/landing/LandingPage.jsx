@@ -44,6 +44,7 @@ import {
 } from "@/features/precoCerto/calcPrecoCerto";
 import { money } from "@/lib/format";
 import { dur, ease } from "@/lib/motion";
+import { buildAuthUrl, sanitizeRedirectPath } from "@/lib/redirect";
 import { HeroAuroraBackdrop } from "./HeroAuroraBackdrop";
 import { CompassScrollHud } from "./CompassScrollHud";
 
@@ -516,7 +517,7 @@ function CardinalPillarCard({
  * rolagem em paralaxe e introdução dinâmica às funcionalidades do sistema.
  */
 export function LandingPage() {
-  const { verDemonstracao } = useStore();
+  const { sessao } = useStore();
   const { toast } = useToast();
   const navigate = useNavigate();
   const prefersReducedMotion = useReducedMotion();
@@ -1019,13 +1020,11 @@ export function LandingPage() {
   };
 
   const abrirDemo = (destino = "/") => {
-    verDemonstracao();
-    toast(
-      destino === "/preco-certo"
-        ? "Você está explorando o Preço Certo com dados de exemplo."
-        : "Você está explorando o painel com dados de exemplo.",
-    );
-    navigate(destino);
+    if (sessao?.logado && sessao?.onboardingConcluido) {
+      navigate(sanitizeRedirectPath(destino));
+      return;
+    }
+    navigate(buildAuthUrl(destino));
   };
 
   const rolarParaConteudo = (e) => {

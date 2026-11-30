@@ -9,6 +9,7 @@ import { MissionsProvider, useMissions } from './features/missoes/MissionsContex
 import { ScreenStatus } from './components/ui';
 import { LandingPage } from './features/landing/LandingPage';
 import { pageVariants } from './lib/motion';
+import { buildAuthUrl, isProtectedAppPath } from './lib/redirect';
 
 const Layout = lazy(() => import('./components/Layout').then((m) => ({ default: m.Layout })));
 const SearchDialog = lazy(() => import('./components/SearchDialog').then((m) => ({ default: m.SearchDialog })));
@@ -77,6 +78,17 @@ function PageFrame({ children }) {
   );
 }
 
+function UnauthenticatedFallback({ emOnboarding }) {
+  const location = useLocation();
+  if (emOnboarding) {
+    return <Navigate to="/entrar" replace />;
+  }
+  if (isProtectedAppPath(location.pathname)) {
+    return <Navigate to={buildAuthUrl(`${location.pathname}${location.search}`)} replace />;
+  }
+  return <Navigate to="/" replace />;
+}
+
 function AppRoutes() {
   const { sessao, status, erro, recarregar } = useStore();
   const autenticado = sessao?.logado && sessao?.onboardingConcluido;
@@ -92,7 +104,7 @@ function AppRoutes() {
           />
           <Route path="/entrar" element={<AuthPage />} />
           <Route path="/apresentacao" element={<LandingPage />} />
-          <Route path="*" element={<Navigate to={emOnboarding ? '/entrar' : '/'} replace />} />
+          <Route path="*" element={<UnauthenticatedFallback emOnboarding={emOnboarding} />} />
         </Routes>
       </Suspense>
     );

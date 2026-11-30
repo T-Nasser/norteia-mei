@@ -14,6 +14,12 @@ import { todayISO } from '@/lib/dates';
 import { ATIVIDADES } from '@/data/fiscalConfig';
 import { DEMO_COMPANY } from '@/data/mock';
 import { ease, dur } from '@/lib/motion';
+import {
+  consumePostLoginRedirect,
+  describeRedirectTarget,
+  readPostLoginRedirect,
+  savePostLoginRedirect,
+} from '@/lib/redirect';
 
 // Ative para `true` (ou defina VITE_ENABLE_GOOGLE_AUTH=true) quando a autenticação OAuth do backend for integrada.
 const ENABLE_GOOGLE_AUTH = import.meta.env.VITE_ENABLE_GOOGLE_AUTH === 'true';
@@ -71,6 +77,15 @@ export function AuthPage() {
   const location = useLocation();
 
   const emOnboarding = sessao?.logado && !sessao?.onboardingConcluido;
+  const destinoPosLogin = readPostLoginRedirect(location.search);
+  const destinoLabel = describeRedirectTarget(destinoPosLogin);
+
+  useEffect(() => {
+    const paramRedirect = new URLSearchParams(location.search).get('redirect');
+    if (paramRedirect) {
+      savePostLoginRedirect(paramRedirect);
+    }
+  }, [location.search]);
 
   const [aba, setAba] = useState(() => {
     const param = new URLSearchParams(location.search).get('aba');
@@ -183,8 +198,9 @@ export function AuthPage() {
         // Ignora falha de gravação em contexto restrito
       }
       entrar(email.trim(), { manterConectado });
+      const destino = consumePostLoginRedirect(location.search);
       toast('Bem-vindo de volta ao Norteia MEI.');
-      navigate('/');
+      navigate(destino, { replace: true });
     }
   };
 
@@ -285,17 +301,19 @@ export function AuthPage() {
         },
         modoEscolhido,
       );
+      const destino = consumePostLoginRedirect(location.search);
       toast('Tudo pronto! Bem-vindo ao Norteia MEI.');
-      navigate('/');
+      navigate(destino, { replace: true });
     } finally {
       setCarregando(false);
     }
   };
 
   const abrirDemoDireto = () => {
+    const destino = consumePostLoginRedirect(location.search);
     verDemonstracao();
     toast('Você está explorando com dados de exemplo.');
-    navigate('/');
+    navigate(destino, { replace: true });
   };
 
   return (
@@ -407,6 +425,15 @@ export function AuthPage() {
                   </div>
 
                   <div id="auth-tabpanel" role="tabpanel" aria-labelledby={`auth-tab-${aba}`} className="space-y-3.5">
+                    {destinoLabel && (
+                      <div className="rounded-ctl bg-accent-soft/65 border border-accent/25 px-3 py-2 text-[12.5px] text-ink2 flex items-center gap-2">
+                        <Sparkles className="w-3.5 h-3.5 text-accent shrink-0" aria-hidden="true" />
+                        <span>
+                          Entre para abrir <strong className="text-ink font-semibold">{destinoLabel}</strong>.
+                        </span>
+                      </div>
+                    )}
+
                     {/* Título contextual animado */}
                     <AnimatePresence mode="wait">
                       <motion.div

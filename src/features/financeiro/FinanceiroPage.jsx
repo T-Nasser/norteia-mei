@@ -389,12 +389,16 @@ export function FinanceiroPage() {
     !mesesSelectLista.some((m) => m.key === periodoAtivo);
 
   return (
-    <div className="space-y-6">
-      {/* 1. Cabeçalho, Seletor Único de Período no Topo e Botões de Ação */}
-      <div className="space-y-4">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-3.5">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 flex-1 min-w-0">
-            <div className="min-w-0">
+    <div className="space-y-8 md:space-y-6 pb-[calc(rem+env(safe-area-inset-bottom))] md:pb-0">
+      {/* Topo compacto no mobile (Título + Período na mesma linha) e completo no desktop */}
+      <div className="space-y-3 md:space-y-4">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 md:gap-3.5">
+          <div className="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1 md:flex md:items-end md:justify-between md:gap-3 flex-1 min-w-0">
+            <h1 className="text-page font-semibold text-ink col-start-1 row-start-1 md:hidden">
+              Financeiro
+            </h1>
+
+            <div className="hidden md:block min-w-0">
               <h1 className="text-page font-semibold text-ink mt-0.5">
                 Financeiro
               </h1>
@@ -404,18 +408,19 @@ export function FinanceiroPage() {
               </p>
             </div>
 
-            <div className="flex items-center gap-2.5 w-full sm:w-auto shrink-0">
+            <div className="col-start-2 row-start-1 flex items-center gap-2 shrink-0">
               <label
                 htmlFor="fin-mes"
-                className="text-aux text-ink3 whitespace-nowrap"
+                className="hidden md:inline text-aux text-ink3 whitespace-nowrap"
               >
                 Período:
               </label>
               <select
                 id="fin-mes"
+                aria-label="Selecionar período financeiro"
                 value={periodoAtivo}
                 onChange={(e) => setPeriodoSel(e.target.value)}
-                className="input flex-1 sm:flex-none sm:w-52 min-h-[44px] num"
+                className="input rounded-full md:rounded-ctl w-auto max-w-[162px] sm:max-w-[200px] md:w-52 min-h-[38px] md:min-h-[44px] px-3.5 md:px-3 py-1.5 md:py-2 text-aux md:text-body font-medium num"
               >
                 {temMesCustomForaDaLista && (
                   <option value={periodoAtivo}>
@@ -431,6 +436,10 @@ export function FinanceiroPage() {
                 <option value="todos">Todo o histórico</option>
               </select>
             </div>
+
+            <p className="md:hidden col-span-2 row-start-2 text-aux text-ink2 leading-snug">
+              O que entrou, saiu e sobrou no período.
+            </p>
           </div>
 
           <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 w-full md:w-auto shrink-0">
@@ -440,7 +449,7 @@ export function FinanceiroPage() {
               whileHover={prefersReducedMotion ? undefined : { y: -1 }}
               whileTap={prefersReducedMotion ? undefined : { scale: 0.98 }}
               onClick={() => setImportarExtratoAberto(true)}
-              className="btn btn-secondary auth-neu-btn min-h-[44px] justify-center order-2 sm:order-1"
+              className="btn btn-secondary auth-neu-btn min-h-[44px] justify-center order-3 sm:order-1"
             >
               <Upload
                 className="w-4 h-4 text-accent shrink-0"
@@ -453,7 +462,7 @@ export function FinanceiroPage() {
               whileHover={prefersReducedMotion ? undefined : { y: -1 }}
               whileTap={prefersReducedMotion ? undefined : { scale: 0.98 }}
               onClick={() => abrirRegistrar("despesa")}
-              className="btn btn-secondary auth-neu-btn min-h-[44px] justify-center order-3 sm:order-2"
+              className="btn btn-secondary auth-neu-btn min-h-[44px] justify-center order-2 sm:order-2"
             >
               <Plus className="w-4 h-4 text-ink2 shrink-0" aria-hidden="true" />
               <span>Despesa</span>
@@ -473,87 +482,137 @@ export function FinanceiroPage() {
         </div>
       </div>
 
-      {/* 2. Faixa de KPIs Fixos (Mobile: 1 + 2 compacto; Desktop: 3 lado a lado) */}
-      <div
-        data-tour="fin-resumo-caixa"
-        className="grid grid-cols-2 md:grid-cols-3 gap-3 md:gap-4"
-      >
-        <motion.section
-          whileHover={prefersReducedMotion ? undefined : { y: -2 }}
-          transition={{ duration: prefersReducedMotion ? 0 : 0.16, ease }}
-          className="card auth-neu-card p-3.5 md:p-5 space-y-1 md:space-y-1.5 order-2 md:order-1"
-        >
-          <div className="flex items-center justify-between gap-1.5">
-            <p className="label-caps">
-              <span className="md:hidden">Entradas</span>
-              <span className="hidden md:inline">O que entrou</span>
-            </p>
-            <span className="w-6 h-6 md:w-7 md:h-7 rounded-ctl bg-pos-soft text-pos inline-flex items-center justify-center shrink-0">
-              <ArrowDownLeft
-                className="w-3.5 h-3.5 md:w-4 md:h-4"
-                aria-hidden="true"
-              />
-            </span>
-          </div>
-          <p className="text-[19px] sm:text-[24px] md:text-stat font-semibold text-pos leading-tight truncate">
-            <AnimatedNumber value={resumoPeriodo.entradas} format={money} />
-          </p>
-          <p className="text-aux text-ink3 num">
-            {resumoPeriodo.entradasCount}{" "}
-            {resumoPeriodo.entradasCount === 1 ? "receita" : "receitas"}
-          </p>
-        </motion.section>
+      {/* SEÇÃO 1 — RESUMO DO PERÍODO (Mobile: card unificado; Desktop: 3 cards lado a lado) */}
+      <section aria-label="Resumo do período" data-tour="fin-resumo-caixa">
+        <p className="md:hidden text-[11px] font-semibold uppercase tracking-wider text-ink3 mb-2.5">
+          Resumo do período
+        </p>
 
-        <motion.section
-          whileHover={prefersReducedMotion ? undefined : { y: -2 }}
-          transition={{ duration: prefersReducedMotion ? 0 : 0.16, ease }}
-          className="card auth-neu-card p-3.5 md:p-5 space-y-1 md:space-y-1.5 order-3 md:order-2"
-        >
-          <div className="flex items-center justify-between gap-1.5">
-            <p className="label-caps">
-              <span className="md:hidden">Saídas</span>
-              <span className="hidden md:inline">O que saiu</span>
+        {/* Card unificado no Mobile */}
+        <div className="md:hidden card auth-neu-card overflow-hidden">
+          <div className="p-4 space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="label-caps">O que sobrou (Resultado)</p>
+              <StatusChip tone={resumoPeriodo.resultado >= 0 ? "pos" : "risk"}>
+                {resumoPeriodo.resultado >= 0 ? "Positivo" : "Negativo"}
+              </StatusChip>
+            </div>
+            <p
+              className={`text-[26px] font-semibold leading-tight num ${
+                resumoPeriodo.resultado >= 0 ? "text-ink" : "text-risk"
+              }`}
+            >
+              <AnimatedNumber value={resumoPeriodo.resultado} format={money} />
             </p>
-            <span className="w-6 h-6 md:w-7 md:h-7 rounded-ctl bg-risk-soft text-risk inline-flex items-center justify-center shrink-0">
-              <ArrowUpRight
-                className="w-3.5 h-3.5 md:w-4 md:h-4"
-                aria-hidden="true"
-              />
-            </span>
+            <p className="text-aux text-ink3">Entradas menos saídas</p>
           </div>
-          <p className="text-[19px] sm:text-[24px] md:text-stat font-semibold text-ink leading-tight truncate">
-            <AnimatedNumber value={resumoPeriodo.saidas} format={money} />
-          </p>
-          <p className="text-aux text-ink3 num">
-            {resumoPeriodo.saidasCount}{" "}
-            {resumoPeriodo.saidasCount === 1 ? "despesa" : "despesas"}
-          </p>
-        </motion.section>
 
-        <motion.section
-          whileHover={prefersReducedMotion ? undefined : { y: -2 }}
-          transition={{ duration: prefersReducedMotion ? 0 : 0.16, ease }}
-          className="card auth-neu-card p-4 md:p-5 space-y-1.5 col-span-2 md:col-span-1 order-1 md:order-3"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <p className="label-caps">O que sobrou (Resultado)</p>
-            <StatusChip tone={resumoPeriodo.resultado >= 0 ? "pos" : "risk"}>
-              {resumoPeriodo.resultado >= 0 ? "Positivo" : "Negativo"}
-            </StatusChip>
+          <div className="border-t border-line/70 grid grid-cols-2 divide-x divide-line/70">
+            <div className="p-3.5 space-y-1 min-w-0">
+              <div className="flex items-center justify-between gap-1.5">
+                <p className="label-caps">Entradas</p>
+                <span className="w-6 h-6 rounded-ctl bg-pos-soft text-pos inline-flex items-center justify-center shrink-0">
+                  <ArrowDownLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                </span>
+              </div>
+              <p className="text-[18px] sm:text-[20px] font-semibold text-pos leading-tight truncate num">
+                <AnimatedNumber value={resumoPeriodo.entradas} format={money} />
+              </p>
+              <p className="text-aux text-ink3 num">
+                {resumoPeriodo.entradasCount}{" "}
+                {resumoPeriodo.entradasCount === 1 ? "receita" : "receitas"}
+              </p>
+            </div>
+
+            <div className="p-3.5 space-y-1 min-w-0">
+              <div className="flex items-center justify-between gap-1.5">
+                <p className="label-caps">Saídas</p>
+                <span className="w-6 h-6 rounded-ctl bg-risk-soft text-risk inline-flex items-center justify-center shrink-0">
+                  <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </span>
+              </div>
+              <p className="text-[18px] sm:text-[20px] font-semibold text-ink leading-tight truncate num">
+                <AnimatedNumber value={resumoPeriodo.saidas} format={money} />
+              </p>
+              <p className="text-aux text-ink3 num">
+                {resumoPeriodo.saidasCount}{" "}
+                {resumoPeriodo.saidasCount === 1 ? "despesa" : "despesas"}
+              </p>
+            </div>
           </div>
-          <p
-            className={`text-[24px] md:text-stat font-semibold leading-tight ${
-              resumoPeriodo.resultado >= 0 ? "text-ink" : "text-risk"
-            }`}
+        </div>
+
+        {/* 3 cards lado a lado no Desktop (layout original preservado) */}
+        <div className="hidden md:grid md:grid-cols-3 gap-4">
+          <motion.section
+            whileHover={prefersReducedMotion ? undefined : { y: -2 }}
+            transition={{ duration: prefersReducedMotion ? 0 : 0.16, ease }}
+            className="card auth-neu-card p-5 space-y-1.5"
           >
-            <AnimatedNumber value={resumoPeriodo.resultado} format={money} />
-          </p>
-          <p className="text-aux text-ink3">Entradas menos saídas</p>
-        </motion.section>
-      </div>
+            <div className="flex items-center justify-between gap-1.5">
+              <p className="label-caps">O que entrou</p>
+              <span className="w-7 h-7 rounded-ctl bg-pos-soft text-pos inline-flex items-center justify-center shrink-0">
+                <ArrowDownLeft className="w-4 h-4" aria-hidden="true" />
+              </span>
+            </div>
+            <p className="text-stat font-semibold text-pos leading-tight truncate">
+              <AnimatedNumber value={resumoPeriodo.entradas} format={money} />
+            </p>
+            <p className="text-aux text-ink3 num">
+              {resumoPeriodo.entradasCount}{" "}
+              {resumoPeriodo.entradasCount === 1 ? "receita" : "receitas"}
+            </p>
+          </motion.section>
 
-      {/* 2.5 Limite anual do MEI + Gatilho de Transição para ME */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 md:gap-4 items-stretch">
+          <motion.section
+            whileHover={prefersReducedMotion ? undefined : { y: -2 }}
+            transition={{ duration: prefersReducedMotion ? 0 : 0.16, ease }}
+            className="card auth-neu-card p-5 space-y-1.5"
+          >
+            <div className="flex items-center justify-between gap-1.5">
+              <p className="label-caps">O que saiu</p>
+              <span className="w-7 h-7 rounded-ctl bg-risk-soft text-risk inline-flex items-center justify-center shrink-0">
+                <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+              </span>
+            </div>
+            <p className="text-stat font-semibold text-ink leading-tight truncate">
+              <AnimatedNumber value={resumoPeriodo.saidas} format={money} />
+            </p>
+            <p className="text-aux text-ink3 num">
+              {resumoPeriodo.saidasCount}{" "}
+              {resumoPeriodo.saidasCount === 1 ? "despesa" : "despesas"}
+            </p>
+          </motion.section>
+
+          <motion.section
+            whileHover={prefersReducedMotion ? undefined : { y: -2 }}
+            transition={{ duration: prefersReducedMotion ? 0 : 0.16, ease }}
+            className="card auth-neu-card p-5 space-y-1.5"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <p className="label-caps">O que sobrou (Resultado)</p>
+              <StatusChip tone={resumoPeriodo.resultado >= 0 ? "pos" : "risk"}>
+                {resumoPeriodo.resultado >= 0 ? "Positivo" : "Negativo"}
+              </StatusChip>
+            </div>
+            <p
+              className={`text-stat font-semibold leading-tight ${
+                resumoPeriodo.resultado >= 0 ? "text-ink" : "text-risk"
+              }`}
+            >
+              <AnimatedNumber value={resumoPeriodo.resultado} format={money} />
+            </p>
+            <p className="text-aux text-ink3">Entradas menos saídas</p>
+          </motion.section>
+        </div>
+      </section>
+
+      {/* SEÇÃO 2 — SAÚDE DO MEI · ANO (Limite anual + Transição para ME) */}
+      <section aria-label={`Saúde do MEI ${ano}`}>
+        <p className="md:hidden text-[11px] font-semibold uppercase tracking-wider text-ink3 mb-2.5 num">
+          Saúde do MEI · {ano}
+        </p>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 md:gap-4 items-stretch">
         <section
           data-tour="fin-termometro-anual"
           aria-label="Limite anual de faturamento do MEI"
@@ -625,9 +684,15 @@ export function FinanceiroPage() {
           />
         </div>
       </div>
+      </section>
 
-      {/* 3. Barra de Navegação (2 Abas Principais) */}
-      <div className="flex items-center">
+      {/* SEÇÃO 3 — MOVIMENTAÇÕES (Abas Extrato/Análise, Busca, Filtros e Lista) */}
+      <section aria-label="Movimentações" className="space-y-3 md:space-y-5">
+        <div>
+          <p className="md:hidden text-[11px] font-semibold uppercase tracking-wider text-ink3 mb-2.5">
+            Movimentações
+          </p>
+          <div className="flex items-center">
         <div
           className="relative grid grid-cols-2 p-1 rounded-ctl page-neu-inset w-full sm:w-[290px]"
           role="tablist"
@@ -698,6 +763,7 @@ export function FinanceiroPage() {
           })}
         </div>
       </div>
+      </div>
 
       {/* Banner para desfazer remoção acidental */}
       <AnimatePresence initial={false}>
@@ -759,7 +825,7 @@ export function FinanceiroPage() {
                   type="search"
                   value={busca}
                   onChange={(e) => setBusca(e.target.value)}
-                  placeholder="Buscar por descrição, cliente ou categoria..."
+                  placeholder="Buscar por descrição, cliente..."
                   className="input pl-10 pr-10 min-h-[44px]"
                 />
                 {busca && (
@@ -774,8 +840,42 @@ export function FinanceiroPage() {
                 )}
               </div>
 
+              {/* Pílulas soltas no Mobile (< md) */}
               <div
-                className="relative grid grid-cols-3 p-1 rounded-ctl page-neu-inset md:bg-sunken/90 md:auth-neu-inset w-full lg:w-[330px] shrink-0"
+                className="md:hidden flex items-center gap-2 overflow-x-auto pb-0.5"
+                role="group"
+                aria-label="Filtrar tipo de lançamento"
+              >
+                {FILTROS_TIPO.map(({ id, label }) => {
+                  const ativo = filtroTipo === id;
+                  const qtd =
+                    id === "todos"
+                      ? qtdTodos
+                      : id === "entradas"
+                        ? qtdEntradas
+                        : qtdSaidas;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={ativo}
+                      onClick={() => setFiltroTipo(id)}
+                      className={`min-h-[38px] px-3.5 py-1.5 rounded-full border text-aux font-medium whitespace-nowrap num inline-flex items-center gap-1 transition-colors shrink-0 ${
+                        ativo
+                          ? "bg-surface border-ink3/55 text-ink font-semibold shadow-sm"
+                          : "bg-surface/40 border-line text-ink2 hover:text-ink"
+                      }`}
+                    >
+                      <span>{label}</span>
+                      <span>({qtd})</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Barra segmentada no Desktop (>= md) */}
+              <div
+                className="hidden md:grid relative grid-cols-3 p-1 rounded-ctl bg-sunken/90 auth-neu-inset w-full lg:w-[330px] shrink-0"
                 role="group"
                 aria-label="Filtrar tipo de lançamento"
               >
@@ -885,7 +985,7 @@ export function FinanceiroPage() {
               />
             ) : (
               <section className="md:card md:auth-neu-card md:p-6 space-y-3.5 md:space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="hidden md:flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-card font-semibold text-ink">
                     Extrato · {rotuloPeriodo}
                   </h2>
@@ -1057,8 +1157,8 @@ export function FinanceiroPage() {
                   </table>
                 </div>
 
-                {/* Lista em cards empilhados no celular (< md), >= 44px de toque e sem scroll horizontal */}
-                <div className="md:hidden space-y-2.5">
+                {/* Lista em cards empilhados no celular (< md), conforme print de conceito */}
+                <div className="md:hidden space-y-3">
                   {extratoFiltrado.map((item) => {
                     const entrada = item._tipo === "entrada";
                     return (
@@ -1078,10 +1178,10 @@ export function FinanceiroPage() {
                         className="card p-4 space-y-3"
                       >
                         <div className="flex items-start justify-between gap-3">
-                          <div className="flex items-start gap-2.5 min-w-0">
+                          <div className="flex items-center gap-3 min-w-0 flex-1">
                             <span
                               aria-hidden="true"
-                              className={`w-7 h-7 rounded-full inline-flex items-center justify-center shrink-0 mt-0.5 ${
+                              className={`w-8 h-8 rounded-full inline-flex items-center justify-center shrink-0 ${
                                 entrada
                                   ? "bg-pos-soft text-pos"
                                   : "bg-risk-soft text-risk"
@@ -1093,18 +1193,18 @@ export function FinanceiroPage() {
                                 <ArrowUpRight className="w-4 h-4" />
                               )}
                             </span>
-                            <div className="min-w-0">
-                              <p className="text-body font-semibold text-ink break-words">
+                            <div className="min-w-0 flex-1">
+                              <p className="text-body font-semibold text-ink truncate leading-snug">
                                 {item.descricao}
                               </p>
-                              <p className="text-aux text-ink3 num mt-0.5">
+                              <p className="text-aux text-ink3 num mt-0.5 truncate">
                                 {fmtDate(item.data)} · {item._clienteOuCat} ·{" "}
                                 {item._pagamentoLabel}
                               </p>
                             </div>
                           </div>
                           <span
-                            className={`text-body font-semibold num whitespace-nowrap shrink-0 ${
+                            className={`text-body font-semibold num whitespace-nowrap shrink-0 mt-0.5 ${
                               entrada ? "text-pos" : "text-risk"
                             }`}
                           >
@@ -1113,8 +1213,8 @@ export function FinanceiroPage() {
                           </span>
                         </div>
 
-                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line/60">
-                          <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-line/60">
+                          <div className="flex items-center gap-2">
                             <StatusChip
                               tone={item._situacaoOk ? "pos" : "warn"}
                             >
@@ -1124,10 +1224,10 @@ export function FinanceiroPage() {
                               <button
                                 type="button"
                                 onClick={() => quitarLancamento(item)}
-                                className="btn btn-secondary auth-neu-btn btn-sm min-h-[44px]"
+                                className="btn btn-secondary auth-neu-btn btn-sm min-h-[40px] px-2.5"
                               >
                                 <CheckCircle2
-                                  className="w-3.5 h-3.5 text-pos"
+                                  className="w-3.5 h-3.5 text-pos shrink-0"
                                   aria-hidden="true"
                                 />
                                 <span>{entrada ? "Recebi" : "Paguei"}</span>
@@ -1135,7 +1235,7 @@ export function FinanceiroPage() {
                             )}
                           </div>
 
-                          <div className="flex flex-wrap items-center gap-1.5 ml-auto">
+                          <div className="flex items-center gap-1.5 ml-auto">
                             {item.comprovanteId && (
                               <button
                                 type="button"
@@ -1146,7 +1246,7 @@ export function FinanceiroPage() {
                                   )
                                 }
                                 aria-label="Ver comprovante"
-                                className="btn btn-secondary auth-neu-btn px-0 min-w-[44px] min-h-[44px]"
+                                className="btn btn-secondary auth-neu-btn px-0 min-w-[40px] min-h-[40px]"
                               >
                                 <Paperclip
                                   className="w-4 h-4"
@@ -1157,12 +1257,8 @@ export function FinanceiroPage() {
                             {entrada && (
                               <Link
                                 to={`/notas?novo=1&receitaId=${item.id}`}
-                                className="btn btn-secondary auth-neu-btn btn-sm min-h-[44px] text-pos"
+                                className="btn btn-secondary auth-neu-btn btn-sm min-h-[40px] px-3 text-pos"
                               >
-                                <Receipt
-                                  className="w-4 h-4"
-                                  aria-hidden="true"
-                                />
                                 <span>Recibo</span>
                               </Link>
                             )}
@@ -1174,19 +1270,15 @@ export function FinanceiroPage() {
                                   item,
                                 )
                               }
-                              className="btn btn-secondary auth-neu-btn btn-sm min-h-[44px]"
+                              className="btn btn-secondary auth-neu-btn btn-sm min-h-[40px] px-3"
                             >
-                              <Edit3
-                                className="w-3.5 h-3.5"
-                                aria-hidden="true"
-                              />
                               <span>Editar</span>
                             </button>
                             <button
                               type="button"
                               onClick={() => removerLancamento(item)}
                               aria-label={`Excluir ${entrada ? "receita" : "despesa"}`}
-                              className="btn btn-ghost px-0 min-w-[44px] min-h-[44px] text-ink3 hover:text-risk"
+                              className="btn btn-ghost px-0 min-w-[40px] min-h-[40px] text-ink3 hover:text-risk"
                             >
                               <Trash2 className="w-4 h-4" aria-hidden="true" />
                             </button>
@@ -1293,6 +1385,7 @@ export function FinanceiroPage() {
           </div>
         )}
       </motion.div>
+      </section>
 
       {transicaoMEMontado && (
         <Suspense fallback={null}>
@@ -1306,7 +1399,13 @@ export function FinanceiroPage() {
         </Suspense>
       )}
 
-      <FixedOrientationBlock />
+      {/* SEÇÃO 4 — APOIO CONTÁBIL */}
+      <section aria-label="Apoio contábil">
+        <p className="md:hidden text-[11px] font-semibold uppercase tracking-wider text-ink3 mb-2.5">
+          Apoio contábil
+        </p>
+        <FixedOrientationBlock className="mt-0 md:mt-8" />
+      </section>
     </div>
   );
 }

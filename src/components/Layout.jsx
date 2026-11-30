@@ -675,7 +675,19 @@ export function Layout({ children }) {
       {/* =====================================================================
           CONTAINER CENTRAL (max-w-7xl): MENU LATERAL RENTE AOS ELEMENTOS + CONTEÚDO
          ===================================================================== */}
-      <div className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 pb-24 lg:pb-0 flex items-start gap-3.5 min-w-0">
+      {(() => {
+        const searchParams = new URLSearchParams(location.search);
+        const temBarraPrecoCerto =
+          location.pathname.startsWith('/preco-certo') &&
+          searchParams.get('aba') !== 'salvos';
+        return (
+      <div
+        className={`flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 lg:pb-0 flex items-start gap-3.5 min-w-0 ${
+          temBarraPrecoCerto
+            ? 'pb-[calc(10rem+env(safe-area-inset-bottom))]'
+            : 'pb-24'
+        }`}
+      >
         <aside
           aria-label="Ações rápidas"
           className="hidden xl:flex flex-col items-center gap-2.5 sticky top-[calc(50vh-156px)] z-30 shrink-0 rounded-[28px] p-2 bg-[#E3E8EF]/95 text-ink dark:bg-[#101B2D]/95 dark:text-white backdrop-blur-xl shadow-lg"
@@ -736,33 +748,41 @@ export function Layout({ children }) {
             {children}
           </main>
 
-          <footer className="w-full py-6 border-t border-line text-aux text-ink2 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-            <p>
-              Norteia MEI © {ano} • Ferramenta independente. Não é um serviço oficial do governo.
+          <footer className="w-full pt-7 border-t border-line text-aux text-ink2 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
+            <p className="text-ink3 leading-relaxed">
+              Norteia MEI © {ano} · Ferramenta independente. Não é um serviço oficial do governo.
             </p>
-            <div className="flex flex-wrap items-center gap-5">
+            <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2.5 sm:gap-5 shrink-0">
               <a
                 href={cfg.links.regrasMei}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hover:text-ink underline-offset-4 hover:underline"
+                className="text-accent sm:text-ink2 hover:text-ink underline-offset-4 hover:underline"
               >
                 Regras MEI
               </a>
+              <span aria-hidden="true" className="sm:hidden text-ink3">·</span>
               <button
                 type="button"
-                onClick={() => abrirAssistente('sem-faturar')}
-                className="hover:text-ink underline-offset-4 hover:underline"
+                onClick={() => abrirAssistente()}
+                className="text-accent sm:text-ink2 hover:text-ink underline-offset-4 hover:underline"
               >
-                Previdência (INSS)
+                Tirar dúvidas
               </button>
-              <Link to="/configuracoes?secao=privacidade" className="hover:text-ink underline-offset-4 hover:underline">
-                Segurança & Privacidade
+              <span aria-hidden="true" className="sm:hidden text-ink3">·</span>
+              <Link
+                to="/configuracoes?secao=privacidade"
+                className="text-accent sm:text-ink2 hover:text-ink underline-offset-4 hover:underline"
+              >
+                <span className="sm:hidden">Privacidade</span>
+                <span className="hidden sm:inline">Segurança & Privacidade</span>
               </Link>
             </div>
           </footer>
         </div>
       </div>
+        );
+      })()}
 
       {/* =====================================================================
           CELULAR / TABLET (<1024 px): botão "+" flutuante e barra inferior
@@ -1033,8 +1053,8 @@ export function Layout({ children }) {
                   className="w-full text-left card p-3.5 border-accent/40 bg-accent-soft/35 hover:bg-accent-soft/50 transition-colors flex items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <span className="icon-tile w-9 h-9 shrink-0 bg-accent text-white dark:text-page">
-                      <Compass className="w-4 h-4" aria-hidden="true" />
+                    <span className="icon-tile w-9 h-9 shrink-0 text-white dark:text-page">
+                      <Compass className="w-4 h-4 text-accent" aria-hidden="true" />
                     </span>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">

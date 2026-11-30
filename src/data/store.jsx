@@ -9,13 +9,8 @@ import { todayISO } from '@/lib/dates';
 const StoreContext = createContext(null);
 
 export function StoreProvider({ children }) {
-  // Garante que todo novo acesso ao site comece deslogado na tela de login (/entrar)
-  const [sessao, setSessaoState] = useState(() => {
-    const salvo = repository.getSessao();
-    const inicial = { ...(salvo || {}), logado: false };
-    repository.setSessao(inicial);
-    return inicial;
-  });
+  // Restaura a sessão persistida para manter o usuário autenticado ao recarregar a página
+  const [sessao, setSessaoState] = useState(() => repository.getSessao());
   const [data, setData] = useState(null);
   const [status, setStatus] = useState('idle'); // idle | loading | ready | error
   const [erro, setErro] = useState(null);
