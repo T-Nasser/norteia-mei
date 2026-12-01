@@ -1,4 +1,5 @@
 const POST_LOGIN_REDIRECT_KEY = 'norteia:post_login_redirect';
+const POST_LOGIN_TTL_MS = 10 * 60 * 1000; // Expira em 10 minutos (evita reaproveitamento por restauração de aba)
 
 const ROTAS_AUTENTICADAS_PREFIXOS = [
   '/preco-certo',
@@ -52,7 +53,11 @@ export function savePostLoginRedirect(destino) {
     if (safe === '/') {
       window.sessionStorage.removeItem(POST_LOGIN_REDIRECT_KEY);
     } else {
-      window.sessionStorage.setItem(POST_LOGIN_REDIRECT_KEY, safe);
+      const payload = JSON.stringify({
+        path: safe,
+        exp: Date.now() + POST_LOGIN_TTL_MS,
+      });
+      window.sessionStorage.setItem(POST_LOGIN_REDIRECT_KEY, payload);
     }
   } catch {
     // Ignora falha em navegação privada restrita
@@ -66,10 +71,32 @@ export function readPostLoginRedirect(search = '') {
   }
   if (typeof window === 'undefined') return '/';
   try {
-    const stored = window.sessionStorage.getItem(POST_LOGIN_REDIRECT_KEY);
-    return stored ? sanitizeRedirectPath(stored, '/') : '/';
+    const raw = window.sessionStorage.getItem(POST_LOGIN_REDIRECT_KEY);
+    if (!raw) return '/';
+
+    // Compatível com formato JSON com expiração e com string legada
+    if (raw.startsWith('{')) {
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed.exp !== 'number' || Date.now() > parsed.exp) {
+        window.sessionStorage.removeItem(POST_LOGIN_REDIRECT_KEY);
+        return '/';
+      }
+      return sanitizeRedirectPath(parsed.path, '/');
+    }
+
+    return sanitizeRedirectPath(raw, '/');
   } catch {
     return '/';
+  }
+}
+
+/** Limpa integralmente o sessionStorage (ex.: no logout ou encerramento explícito). */
+export function clearAllSessionStorage() {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.clear();
+  } catch {
+    // Ignora em contextos restritos
   }
 }
 

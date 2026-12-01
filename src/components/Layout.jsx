@@ -20,7 +20,7 @@ import { guiasDoAno } from '@/data/calc';
 import { yearOf, todayISO } from '@/lib/dates';
 
 export function Layout({ children }) {
-  const { data, derived, sessao, sair, trocarModo, marcarNotificacoesLidas } = useStore();
+  const { data, derived, sessao, sair, limparDadosExemplo, marcarNotificacoesLidas } = useStore();
   const { setBuscaAberta, abrirRegistrar, abrirAssistente } = useUI();
   const {
     openDrawer: abrirMissoes,
@@ -302,14 +302,17 @@ export function Layout({ children }) {
                     className="w-2 h-2 ml-1 rounded-full bg-pos shrink-0"
                     title="Dados sincronizados no navegador"
                   />
-                  {sessao?.modo === 'demo' && (
+                  {derived?.temDadosExemplo && (
                     <button
                       type="button"
-                      onClick={() => trocarModo('real')}
-                      title="Alternar para seus dados"
-                      className="inline-flex items-center rounded-full bg-accent-soft text-accent px-2 py-0.5 text-[10px] font-medium"
+                      onClick={() => {
+                        limparDadosExemplo();
+                        toast('Dados de exemplo removidos! Seus registros reais foram preservados.');
+                      }}
+                      title="Remover registros fictícios de exemplo em 1 clique"
+                      className="inline-flex items-center rounded-full bg-accent-soft text-accent px-2 py-0.5 text-[10px] font-medium hover:opacity-90 transition-opacity"
                     >
-                      Exemplo
+                      Exemplo · Limpar
                     </button>
                   )}
                 </div>

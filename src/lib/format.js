@@ -41,7 +41,12 @@ export function maskMoneyInput(raw) {
 }
 export const moneyInputFromNumber = (v) => (v || v === 0 ? maskMoneyInput(Math.round(v * 100).toString()) : '');
 
-export const uid = (prefix = 'id') => `${prefix}_${Math.random().toString(36).slice(2, 9)}${Date.now().toString(36).slice(-4)}`;
+export const uid = (prefix = 'id') => {
+  if (typeof globalThis !== 'undefined' && globalThis.crypto?.randomUUID) {
+    return `${prefix}_${globalThis.crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+  }
+  return `${prefix}_${Math.random().toString(36).slice(2, 9)}${Date.now().toString(36).slice(-4)}`;
+};
 
 export const initials = (name) =>
   String(name || '')

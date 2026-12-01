@@ -145,13 +145,32 @@ export function ReceiptLivePreview({
 
         <div className="flex flex-col items-center justify-center pt-2">
           {assinaturaTipo === 'desenhada' && assinaturaCanvas ? (
-            <div className="h-12 sm:h-14 mb-1">
-              <img
-                src={assinaturaCanvas}
-                alt="Assinatura"
-                className="h-full object-contain filter contrast-125"
-              />
-            </div>
+            assinaturaCanvas.trim().toUpperCase().startsWith('M') ? (
+              <div className="h-12 sm:h-14 w-44 sm:w-52 mb-1 flex items-center justify-center">
+                <svg
+                  viewBox="0 0 320 96"
+                  className="w-full h-full overflow-visible"
+                  aria-label="Assinatura desenhada"
+                >
+                  <path
+                    d={assinaturaCanvas}
+                    fill="none"
+                    stroke="#0f172a"
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </div>
+            ) : (
+              <div className="h-12 sm:h-14 mb-1">
+                <img
+                  src={assinaturaCanvas}
+                  alt="Assinatura"
+                  className="h-full object-contain filter contrast-125"
+                />
+              </div>
+            )
           ) : (
             <div className="h-6" />
           )}

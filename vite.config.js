@@ -3,12 +3,36 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { fileURLToPath, URL } from 'node:url';
 
-export default defineConfig({
+/**
+ * Trava de segurança em tempo de build: impede que qualquer variável pública
+ * com prefixo VITE_PUBLIC_ carregue nomes suspeitos de segredos/chaves de banco.
+ */
+function norteiaEnvSecurityGuard() {
+  const SUSPICIOUS_KEY_RE = /SECRET|PRIVATE|PASSWORD|PASSWD|DB_PASS|DB_USER|DATABASE|TOKEN|API_KEY|JWT|SMTP/i;
+  return {
+    name: 'norteia-env-security-guard',
+    configResolved(resolvedConfig) {
+      const env = resolvedConfig.env || {};
+      for (const key of Object.keys(env)) {
+        if (key.startsWith('VITE_PUBLIC_') && SUSPICIOUS_KEY_RE.test(key)) {
+          throw new Error(
+            `[Segurança Norteia MEI] PROIBIDO: A variável "${key}" parece conter um segredo e usa o prefixo público VITE_PUBLIC_! Mova-a para o servidor PHP (Alwaysdata).`,
+          );
+        }
+      }
+    },
+  };
+}
+
+export default defineConfig(({ mode }) => ({
+  envPrefix: 'VITE_PUBLIC_',
   plugins: [
+    norteiaEnvSecurityGuard(),
     react(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: [
+        'theme-init.js',
         'pwa-192x192.png',
         'pwa-512x512.png',
         'favicon.png',
@@ -86,16 +110,21 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         navigateFallback: '/index.html',
+        navigateFallbackDenylist: [/^\/api(\/|$)/, /^\/admin-api(\/|$)/],
       },
       devOptions: {
-        enabled: true,
+        enabled: mode === 'development',
       },
     }),
   ],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
+  esbuild: {
+    drop: mode === 'production' ? ['debugger'] : [],
+  },
   build: {
+    sourcemap: false,
     rollupOptions: {
       output: {
         manualChunks: {
@@ -106,6 +135,16 @@ export default defineConfig({
       },
     },
   },
-  server: { port: 5173, open: false },
-});
+  server: {
+    port: 5173,
+    open: false,
+    proxy: {
+      '/api': {
+        target: process.env.DEV_API_TARGET || 'http://localhost:8000',
+        changeOrigin: true,
+        secure: false,
+      },
+    },
+  },
+}));
 

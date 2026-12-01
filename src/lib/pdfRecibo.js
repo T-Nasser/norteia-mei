@@ -71,6 +71,32 @@ export function gerarTextoRecibo(recibo, empresa, opcoes = {}) {
   );
 }
 
+function drawVectorSignatureOnPdf(doc, pathStr, boxX, boxY, boxW, boxH) {
+  if (typeof pathStr !== 'string' || !pathStr.trim()) return false;
+  const cmds = Array.from(pathStr.matchAll(/([ML])\s*(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)/gi));
+  if (!cmds.length) return false;
+
+  doc.setDrawColor(15, 23, 42);
+  doc.setLineWidth(0.45);
+  let prevX = null;
+  let prevY = null;
+  let drew = false;
+
+  for (const m of cmds) {
+    const cmd = m[1].toUpperCase();
+    const px = boxX + (Number(m[2]) / 320) * boxW;
+    const py = boxY + (Number(m[3]) / 96) * boxH;
+    if (cmd === 'L' && prevX !== null && prevY !== null) {
+      doc.line(prevX, prevY, px, py);
+      drew = true;
+    }
+    prevX = px;
+    prevY = py;
+  }
+
+  return drew;
+}
+
 /**
  * Cria a instância do documento jsPDF configurada com o recibo em folha A4 vertical.
  * Segue padrão sóbrio, fundo branco e texto escuro nos dois modos do app.
@@ -193,8 +219,18 @@ export function criarDocPdfRecibo(recibo, empresa, opcoes = {}) {
   doc.setDrawColor(160, 170, 185);
   doc.line(x + w / 2 - 45, linhaAssinaturaY, x + w / 2 + 45, linhaAssinaturaY);
 
-  // Assinatura desenhada ou digitada
-  if (
+  // Assinatura vetorial, legada ou digitada
+  const vetorAssinatura =
+    recibo.assinatura?.vetor ||
+    (recibo.assinaturaTipo === 'desenhada' &&
+    typeof recibo.assinaturaCanvas === 'string' &&
+    recibo.assinaturaCanvas.trim().toUpperCase().startsWith('M')
+      ? recibo.assinaturaCanvas
+      : '');
+
+  if (vetorAssinatura && drawVectorSignatureOnPdf(doc, vetorAssinatura, x + w / 2 - 28, linhaAssinaturaY - 15, 56, 14)) {
+    // Desenhado diretamente via coordenadas vetoriais
+  } else if (
     recibo.assinatura?.tipo === 'desenhada' &&
     recibo.assinatura?.imagem &&
     typeof recibo.assinatura.imagem === 'string' &&

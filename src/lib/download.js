@@ -29,10 +29,13 @@ export async function copyText(text) {
   }
 }
 
-/** CSV compatível com Excel em pt-BR (separador ";" e BOM UTF-8). */
+/** CSV compatível com Excel em pt-BR (separador ";" e BOM UTF-8) protegido contra CSV Formula Injection. */
 export function toCSV(rows) {
   const esc = (v) => {
-    const s = v == null ? '' : String(v);
+    let s = v == null ? '' : String(v);
+    if (/^[=@\t\r]/.test(s) || (/^[+-]/.test(s) && !/^[+-]?\d+(?:[.,]\d+)?$/.test(s.trim()))) {
+      s = `'${s}`;
+    }
     return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   return '\uFEFF' + rows.map((r) => r.map(esc).join(';')).join('\r\n');

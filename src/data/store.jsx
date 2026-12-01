@@ -5,6 +5,7 @@ import { derive } from './selectors';
 import { montarPrecoSalvo } from '@/features/precoCerto/calcPrecoCerto';
 import { uid } from '@/lib/format';
 import { todayISO } from '@/lib/dates';
+import { sanitizeBackupPayload, sanitizeSvgSignaturePath } from '@/lib/security';
 
 const StoreContext = createContext(null);
 
@@ -59,6 +60,18 @@ export function StoreProvider({ children }) {
 
   useEffect(() => { carregar(sessao); }, [sessao?.logado, sessao?.onboardingConcluido, sessao?.modo]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    const onUnauthorized = () => {
+      clearTimeout(saveTimer.current);
+      dataRef.current = null;
+      setData(null);
+      repository.limparRastrosSessao();
+      setSessaoState({ logado: false, email: '', onboardingConcluido: false, modo: 'real', empresa: null });
+    };
+    window.addEventListener('norteia:unauthorized', onUnauthorized);
+    return () => window.removeEventListener('norteia:unauthorized', onUnauthorized);
+  }, []);
+
   /** Atualização imutável + gravação com pequeno atraso (agrupa várias mudanças). */
   const update = useCallback((recipe) => {
     setData((prev) => {
@@ -83,43 +96,56 @@ export function StoreProvider({ children }) {
       /* Sessão */
       entrar(email, options = {}) {
         const s = repository.getSessao();
-        const mesmoUsuario = s?.email && s.email.toLowerCase() === email.toLowerCase();
         setSessao({
           ...(s || {}),
           logado: true,
           email,
           manterConectado: Boolean(options?.manterConectado),
           onboardingConcluido: true,
-          modo: mesmoUsuario && s?.modo ? s.modo : 'demo',
+          modo: 'real',
         });
       },
       criarConta(email) {
         setSessao({ logado: true, email, onboardingConcluido: false, modo: 'real' });
       },
-      verDemonstracao() {
-        setSessao({ logado: true, email: DEMO_COMPANY.email, onboardingConcluido: true, modo: 'demo', empresa: null });
-      },
       sair() {
-        const s = repository.getSessao();
+        clearTimeout(saveTimer.current);
+        dataRef.current = null;
         setData(null);
-        setSessao(s ? { ...s, logado: false } : null);
+        repository.limparRastrosSessao();
+        setSessaoState({ logado: false, email: '', onboardingConcluido: false, modo: 'real', empresa: null });
       },
-      async concluirOnboarding(empresa, modo) {
-        const s = { ...repository.getSessao(), onboardingConcluido: true, modo, empresa };
-        const d = modo === 'demo' ? createDemoData({ ...DEMO_COMPANY, ...empresa }) : createEmptyData(empresa);
-        await repository.salvarDados(modo, d);
+      async concluirOnboarding(empresa, escolhaInicial = 'real') {
+        const usarExemplo = escolhaInicial === 'exemplo' || escolhaInicial === 'demo';
+        const s = { ...repository.getSessao(), onboardingConcluido: true, modo: 'real', empresa };
+        const d = usarExemplo ? createDemoData({ ...DEMO_COMPANY, ...empresa }) : createEmptyData(empresa);
+        await repository.salvarDados('real', d);
         setSessao(s);
       },
-      async trocarModo(modo) {
-        const s = repository.getSessao();
-        if (s.modo === modo) return;
-        const existente = await repository.carregarDados(modo);
-        if (!existente) {
-          const empresa = s.empresa || dataRef.current?.company;
-          const d = modo === 'demo' ? createDemoData({ ...DEMO_COMPANY, ...(empresa || {}) }) : createEmptyData(empresa || {});
-          await repository.salvarDados(modo, d);
-        }
-        setSessao({ ...s, modo });
+      limparDadosExemplo() {
+        update((d) => {
+          if (!d) return d;
+          const nextDas = {};
+          for (const [k, val] of Object.entries(d.dasPagamentos || {})) {
+            if (!val?.isExemplo) {
+              nextDas[k] = val;
+            }
+          }
+          return {
+            ...d,
+            clientes: (d.clientes || []).filter((x) => !x?.isExemplo),
+            receitas: (d.receitas || []).filter((x) => !x?.isExemplo),
+            despesas: (d.despesas || []).filter((x) => !x?.isExemplo),
+            notas: (d.notas || []).filter((x) => !x?.isExemplo),
+            recibos: (d.recibos || []).filter((x) => !x?.isExemplo),
+            servicos: (d.servicos || []).filter((x) => !x?.isExemplo),
+            declaracoes: (d.declaracoes || []).filter((x) => !x?.isExemplo),
+            precosSalvos: (d.precosSalvos || []).filter((x) => !x?.isExemplo),
+            importacoes: (d.importacoes || []).filter((x) => !x?.isExemplo),
+            leads: (d.leads || []).filter((x) => !x?.isExemplo),
+            dasPagamentos: nextDas,
+          };
+        });
       },
       async excluirConta() {
         await repository.apagarTudo();
@@ -127,8 +153,8 @@ export function StoreProvider({ children }) {
         setSessao(null);
       },
       async restaurarBackup(obj) {
-        if (!obj || obj.app !== 'norteia-mei' || !obj.dados?.company) throw new Error('Este arquivo não é uma cópia de segurança do Norteia MEI.');
-        const d = { ...createEmptyData(obj.dados.company), ...obj.dados };
+        const safeObj = sanitizeBackupPayload(obj);
+        const d = { ...createEmptyData(safeObj.dados.company), ...safeObj.dados };
         update(() => d);
       },
 
@@ -136,24 +162,24 @@ export function StoreProvider({ children }) {
       upsert,
       remove,
       salvarReceita(r) {
-        const item = { comprovanteId: null, notaId: null, origem: 'nao_sei', situacao: 'recebida', formaPagamento: 'PIX', ...r, id: r.id || uid('r') };
+        const item = { comprovanteId: null, notaId: null, origem: 'nao_sei', situacao: 'recebida', formaPagamento: 'PIX', ...r, isExemplo: false, id: r.id || uid('r') };
         upsert('receitas', item);
         if (!r.id) repository.registrarUso('lancamentos');
         return item;
       },
       salvarDespesa(r) {
-        const item = { comprovanteId: null, origem: 'nao_sei', situacao: 'paga', ...r, id: r.id || uid('d') };
+        const item = { comprovanteId: null, origem: 'nao_sei', situacao: 'paga', ...r, isExemplo: false, id: r.id || uid('d') };
         upsert('despesas', item);
         if (!r.id) repository.registrarUso('lancamentos');
         return item;
       },
       salvarCliente(c) {
-        const item = { tipo: 'pessoa', doc: '', email: '', telefone: '', cidade: '', ...c, id: c.id || uid('c') };
+        const item = { tipo: 'pessoa', doc: '', email: '', telefone: '', cidade: '', ...c, isExemplo: false, id: c.id || uid('c') };
         upsert('clientes', item);
         return item;
       },
       salvarServico(s) {
-        const item = { ...s, id: s.id || uid('s') };
+        const item = { ...s, isExemplo: false, id: s.id || uid('s') };
         upsert('servicos', item);
         return item;
       },
@@ -197,9 +223,16 @@ export function StoreProvider({ children }) {
               formaPagamento: recibo.formaPagamento || 'PIX',
               reciboId: recibo.id || null,
               comprovanteId: null,
+              isExemplo: false,
             };
             nextReceitas = [novaReceita, ...nextReceitas];
           }
+
+          const safeVetor =
+            recibo.assinaturaTipo === 'desenhada'
+              ? sanitizeSvgSignaturePath(recibo.assinaturaCanvas || recibo.assinatura?.vetor || '')
+              : '';
+          const usaDesenhada = Boolean(safeVetor);
 
           const item = {
             situacao: 'emitido',
@@ -210,6 +243,14 @@ export function StoreProvider({ children }) {
             historicoEnvios: [],
             createdAt: agora,
             ...recibo,
+            assinaturaTipo: usaDesenhada ? 'desenhada' : 'nome',
+            assinaturaCanvas: safeVetor,
+            assinatura: {
+              tipo: usaDesenhada ? 'desenhada' : 'digitada',
+              vetor: safeVetor || null,
+              imagem: null,
+            },
+            isExemplo: false,
             id: recibo.id || uid('rec'),
             numero,
             receitaId,
@@ -280,6 +321,7 @@ export function StoreProvider({ children }) {
           const agora = todayISO();
           copia = {
             ...orig,
+            isExemplo: false,
             id: uid('rec'),
             numero: maior + 1,
             situacao: 'emitido',
@@ -328,6 +370,7 @@ export function StoreProvider({ children }) {
         update((d) => {
           const item = {
             ...nota,
+            isExemplo: false,
             id: notaId,
             situacao: 'emitida',
             origemRegistro: nota.origemRegistro || 'xml',
@@ -348,6 +391,7 @@ export function StoreProvider({ children }) {
                 origem: 'nao_sei',
                 notaId,
                 comprovanteId,
+                isExemplo: false,
               },
               ...d.receitas,
             ];
@@ -385,9 +429,9 @@ export function StoreProvider({ children }) {
         const notaId = uid('n');
         const receitaId = registrarReceita ? uid('r') : null;
         update((d) => {
-          const next = { ...d, notas: [{ ...nota, id: notaId, situacao: 'emitida', origemRegistro, receitaId }, ...d.notas] };
+          const next = { ...d, notas: [{ ...nota, isExemplo: false, id: notaId, situacao: 'emitida', origemRegistro, receitaId }, ...d.notas] };
           if (registrarReceita) {
-            next.receitas = [{ id: receitaId, data: nota.data, valor: nota.valor, descricao: nota.descricao || `Nota ${nota.numero}`, clienteId: nota.clienteId, situacao: 'recebida', origem: 'nao_sei', notaId, comprovanteId: null }, ...d.receitas];
+            next.receitas = [{ id: receitaId, data: nota.data, valor: nota.valor, descricao: nota.descricao || `Nota ${nota.numero}`, clienteId: nota.clienteId, situacao: 'recebida', origem: 'nao_sei', notaId, comprovanteId: null, isExemplo: false }, ...d.receitas];
           }
           if (servicoId) next.servicos = d.servicos.map((s) => (s.id === servicoId ? { ...s, situacao: 'concluido', dataConclusao: nota.data } : s));
           return next;
@@ -400,7 +444,7 @@ export function StoreProvider({ children }) {
           const rec = [];
           const desp = [];
           for (const t of itens) {
-            const base = { id: uid(t.valor > 0 ? 'r' : 'd'), data: t.data, valor: Math.abs(t.valor), descricao: t.descricao, origem: conta, comprovanteId: null, extratoId: t.id };
+            const base = { id: uid(t.valor > 0 ? 'r' : 'd'), data: t.data, valor: Math.abs(t.valor), descricao: t.descricao, origem: conta, comprovanteId: null, extratoId: t.id, isExemplo: false };
             if (t.valor > 0) rec.push({ ...base, clienteId: null, situacao: 'recebida', notaId: null });
             else desp.push({ ...base, categoria: t.categoria || 'Outros', situacao: 'paga' });
           }
@@ -408,13 +452,13 @@ export function StoreProvider({ children }) {
             ...d,
             receitas: [...rec, ...d.receitas],
             despesas: [...desp, ...d.despesas],
-            importacoes: [{ id: uid('imp'), tipo: 'extrato', data: todayISO(), banco, conta, entradas: rec.length, saidas: desp.length, ids: itens.map((i) => i.id) }, ...(d.importacoes || [])],
+            importacoes: [{ id: uid('imp'), tipo: 'extrato', data: todayISO(), banco, conta, entradas: rec.length, saidas: desp.length, ids: itens.map((i) => i.id), isExemplo: false }, ...(d.importacoes || [])],
           };
         });
         repository.registrarUso('importacoesExtrato');
       },
       marcarDasPago(key, info) {
-        update((d) => ({ ...d, dasPagamentos: { ...d.dasPagamentos, [key]: info } }));
+        update((d) => ({ ...d, dasPagamentos: { ...d.dasPagamentos, [key]: { ...info, isExemplo: false } } }));
         repository.registrarUso('dasPagos');
       },
       desmarcarDasPago(key) {
@@ -425,7 +469,7 @@ export function StoreProvider({ children }) {
         });
       },
       salvarDeclaracao(dec) {
-        update((d) => ({ ...d, declaracoes: [dec, ...d.declaracoes.filter((x) => x.ano !== dec.ano)] }));
+        update((d) => ({ ...d, declaracoes: [{ ...dec, isExemplo: false }, ...d.declaracoes.filter((x) => x.ano !== dec.ano)] }));
       },
       definirOrientacao(id, valor) {
         update((d) => ({ ...d, orientacoes: { ...d.orientacoes, [id]: valor } }));
@@ -454,11 +498,11 @@ export function StoreProvider({ children }) {
         setSessao({ ...s, empresa: { ...(s.empresa || {}), ...c } });
       },
       registrarLead(lead) {
-        update((d) => ({ ...d, leads: [{ ...lead, id: uid('lead'), data: todayISO() }, ...(d.leads || [])] }));
+        update((d) => ({ ...d, leads: [{ ...lead, isExemplo: false, id: uid('lead'), data: todayISO() }, ...(d.leads || [])] }));
       },
       salvarPrecoCerto(dados) {
         const id = dados.id || uid('pc');
-        const item = montarPrecoSalvo({ ...dados, id }, todayISO());
+        const item = { ...montarPrecoSalvo({ ...dados, id }, todayISO()), isExemplo: false };
         update((d) => {
           const lista = Array.isArray(d.precosSalvos) ? d.precosSalvos : [];
           const exists = lista.some((x) => x.id === item.id);
@@ -479,15 +523,18 @@ export function StoreProvider({ children }) {
           const lista = Array.isArray(d.precosSalvos) ? d.precosSalvos : [];
           const orig = lista.find((x) => x.id === id);
           if (!orig) return d;
-          copia = montarPrecoSalvo(
-            {
-              ...orig,
-              id: uid('pc'),
-              nome: `${orig.nome} (cópia)`,
-              materiais: (orig.materiais || []).map((m) => ({ ...m })),
-            },
-            todayISO(),
-          );
+          copia = {
+            ...montarPrecoSalvo(
+              {
+                ...orig,
+                id: uid('pc'),
+                nome: `${orig.nome} (cópia)`,
+                materiais: (orig.materiais || []).map((m) => ({ ...m })),
+              },
+              todayISO(),
+            ),
+            isExemplo: false,
+          };
           return {
             ...d,
             precosSalvos: [copia, ...lista],

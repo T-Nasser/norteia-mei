@@ -45,7 +45,28 @@ export function derive(data, hoje = todayISO()) {
   const diasDeclaracao = diasAte(dec.prazo, hoje);
   const declaracaoDestaque = dec.periodoAberto && !decEnviada && diasDeclaracao <= cfg.declaracao.diasDestaqueInicio + 90;
 
-  const base = { hoje, ano, mk, limite, acumulado, usado, zona, projecao, mes, receitasMes, aReceber, servicosConcluidosMes, servicosAtivos, guia, guiasAbertas, guiasAtrasadas, diasParaVencer, dec, decEnviada, diasDeclaracao, declaracaoDestaque, clienteById };
+  const colecoesExemplo = [
+    clientes,
+    receitas,
+    despesas,
+    notas,
+    data.recibos || [],
+    servicos,
+    declaracoes,
+    data.precosSalvos || [],
+  ];
+  const totalItensExemplo =
+    colecoesExemplo.reduce(
+      (acc, lista) => acc + (Array.isArray(lista) ? lista.filter((item) => item?.isExemplo === true).length : 0),
+      0,
+    ) + Object.values(dasPagamentos || {}).filter((item) => item?.isExemplo === true).length;
+
+  const base = {
+    hoje, ano, mk, limite, acumulado, usado, zona, projecao, mes, receitasMes, aReceber,
+    servicosConcluidosMes, servicosAtivos, guia, guiasAbertas, guiasAtrasadas, diasParaVencer,
+    dec, decEnviada, diasDeclaracao, declaracaoDestaque, clienteById,
+    totalItensExemplo, temDadosExemplo: totalItensExemplo > 0,
+  };
 
   const orientacoes = orientacoesAtivas(data, base);
   return {

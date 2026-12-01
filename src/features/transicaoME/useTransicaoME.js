@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { fiscalConfig } from "@/data/fiscalConfig";
+import { repository } from "@/data/repository";
 import { money, number, round2 } from "@/lib/format";
 
 export const STORAGE_KEY_MANUAL_UNLOCK = "norteia_transicao_me_manual_unlock";
@@ -161,9 +162,7 @@ function defaultChecklistEntries() {
   }));
 }
 
-// Estado em memória: sempre inicia desmarcado quando a página é recarregada.
-let manualUnlockInMemory = false;
-let checklistInMemory = defaultChecklistEntries();
+// Estado em memória via repository: sempre inicia desmarcado quando a página é recarregada.
 try {
   window.localStorage.removeItem(STORAGE_KEY_MANUAL_UNLOCK);
   window.localStorage.removeItem(STORAGE_KEY_CHECKLIST);
@@ -172,11 +171,11 @@ try {
 }
 
 function readManualUnlock() {
-  return manualUnlockInMemory;
+  return Boolean(repository.getTransicaoME()?.manualUnlock);
 }
 
 function writeManualUnlock(value) {
-  manualUnlockInMemory = Boolean(value);
+  repository.salvarTransicaoME({ manualUnlock: Boolean(value) });
   try {
     window.dispatchEvent(new CustomEvent(SYNC_EVENT));
   } catch {
@@ -185,11 +184,12 @@ function writeManualUnlock(value) {
 }
 
 function readChecklist() {
-  return checklistInMemory;
+  const saved = repository.getTransicaoME()?.checklist;
+  return Array.isArray(saved) && saved.length ? saved : defaultChecklistEntries();
 }
 
 function writeChecklist(entries) {
-  checklistInMemory = entries;
+  repository.salvarTransicaoME({ checklist: entries });
   try {
     window.dispatchEvent(new CustomEvent(SYNC_EVENT));
   } catch {

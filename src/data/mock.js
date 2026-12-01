@@ -10,9 +10,9 @@ import { EXEMPLOS_PRECO_CERTO, montarPrecoSalvo } from '@/features/precoCerto/ca
 
 export function createDemoPrecosSalvos(hoje = todayISO()) {
   return [
-    montarPrecoSalvo(EXEMPLOS_PRECO_CERTO.A, addDays(hoje, -5)),
-    montarPrecoSalvo(EXEMPLOS_PRECO_CERTO.B, addDays(hoje, -3)),
-    montarPrecoSalvo(EXEMPLOS_PRECO_CERTO.D, addDays(hoje, -1)),
+    { ...montarPrecoSalvo(EXEMPLOS_PRECO_CERTO.A, addDays(hoje, -5)), isExemplo: true },
+    { ...montarPrecoSalvo(EXEMPLOS_PRECO_CERTO.B, addDays(hoje, -3)), isExemplo: true },
+    { ...montarPrecoSalvo(EXEMPLOS_PRECO_CERTO.D, addDays(hoje, -1)), isExemplo: true },
   ];
 }
 
@@ -129,7 +129,9 @@ export function createDemoData(company = DEMO_COMPANY, hoje = todayISO()) {
   for (let y = ano - 1; y <= ano; y++) {
     for (let m = 0; m < 12; m++) {
       const venc = vencimentoDAS(y, m);
-      if (venc < hoje && (y < ano || m < mesAtual)) dasPagamentos[monthKey(y, m)] = { dataPagamento: addDays(venc, -2), comprovanteId: null };
+      if (venc < hoje && (y < ano || m < mesAtual)) {
+        dasPagamentos[monthKey(y, m)] = { dataPagamento: addDays(venc, -2), comprovanteId: null, isExemplo: true };
+      }
     }
   }
 
@@ -189,14 +191,14 @@ export function createDemoData(company = DEMO_COMPANY, hoje = todayISO()) {
 
   return {
     company: { ...DEMO_COMPANY, ...company, inicioAcompanhamento: `${ano - 1}-01` },
-    clientes: CLIENTES.map((c) => ({ ...c })),
-    receitas,
-    despesas,
-    notas,
-    recibos,
-    servicos,
+    clientes: CLIENTES.map((c) => ({ ...c, isExemplo: true })),
+    receitas: receitas.map((r) => ({ ...r, isExemplo: true })),
+    despesas: despesas.map((d) => ({ ...d, isExemplo: true })),
+    notas: notas.map((n) => ({ ...n, isExemplo: true })),
+    recibos: recibos.map((rec) => ({ ...rec, isExemplo: true })),
+    servicos: servicos.map((s) => ({ ...s, isExemplo: true })),
     dasPagamentos,
-    declaracoes: [{ ano: ano - 1, receitaTotal: 52780, teveEmpregado: false, situacao: 'enviada', dataEnvio: `${ano}-04-14`, reciboId: null }],
+    declaracoes: [{ ano: ano - 1, receitaTotal: 52780, teveEmpregado: false, situacao: 'enviada', dataEnvio: `${ano}-04-14`, reciboId: null, isExemplo: true }],
     orientacoes: {},
     checklist: {},
     notificacoesLidas: [],

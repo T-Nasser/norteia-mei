@@ -18,6 +18,7 @@ import { GUIA_NFSE_CONTENT } from '@/data/guiaNfseContent';
 import { readFileText, parseNFSeXML, parseNFSePDF } from '@/lib/parsers';
 import { sampleNFSeXML } from '@/data/samples';
 import { copyText } from '@/lib/download';
+import { isImageFile } from '@/lib/security';
 import { maskDoc, maskCNPJ } from '@/lib/cnpj';
 import {
   maskMoneyInput, moneyInputFromNumber, parseBRNumber, money, onlyDigits, normalize,
@@ -199,8 +200,8 @@ export function NotasPage({ forceFlow = false }) {
       if (dadosIniciais.saldoRestante) {
         setFormSaldoRestanteStr(moneyInputFromNumber(dadosIniciais.saldoRestante));
       }
-      setFormAssinaturaTipo(dadosIniciais.assinaturaTipo || 'nome');
-      setFormAssinaturaCanvas(dadosIniciais.assinaturaCanvas || '');
+      setFormAssinaturaTipo(dadosIniciais.assinaturaTipo || (dadosIniciais.assinatura?.vetor ? 'desenhada' : 'nome'));
+      setFormAssinaturaCanvas(dadosIniciais.assinaturaCanvas || dadosIniciais.assinatura?.vetor || '');
       setFormPronomeRecebimento(dadosIniciais.pronomeRecebimento || 'recebi');
       setFormRegistrarReceita(false); // recibos duplicados não duplicam receita por padrão
       return;
@@ -339,7 +340,7 @@ export function NotasPage({ forceFlow = false }) {
       tipo: formTipoPagamento,
       saldoRestante: formTipoPagamento === 'parcial' ? formSaldoRestanteNum : 0,
       assinaturaTipo: formAssinaturaTipo,
-      assinaturaCanvas: formAssinaturaCanvas,
+      assinaturaCanvas: formAssinaturaTipo === 'desenhada' ? formAssinaturaCanvas : '',
       pronomeRecebimento: formPronomeRecebimento,
       registrarReceita: formRegistrarReceita,
       receitaVinculadaId: formReceitaVinculadaId,
@@ -448,6 +449,10 @@ export function NotasPage({ forceFlow = false }) {
 
     for (let i = 0; i < files.length; i++) {
       const f = files[i];
+      if (isImageFile(f)) {
+        toast('Imagens não são permitidas. Envie apenas o arquivo XML ou PDF da nota.', 'warn');
+        continue;
+      }
       const isXml = f.name.toLowerCase().endsWith('.xml') || f.type.includes('xml');
       const isPdf = f.name.toLowerCase().endsWith('.pdf') || f.type.includes('pdf');
 
@@ -1058,7 +1063,7 @@ export function NotasPage({ forceFlow = false }) {
                       </Field>
                     </div>
 
-                    {/* Assinatura do Emissor */}
+                    {/* Assinatura do Emissor (Nome impresso ou Rubrica vetorial leve sem imagem) */}
                     <div className="space-y-3 pt-3 border-t border-line">
                       <div className="flex items-center justify-between">
                         <span className="text-body font-medium text-ink">Assinatura no recibo</span>

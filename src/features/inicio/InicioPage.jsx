@@ -186,7 +186,7 @@ export function InicioPage() {
   const precosSalvos = data.precosSalvos || [];
   const jaSalvouPreco = Boolean(
     data.preferencias?.jaSalvouPrecoCerto ||
-      (sessao?.modo === "real" && precosSalvos.length > 0),
+      precosSalvos.some((p) => !p?.isExemplo),
   );
 
   const {

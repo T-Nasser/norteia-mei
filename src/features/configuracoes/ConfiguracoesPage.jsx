@@ -20,7 +20,7 @@ import { todayISO } from '@/lib/dates';
 import { stagger, rise } from '@/lib/motion';
 
 export function ConfiguracoesPage() {
-  const { data, derived, sessao, salvarEmpresa, salvarPreferencias, trocarModo, restaurarBackup, excluirConta } = useStore();
+  const { data, derived, sessao, salvarEmpresa, salvarPreferencias, limparDadosExemplo, restaurarBackup, excluirConta } = useStore();
   const { tema, definir: definirTema } = useTheme();
   const { baixarCalendario } = useUI();
   const { toast } = useToast();
@@ -188,7 +188,7 @@ export function ConfiguracoesPage() {
         </p>
       </motion.div>
 
-      {/* 1. Perfil e empresa + Modo de uso */}
+      {/* 1. Perfil e empresa + Limpeza rápida de dados de exemplo */}
       <motion.section id="sec-perfil" variants={rise} className="card p-6 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-line">
           <div>
@@ -196,32 +196,19 @@ export function ConfiguracoesPage() {
             <p className="text-aux text-ink3">Dados usados nos cálculos do limite e na preparação de guias e notas.</p>
           </div>
 
-          <div className="inline-flex p-1 rounded-ctl bg-sunken self-start sm:self-auto">
+          {derived?.temDadosExemplo && (
             <button
               type="button"
               onClick={() => {
-                trocarModo('demo');
-                toast('Alternado para dados de exemplo.');
+                limparDadosExemplo();
+                toast('Dados de exemplo removidos! Seus registros reais foram preservados.');
               }}
-              className={`px-3 py-1.5 rounded-ctl text-aux font-medium ${
-                sessao?.modo === 'demo' ? 'bg-surface text-ink shadow-sm' : 'text-ink2'
-              }`}
+              className="btn btn-secondary btn-sm self-start sm:self-auto"
             >
-              Dados de exemplo
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Limpar dados de exemplo ({derived.totalItensExemplo})</span>
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                trocarModo('real');
-                toast('Alternado para seus dados.');
-              }}
-              className={`px-3 py-1.5 rounded-ctl text-aux font-medium ${
-                sessao?.modo === 'real' ? 'bg-surface text-ink shadow-sm' : 'text-ink2'
-              }`}
-            >
-              Meus dados
-            </button>
-          </div>
+          )}
         </div>
 
         <form onSubmit={salvarPerfilForm} className="space-y-4">

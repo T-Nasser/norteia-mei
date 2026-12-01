@@ -8,6 +8,7 @@ import { CATEGORIAS_DESPESA, FORMAS_PAGAMENTO_RECEITA, ORIGENS, fiscalConfig as 
 import { repository } from '@/data/repository';
 import { maskMoneyInput, moneyInputFromNumber, parseBRNumber, uid } from '@/lib/format';
 import { todayISO } from '@/lib/dates';
+import { validateAllowedDocumentFile } from '@/lib/security';
 
 /**
  * Painel lateral de lançamento rápido (receita ou despesa) — seção 8.6.
@@ -71,11 +72,17 @@ export function QuickRegisterDrawer() {
     setErros({});
   };
 
-  const handleFile = (e) => {
+  const handleFile = async (e) => {
     const f = e.target.files?.[0];
     if (!f) return;
-    if (f.size > cfg.tamanhoMaxComprovanteMB * 1024 * 1024) {
-      setErros((prev) => ({ ...prev, arquivo: `O arquivo deve ter no máximo ${cfg.tamanhoMaxComprovanteMB} MB.` }));
+    const valid = await validateAllowedDocumentFile(f, {
+      allowedExtensions: ['.pdf'],
+      maxMB: cfg.tamanhoMaxComprovanteMB,
+    });
+    if (!valid.ok) {
+      e.target.value = '';
+      setArquivo(null);
+      setErros((prev) => ({ ...prev, arquivo: valid.error }));
       return;
     }
     setErros((prev) => ({ ...prev, arquivo: null }));
@@ -330,7 +337,7 @@ export function QuickRegisterDrawer() {
           label="Comprovante"
           htmlFor="reg-arq"
           optional
-          help="Envio de arquivo já existente (PDF ou imagem), guardado só no seu navegador."
+          help="Envio de documento PDF já existente (imagens não são permitidas)."
           error={erros.arquivo}
         >
           <label
@@ -339,9 +346,9 @@ export function QuickRegisterDrawer() {
           >
             <Paperclip className="w-4 h-4 text-ink3" />
             <span className="truncate">
-              {arquivo ? arquivo.name : editItem?.comprovanteId ? 'Substituir comprovante anexado' : 'Escolher arquivo de comprovante'}
+              {arquivo ? arquivo.name : editItem?.comprovanteId ? 'Substituir comprovante anexado' : 'Escolher comprovante em PDF'}
             </span>
-            <input id="reg-arq" type="file" accept=".pdf,image/*" onChange={handleFile} className="sr-only" />
+            <input id="reg-arq" type="file" accept=".pdf,application/pdf" onChange={handleFile} className="sr-only" />
           </label>
         </Field>
 

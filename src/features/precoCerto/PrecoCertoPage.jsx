@@ -320,11 +320,11 @@ function formatarMinutos(min) {
 export function PrecoCertoPage() {
   const {
     data,
-    sessao,
+    derived,
     salvarPrecoCerto,
     duplicarPrecoCerto,
     removerPrecoCerto,
-    trocarModo,
+    limparDadosExemplo,
   } = useStore();
   const { setServicoModal } = useUI();
   const { toast } = useToast();
@@ -729,8 +729,8 @@ export function PrecoCertoPage() {
     const nomeFinal =
       (form.nome || "").trim() ||
       (form.tipo === "servico" ? "Serviço sem nome" : "Produto sem nome");
-    const primeiraVezNoDemo =
-      sessao?.modo === "demo" && !data?.preferencias?.jaSalvouPrecoCerto;
+    const primeiraVezComExemplo =
+      Boolean(derived?.temDadosExemplo) && !data?.preferencias?.jaSalvouPrecoCerto;
 
     const salvo = salvarPrecoCerto({
       ...form,
@@ -738,13 +738,13 @@ export function PrecoCertoPage() {
     });
 
     setForm((prev) => ({ ...prev, id: salvo.id, nome: nomeFinal }));
-    if (primeiraVezNoDemo) setAvisoDemoSalvo(true);
+    if (primeiraVezComExemplo) setAvisoDemoSalvo(true);
     toast(`"${nomeFinal}" salvo em Meus preços.`);
   }, [
     resultado.valido,
     resultado.precoSugerido,
     form,
-    sessao?.modo,
+    derived?.temDadosExemplo,
     data?.preferencias?.jaSalvouPrecoCerto,
     salvarPrecoCerto,
     toast,
@@ -1235,24 +1235,29 @@ export function PrecoCertoPage() {
         </div>
       )}
 
-      {/* Aviso de salvamento no modo de exemplo */}
-      {avisoDemoSalvo && sessao?.modo === "demo" && (
+      {/* Aviso quando ainda há dados de exemplo na conta */}
+      {avisoDemoSalvo && derived?.temDadosExemplo && (
         <Banner
           tone="info"
-          title="Salvo neste navegador"
+          title="Preço real salvo!"
           onDismiss={() => setAvisoDemoSalvo(false)}
           action={
             <button
               type="button"
-              onClick={() => trocarModo("real")}
+              onClick={() => {
+                limparDadosExemplo();
+                setAvisoDemoSalvo(false);
+                toast("Dados de exemplo removidos! Seu novo preço real foi mantido.");
+              }}
               className="btn btn-primary auth-neu-btn btn-sm"
             >
-              Começar com meus dados
+              Limpar dados de exemplo
             </button>
           }
         >
-          Seus preços ficam salvos neste navegador. Para usar com os seus
-          próprios dados, escolha &ldquo;Começar com meus dados&rdquo;.
+          Seu novo preço foi salvo com segurança. Se quiser remover apenas os
+          registros fictícios de exemplo e ficar só com os seus dados, toque no
+          botão ao lado.
         </Banner>
       )}
 

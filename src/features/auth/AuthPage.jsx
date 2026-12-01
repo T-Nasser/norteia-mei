@@ -21,8 +21,8 @@ import {
   savePostLoginRedirect,
 } from '@/lib/redirect';
 
-// Ative para `true` (ou defina VITE_ENABLE_GOOGLE_AUTH=true) quando a autenticação OAuth do backend for integrada.
-const ENABLE_GOOGLE_AUTH = import.meta.env.VITE_ENABLE_GOOGLE_AUTH === 'true';
+// Ative para `true` (ou defina VITE_PUBLIC_ENABLE_GOOGLE_AUTH=true) quando a autenticação OAuth do backend for integrada.
+const ENABLE_GOOGLE_AUTH = import.meta.env.VITE_PUBLIC_ENABLE_GOOGLE_AUTH === 'true';
 const STORAGE_KEY_MANTER_CONECTADO = 'norteia_manter_conectado';
 
 function lerPreferenciaManterConectado() {
@@ -71,7 +71,7 @@ function GoogleIcon({ className = 'w-4 h-4' }) {
  * Login, cadastro (seção 8.1) e Onboarding de 3 passos (seção 8.2 + escolha do modo de uso na v2.0).
  */
 export function AuthPage() {
-  const { sessao, entrar, criarConta, verDemonstracao, concluirOnboarding, sair } = useStore();
+  const { sessao, entrar, criarConta, concluirOnboarding, sair } = useStore();
   const { toast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
@@ -307,13 +307,6 @@ export function AuthPage() {
     } finally {
       setCarregando(false);
     }
-  };
-
-  const abrirDemoDireto = () => {
-    const destino = consumePostLoginRedirect(location.search);
-    verDemonstracao();
-    toast('Você está explorando com dados de exemplo.');
-    navigate(destino, { replace: true });
   };
 
   return (
@@ -777,32 +770,6 @@ export function AuthPage() {
                 </div>
               </motion.div>
 
-              {/* Atalho rápido para explorar a demonstração — agrupado logo abaixo do login/criar conta */}
-              <motion.div
-                layout="position"
-                whileHover={{ y: -2 }}
-                transition={{ duration: dur.base, ease }}
-                className="card card-hover auth-neu-card p-3.5 sm:p-4 bg-accent-soft/65 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-              >
-                <div className="space-y-0.5 min-w-0">
-                  <p className="text-body font-semibold text-ink flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-accent shrink-0" />
-                    <span>Quer testar o painel preenchido agora?</span>
-                  </p>
-                  <p className="text-aux text-ink2">
-                    Acesse imediatamente com dados de exemplo sem precisar digitar nada.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={abrirDemoDireto}
-                  className="btn btn-secondary auth-neu-btn btn-sm shrink-0 group self-start sm:self-auto"
-                >
-                  <Sparkles className="w-4 h-4" />
-                  <span>Explorar exemplo</span>
-                  <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
-                </button>
-              </motion.div>
             </div>
             </LayoutGroup>
           </motion.div>
@@ -1058,32 +1025,10 @@ export function AuthPage() {
                     ))}
                   </div>
 
-                  {/* Escolha do modo de uso (v2.0 seção 4.1) */}
+                  {/* Escolha inicial exclusiva no fim do cadastro (IS_EXEMPLO = 0 ou 1) */}
                   <div className="space-y-2 pt-1">
                     <p className="text-body font-medium text-ink">Como prefere começar agora?</p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <button
-                        type="button"
-                        aria-pressed={modoEscolhido === 'demo'}
-                        onClick={() => setModoEscolhido('demo')}
-                        className={`text-left rounded-ctl p-3.5 border transition-colors ${
-                          modoEscolhido === 'demo'
-                            ? 'border-accent bg-accent-soft/50'
-                            : 'border-line bg-sunken/40 hover:bg-sunken/70'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <p className="text-body font-semibold text-ink">Explorar com dados de exemplo</p>
-                          {modoEscolhido === 'demo' ? (
-                            <CheckCircle2 className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
-                          ) : (
-                            <Circle className="w-4 h-4 text-ink3/50 shrink-0" aria-hidden="true" />
-                          )}
-                        </div>
-                        <p className="text-aux text-ink2 mt-0.5">
-                          Painel já preenchido para testar todas as funções.
-                        </p>
-                      </button>
                       <button
                         type="button"
                         aria-pressed={modoEscolhido === 'real'}
@@ -1095,7 +1040,7 @@ export function AuthPage() {
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <p className="text-body font-semibold text-ink">Começar com meus dados</p>
+                          <p className="text-body font-semibold text-ink">Usar os próprios dados</p>
                           {modoEscolhido === 'real' ? (
                             <CheckCircle2 className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
                           ) : (
@@ -1103,11 +1048,35 @@ export function AuthPage() {
                           )}
                         </div>
                         <p className="text-aux text-ink2 mt-0.5">
-                          Começa do zero e guarda tudo só no seu navegador.
+                          Conta zerada e pronta para registrar suas vendas, despesas e guias reais.
+                        </p>
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={modoEscolhido === 'exemplo'}
+                        onClick={() => setModoEscolhido('exemplo')}
+                        className={`text-left rounded-ctl p-3.5 border transition-colors ${
+                          modoEscolhido === 'exemplo'
+                            ? 'border-accent bg-accent-soft/50'
+                            : 'border-line bg-sunken/40 hover:bg-sunken/70'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-body font-semibold text-ink">Entrar com dados de exemplo</p>
+                          {modoEscolhido === 'exemplo' ? (
+                            <CheckCircle2 className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                          ) : (
+                            <Circle className="w-4 h-4 text-ink3/50 shrink-0" aria-hidden="true" />
+                          )}
+                        </div>
+                        <p className="text-aux text-ink2 mt-0.5">
+                          Popula registros fictícios identificados como exemplo para você explorar.
                         </p>
                       </button>
                     </div>
-                    <p className="text-aux text-ink3">Você pode alternar entre os dois modos a qualquer momento em Configurações.</p>
+                    <p className="text-aux text-ink3">
+                      Os dados de exemplo ficam marcados separadamente e podem ser limpos em 1 clique sem apagar nada do que você cadastrar de verdade.
+                    </p>
                   </div>
 
                   <div className="flex items-center justify-between gap-3 pt-2">
