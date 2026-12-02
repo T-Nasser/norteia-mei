@@ -6,6 +6,7 @@
  */
 import { get, set, del, keys } from 'idb-keyval';
 import { IS_BACKEND_ENABLED, clearCsrfToken } from '@/lib/apiClient';
+import { clearVaultKeysInMemory } from '@/lib/piiCrypto';
 import { clearAllSessionStorage } from '@/lib/redirect';
 
 const K = {
@@ -152,6 +153,7 @@ export const repository = {
     sessaoInMemory = { ...SESSAO_DESLOGADA };
     transicaoMeInMemory = { manualUnlock: false, checklist: null };
     clearCsrfToken();
+    clearVaultKeysInMemory();
     clearAllSessionStorage();
     try {
       localStorage.removeItem(LS.sessao);

@@ -6,6 +6,8 @@
  * 3. Token CSRF fica EXCLUSIVAMENTE em memória RAM (variável JS volátil).
  */
 
+import { clearVaultKeysInMemory, hidratarCofreSessaoB64 } from '@/lib/piiCrypto';
+
 export const API_BASE_URL = (import.meta.env.VITE_PUBLIC_API_URL || '/api').replace(/\/+$/, '');
 export const IS_BACKEND_ENABLED = import.meta.env.VITE_PUBLIC_BACKEND_ENABLED === 'true';
 
@@ -80,6 +82,7 @@ export async function apiRequest(
 
     if (response.status === 401) {
       clearCsrfToken();
+      clearVaultKeysInMemory();
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('norteia:unauthorized'));
       }
@@ -98,8 +101,14 @@ export async function apiRequest(
       });
     }
 
-    if (data && typeof data === 'object' && typeof data.csrfToken === 'string') {
-      setCsrfToken(data.csrfToken);
+    if (data && typeof data === 'object') {
+      if (typeof data.csrfToken === 'string') {
+        setCsrfToken(data.csrfToken);
+      }
+      if (typeof data.vaultSessionKey === 'string') {
+        await hidratarCofreSessaoB64(data.vaultSessionKey).catch(() => false);
+        delete data.vaultSessionKey;
+      }
     }
 
     return data;
