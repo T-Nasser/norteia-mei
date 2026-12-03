@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { fiscalConfig } from "@/data/fiscalConfig";
 import { repository } from "@/data/repository";
+import { preferenciasService } from "@/services/api";
 import { money, number, round2 } from "@/lib/format";
 
-export const STORAGE_KEY_MANUAL_UNLOCK = "norteia_transicao_me_manual_unlock";
-export const STORAGE_KEY_CHECKLIST = "norteia_transicao_me_checklist";
 const SYNC_EVENT = "norteia:transicao-me-sync";
 
 export const LIMITE_ANUAL_MEI = fiscalConfig.limiteAnual;
@@ -93,8 +92,6 @@ export const CHECKLIST_FASES_ME = [
 
 /**
  * Classifica um valor anual simulado nas 3 faixas oficiais de transição MEI -> ME.
- * @param {number} valorAnual
- * @param {number} [limiteAnualParam]
  */
 export function diagnosticarLimiteME(
   valorAnual,
@@ -162,20 +159,13 @@ function defaultChecklistEntries() {
   }));
 }
 
-// Estado em memória via repository: sempre inicia desmarcado quando a página é recarregada.
-try {
-  window.localStorage.removeItem(STORAGE_KEY_MANUAL_UNLOCK);
-  window.localStorage.removeItem(STORAGE_KEY_CHECKLIST);
-} catch {
-  // Ambiente sem localStorage disponível
-}
-
 function readManualUnlock() {
   return Boolean(repository.getTransicaoME()?.manualUnlock);
 }
 
 function writeManualUnlock(value) {
-  repository.salvarTransicaoME({ manualUnlock: Boolean(value) });
+  const next = repository.salvarTransicaoME({ manualUnlock: Boolean(value) });
+  preferenciasService.salvar({ transicaoMe: next }).catch(() => {});
   try {
     window.dispatchEvent(new CustomEvent(SYNC_EVENT));
   } catch {
@@ -189,7 +179,8 @@ function readChecklist() {
 }
 
 function writeChecklist(entries) {
-  repository.salvarTransicaoME({ checklist: entries });
+  const next = repository.salvarTransicaoME({ checklist: entries });
+  preferenciasService.salvar({ transicaoMe: next }).catch(() => {});
   try {
     window.dispatchEvent(new CustomEvent(SYNC_EVENT));
   } catch {
@@ -198,38 +189,24 @@ function writeChecklist(entries) {
 }
 
 /**
- * Hook isolado para estado e persistência da orientação de transição MEI -> ME.
- * Preparado para futura migração do adaptador localStorage para API/banco.
+ * Hook de transição MEI -> ME sincronizado com `/preferencias/index.php` (sem localStorage).
  */
 export function useTransicaoME(
   faturamentoAnual = 0,
   limiteAnualParam = LIMITE_ANUAL_MEI,
 ) {
-  const [manualUnlock, setManualUnlockState] = useState(() =>
-    readManualUnlock(),
-  );
+  const [manualUnlock, setManualUnlockState] = useState(() => readManualUnlock());
   const [checklist, setChecklistState] = useState(() => readChecklist());
 
   useEffect(() => {
-    const syncFromStorage = () => {
+    const syncState = () => {
       setManualUnlockState(readManualUnlock());
       setChecklistState(readChecklist());
     };
-    const onStorage = (e) => {
-      if (
-        !e.key ||
-        e.key === STORAGE_KEY_MANUAL_UNLOCK ||
-        e.key === STORAGE_KEY_CHECKLIST
-      ) {
-        syncFromStorage();
-      }
-    };
 
-    window.addEventListener(SYNC_EVENT, syncFromStorage);
-    window.addEventListener("storage", onStorage);
+    window.addEventListener(SYNC_EVENT, syncState);
     return () => {
-      window.removeEventListener(SYNC_EVENT, syncFromStorage);
-      window.removeEventListener("storage", onStorage);
+      window.removeEventListener(SYNC_EVENT, syncState);
     };
   }, []);
 

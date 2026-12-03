@@ -6,6 +6,7 @@ import { useStore } from '@/data/store';
 import { useToast } from './Toast';
 import { CATEGORIAS_DESPESA, ORIGENS } from '@/data/fiscalConfig';
 import { repository } from '@/data/repository';
+import { preferenciasService } from '@/services/api';
 import {
   readFileText, parseOFX, parseCSVRaw, guessCSVMapping, applyCSVMapping, csvSignature,
 } from '@/lib/parsers';
@@ -106,29 +107,36 @@ export function ImportStatementModal() {
     const novo = { ...csvMap, [campo]: Number(colIdx) };
     setCsvMap(novo);
     if (csvRaw) {
-      repository.setCsvMapa(csvSignature(csvRaw.header), novo);
+      const mapasAtualizados = repository.setCsvMapa(csvSignature(csvRaw.header), novo);
+      preferenciasService.salvar({ mapasCsv: mapasAtualizados }).catch(() => {});
       prepararLinhas(applyCSVMapping(csvRaw, novo));
     }
   };
 
-  const confirmarImportacao = () => {
+  const confirmarImportacao = async () => {
     const escolhidas = linhas.filter((l) => l.selecionada);
     if (!escolhidas.length) {
       setErro('Selecione pelo menos uma linha para importar.');
       return;
     }
-    importarExtrato({ itens: escolhidas, conta, banco });
-    const entradas = escolhidas.filter((x) => x.valor > 0);
-    const saidas = escolhidas.filter((x) => x.valor < 0);
-    setResumo({
-      total: escolhidas.length,
-      entradasQtd: entradas.length,
-      entradasValor: entradas.reduce((a, b) => a + b.valor, 0),
-      saidasQtd: saidas.length,
-      saidasValor: Math.abs(saidas.reduce((a, b) => a + b.valor, 0)),
-    });
-    setPasso(3);
-    toast(`${escolhidas.length} movimentações importadas.`);
+    try {
+      await importarExtrato({ itens: escolhidas, conta, banco });
+      const entradas = escolhidas.filter((x) => x.valor > 0);
+      const saidas = escolhidas.filter((x) => x.valor < 0);
+      setResumo({
+        total: escolhidas.length,
+        entradasQtd: entradas.length,
+        entradasValor: entradas.reduce((a, b) => a + b.valor, 0),
+        saidasQtd: saidas.length,
+        saidasValor: Math.abs(saidas.reduce((a, b) => a + b.valor, 0)),
+      });
+      setPasso(3);
+      toast(`${escolhidas.length} movimentações importadas.`);
+    } catch (err) {
+      const msg = err?.message || 'Não foi possível importar o extrato.';
+      setErro(msg);
+      toast(msg, 'warn');
+    }
   };
 
   return (

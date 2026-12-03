@@ -23,15 +23,6 @@ import {
 
 // Ative para `true` (ou defina VITE_PUBLIC_ENABLE_GOOGLE_AUTH=true) quando a autenticação OAuth do backend for integrada.
 const ENABLE_GOOGLE_AUTH = import.meta.env.VITE_PUBLIC_ENABLE_GOOGLE_AUTH === 'true';
-const STORAGE_KEY_MANTER_CONECTADO = 'norteia_manter_conectado';
-
-function lerPreferenciaManterConectado() {
-  try {
-    return window.localStorage.getItem(STORAGE_KEY_MANTER_CONECTADO) === 'true';
-  } catch {
-    return false;
-  }
-}
 
 /** Validação dos requisitos de senha do cadastro */
 function avaliarSenha(senha = '') {
@@ -106,7 +97,7 @@ export function AuthPage() {
   const [confirmarSenha, setConfirmarSenha] = useState('');
   const [mostrarSenha, setMostrarSenha] = useState(false);
   const [mostrarConfirmarSenha, setMostrarConfirmarSenha] = useState(false);
-  const [manterConectado, setManterConectado] = useState(() => lerPreferenciaManterConectado());
+  const [manterConectado, setManterConectado] = useState(false);
   const [carregando, setCarregando] = useState(false);
   const [erros, setErros] = useState({});
   const [shakeKey, setShakeKey] = useState(0);
@@ -178,29 +169,41 @@ export function AuthPage() {
 
     setErros({});
     setCarregando(true);
-    await new Promise((r) => setTimeout(r, 360));
-    setCarregando(false);
-
-    if (aba === 'entrar' && senha === 'errada123') {
-      setErros({ credenciais: 'Não foi possível entrar. Confira o e-mail e a senha e tente novamente.' });
-      setShakeKey((k) => k + 1);
-      return;
-    }
-
-    if (aba === 'criar') {
-      setPasso(1);
-      criarConta(email.trim());
-      toast('Conta criada! Agora informe os dados básicos do seu MEI.');
-    } else {
-      try {
-        window.localStorage.setItem(STORAGE_KEY_MANTER_CONECTADO, manterConectado ? 'true' : 'false');
-      } catch {
-        // Ignora falha de gravação em contexto restrito
+    try {
+      if (aba === 'criar') {
+        const novaSessao = await criarConta(emailLimpo, { senha });
+        if (novaSessao?.onboardingConcluido) {
+          const destino = consumePostLoginRedirect(location.search);
+          toast('Conta criada! Bem-vindo ao Norteia MEI.');
+          navigate(destino, { replace: true });
+        } else {
+          setPasso(1);
+          toast('Conta criada! Agora informe os dados básicos do seu MEI.');
+        }
+      } else {
+        const sessaoLogada = await entrar(emailLimpo, { senha, manterConectado });
+        if (sessaoLogada && !sessaoLogada.onboardingConcluido) {
+          setPasso(1);
+          toast('Complete os dados básicos do seu MEI para continuar.');
+        } else {
+          const destino = consumePostLoginRedirect(location.search);
+          toast('Bem-vindo de volta ao Norteia MEI.');
+          navigate(destino, { replace: true });
+        }
       }
-      entrar(email.trim(), { manterConectado });
-      const destino = consumePostLoginRedirect(location.search);
-      toast('Bem-vindo de volta ao Norteia MEI.');
-      navigate(destino, { replace: true });
+    } catch (err) {
+      const apiErrors = err?.details?.errors || err?.details?.erros;
+      const errosApi = {};
+      if (apiErrors && typeof apiErrors === 'object' && !Array.isArray(apiErrors)) {
+        if (typeof apiErrors.email === 'string') errosApi.email = apiErrors.email;
+        if (typeof apiErrors.senha === 'string') errosApi.senha = apiErrors.senha;
+      }
+      errosApi.credenciais =
+        err?.message || 'Não foi possível concluir a solicitação. Confira seus dados e tente novamente.';
+      setErros(errosApi);
+      setShakeKey((k) => k + 1);
+    } finally {
+      setCarregando(false);
     }
   };
 
@@ -237,7 +240,7 @@ export function AuthPage() {
         setAtividade(DEMO_COMPANY.atividade || 'servicos');
         setDataAbertura(DEMO_COMPANY.dataAbertura);
         setNome(DEMO_COMPANY.nome);
-        setModoEscolhido('demo');
+        setModoEscolhido('exemplo');
       } else {
         setAvisoManualCnpj(true);
         setRazaoSocial('');
@@ -251,8 +254,8 @@ export function AuthPage() {
     setPasso(2);
   };
 
-  const resetarOnboarding = () => {
-    sair();
+  const resetarOnboarding = async () => {
+    await sair();
     setErros({});
     setPasso(1);
     setCnpj('');
@@ -287,6 +290,7 @@ export function AuthPage() {
 
   const finalizarOnboarding = async () => {
     if (carregando) return;
+    setErros({});
     setCarregando(true);
     try {
       await concluirOnboarding(
@@ -304,6 +308,10 @@ export function AuthPage() {
       const destino = consumePostLoginRedirect(location.search);
       toast('Tudo pronto! Bem-vindo ao Norteia MEI.');
       navigate(destino, { replace: true });
+    } catch (err) {
+      const msg = err?.message || 'Não foi possível concluir o cadastro agora. Tente novamente.';
+      setErros({ onboarding: msg });
+      toast(msg, 'warn');
     } finally {
       setCarregando(false);
     }
@@ -709,16 +717,7 @@ export function AuthPage() {
                                 type="checkbox"
                                 checked={manterConectado}
                                 onChange={(e) => {
-                                  const next = e.target.checked;
-                                  setManterConectado(next);
-                                  try {
-                                    window.localStorage.setItem(
-                                      STORAGE_KEY_MANTER_CONECTADO,
-                                      next ? 'true' : 'false',
-                                    );
-                                  } catch {
-                                    // Ignora falha de gravação em contexto restrito
-                                  }
+                                  setManterConectado(e.target.checked);
                                 }}
                                 className="sr-only peer"
                               />

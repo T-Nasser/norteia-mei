@@ -1,102 +1,172 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { MISSIONS_CATALOG } from '@/data/missions';
-import { repository } from '@/data/repository';
+import { missoesService } from '@/services/api';
 import { useStore } from '@/data/store';
 
+const ESTADO_INICIAL_MISSOES = {
+  version: 1,
+  preferences: {
+    welcomeSeen: false,
+    welcomeChoice: 'pending', // 'pending' | 'accepted' | 'declined'
+    welcomeRespondedAt: null,
+    discoveryCalloutSeen: false,
+    celebratedTotal: 0,
+  },
+  missions: {},
+};
+
 /**
- * Hook que centraliza preferências e progresso do Modo de Missões via repository.js.
- * Hoje lê/grava em localStorage por conta/modo; quando o banco de dados for criado,
- * a sincronização acontecerá diretamente dentro do repository sem alterar este hook.
+ * Hook que centraliza preferências e progresso do Modo de Missões direto na API PHP (`/missoes/index.php`).
  */
 export function useMissionsProgress() {
   const { sessao } = useStore();
-  const escopoKey = `${sessao?.modo || 'demo'}:${(sessao?.email || '').toLowerCase()}`;
+  const autenticado = Boolean(sessao?.logado && sessao?.onboardingConcluido);
 
-  const [estado, setEstado] = useState(() => repository.getMissoesEstado(sessao));
+  const [estado, setEstado] = useState(ESTADO_INICIAL_MISSOES);
 
   useEffect(() => {
-    setEstado(repository.getMissoesEstado(sessao));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [escopoKey]);
+    if (!autenticado) {
+      setEstado(ESTADO_INICIAL_MISSOES);
+      return;
+    }
+
+    let ativo = true;
+    missoesService
+      .obter()
+      .then((res) => {
+        if (ativo && res) setEstado(res);
+      })
+      .catch(() => {
+        // Mantém estado inicial até conseguir sincronizar
+      });
+
+    return () => {
+      ativo = false;
+    };
+  }, [autenticado, sessao?.email]);
+
+  const salvarNoServidor = useCallback(async (proximoEstado) => {
+    setEstado(proximoEstado);
+    try {
+      const salvo = await missoesService.salvar(proximoEstado);
+      if (salvo) setEstado(salvo);
+      return salvo || proximoEstado;
+    } catch {
+      return proximoEstado;
+    }
+  }, []);
 
   const acceptWelcome = useCallback(() => {
-    const proximo = repository.salvarPreferenciasMissoes(sessao, {
-      welcomeSeen: true,
-      welcomeChoice: 'accepted',
-      welcomeRespondedAt: new Date().toISOString(),
-    });
-    setEstado(proximo);
-    return proximo;
-  }, [sessao]);
+    const proximo = {
+      ...estado,
+      preferences: {
+        ...estado.preferences,
+        welcomeSeen: true,
+        welcomeChoice: 'accepted',
+        welcomeRespondedAt: new Date().toISOString(),
+      },
+    };
+    return salvarNoServidor(proximo);
+  }, [estado, salvarNoServidor]);
 
   const declineWelcome = useCallback(() => {
-    const proximo = repository.salvarPreferenciasMissoes(sessao, {
-      welcomeSeen: true,
-      welcomeChoice: 'declined',
-      welcomeRespondedAt: new Date().toISOString(),
-      discoveryCalloutSeen: false,
-    });
-    setEstado(proximo);
-    return proximo;
-  }, [sessao]);
+    const proximo = {
+      ...estado,
+      preferences: {
+        ...estado.preferences,
+        welcomeSeen: true,
+        welcomeChoice: 'declined',
+        welcomeRespondedAt: new Date().toISOString(),
+        discoveryCalloutSeen: false,
+      },
+    };
+    return salvarNoServidor(proximo);
+  }, [estado, salvarNoServidor]);
 
   const markDiscoveryCalloutSeen = useCallback(() => {
-    const proximo = repository.salvarPreferenciasMissoes(sessao, {
-      discoveryCalloutSeen: true,
-    });
-    setEstado(proximo);
-    return proximo;
-  }, [sessao]);
+    const proximo = {
+      ...estado,
+      preferences: {
+        ...estado.preferences,
+        discoveryCalloutSeen: true,
+      },
+    };
+    return salvarNoServidor(proximo);
+  }, [estado, salvarNoServidor]);
 
   const markCelebrated = useCallback(
     (total) => {
-      const proximo = repository.salvarPreferenciasMissoes(sessao, {
-        celebratedTotal: Number(total) || 0,
-      });
-      setEstado(proximo);
-      return proximo;
+      const proximo = {
+        ...estado,
+        preferences: {
+          ...estado.preferences,
+          celebratedTotal: Number(total) || 0,
+        },
+      };
+      return salvarNoServidor(proximo);
     },
-    [sessao],
+    [estado, salvarNoServidor],
   );
 
   const recordMissionStep = useCallback(
     (missaoId, stepIndex, totalSteps) => {
-      const anterior = repository.getMissoesEstado(sessao)?.missions?.[missaoId];
-      if (anterior?.status === 'completed') {
-        const proximo = repository.salvarProgressoMissao(sessao, missaoId, {
-          lastStep: stepIndex + 1,
-          totalSteps,
-        });
-        setEstado(proximo);
-        return proximo;
-      }
-      const proximo = repository.salvarProgressoMissao(sessao, missaoId, {
-        status: 'in_progress',
-        lastStep: Math.max(anterior?.lastStep || 0, stepIndex + 1),
+      const anterior = estado.missions?.[missaoId] || {
+        status: 'not_started',
+        lastStep: 0,
         totalSteps,
-      });
-      setEstado(proximo);
-      return proximo;
+        completedCount: 0,
+        completedAt: null,
+      };
+      const nextPatch =
+        anterior.status === 'completed'
+          ? { lastStep: stepIndex + 1, totalSteps }
+          : {
+              status: 'in_progress',
+              lastStep: Math.max(anterior.lastStep || 0, stepIndex + 1),
+              totalSteps,
+            };
+      const proximo = {
+        ...estado,
+        missions: {
+          ...estado.missions,
+          [missaoId]: {
+            ...anterior,
+            ...nextPatch,
+            updatedAt: new Date().toISOString(),
+          },
+        },
+      };
+      return salvarNoServidor(proximo);
     },
-    [sessao],
+    [estado, salvarNoServidor],
   );
 
   const completeMission = useCallback(
     (missaoId, totalSteps) => {
-      const anterior = repository.getMissoesEstado(sessao)?.missions?.[missaoId];
-      const countAtual = Number(anterior?.completedCount || 0);
+      const anterior = estado.missions?.[missaoId] || {
+        completedCount: 0,
+        completedAt: null,
+      };
+      const countAtual = Number(anterior.completedCount || 0);
       const now = new Date().toISOString();
-      const proximo = repository.salvarProgressoMissao(sessao, missaoId, {
-        status: 'completed',
-        lastStep: totalSteps,
-        totalSteps,
-        completedCount: countAtual + 1,
-        completedAt: anterior?.completedAt || now,
-      });
-      setEstado(proximo);
-      return proximo;
+      const proximo = {
+        ...estado,
+        missions: {
+          ...estado.missions,
+          [missaoId]: {
+            ...anterior,
+            status: 'completed',
+            lastStep: totalSteps,
+            totalSteps,
+            completedCount: countAtual + 1,
+            completedAt: anterior.completedAt || now,
+            updatedAt: now,
+          },
+        },
+      };
+      return salvarNoServidor(proximo);
     },
-    [sessao],
+    [estado, salvarNoServidor],
   );
 
   const resumo = useMemo(() => {

@@ -90,9 +90,13 @@ function UnauthenticatedFallback({ emOnboarding }) {
 }
 
 function AppRoutes() {
-  const { sessao, status, erro, recarregar } = useStore();
+  const { sessao, verificandoSessao, status, erro, recarregar } = useStore();
   const autenticado = sessao?.logado && sessao?.onboardingConcluido;
   const emOnboarding = sessao?.logado && !sessao?.onboardingConcluido;
+
+  if (verificandoSessao) {
+    return <RouteFallback />;
+  }
 
   if (!autenticado) {
     return (

@@ -14,9 +14,10 @@ function norteiaEnvSecurityGuard() {
     configResolved(resolvedConfig) {
       const env = resolvedConfig.env || {};
       for (const key of Object.keys(env)) {
-        if (key.startsWith('VITE_PUBLIC_') && SUSPICIOUS_KEY_RE.test(key)) {
+        const isPublicVar = key.startsWith('VITE_PUBLIC_') || key === 'VITE_API_URL';
+        if (isPublicVar && SUSPICIOUS_KEY_RE.test(key)) {
           throw new Error(
-            `[Segurança Norteia MEI] PROIBIDO: A variável "${key}" parece conter um segredo e usa o prefixo público VITE_PUBLIC_! Mova-a para o servidor PHP (Alwaysdata).`,
+            `[Segurança Norteia MEI] PROIBIDO: A variável "${key}" parece conter um segredo e usa exposição pública no front-end! Mova-a para o servidor PHP (Alwaysdata).`,
           );
         }
       }
@@ -25,7 +26,7 @@ function norteiaEnvSecurityGuard() {
 }
 
 export default defineConfig(({ mode }) => ({
-  envPrefix: 'VITE_PUBLIC_',
+  envPrefix: ['VITE_PUBLIC_', 'VITE_API_URL'],
   plugins: [
     norteiaEnvSecurityGuard(),
     react(),
@@ -140,9 +141,10 @@ export default defineConfig(({ mode }) => ({
     open: false,
     proxy: {
       '/api': {
-        target: process.env.DEV_API_TARGET || 'http://localhost:8000',
+        target: process.env.DEV_API_TARGET || 'https://nasser.alwaysdata.net',
         changeOrigin: true,
-        secure: false,
+        secure: true,
+        cookieDomainRewrite: 'localhost',
       },
     },
   },

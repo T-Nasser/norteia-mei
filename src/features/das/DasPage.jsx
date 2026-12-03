@@ -768,31 +768,50 @@ export function DasPage({ abaInicial = null }) {
       comprovanteId = uid("comp");
       await repository.salvarArquivo(comprovanteId, arquivo);
     }
-    marcarDasPago(modalGuia.key, { dataPagamento, comprovanteId });
-    setUltimoDesmarcado((prev) => (prev?.key === modalGuia.key ? null : prev));
-    toast(`DAS de ${fmtCompetencia(modalGuia.key)} marcado como pago.`);
-    setModalGuia(null);
+    try {
+      await marcarDasPago(modalGuia.key, {
+        dataPagamento,
+        comprovanteId,
+        comprovanteNome: arquivo?.name || null,
+        comprovanteTamanho: arquivo?.size || null,
+      });
+      setUltimoDesmarcado((prev) => (prev?.key === modalGuia.key ? null : prev));
+      toast(`DAS de ${fmtCompetencia(modalGuia.key)} marcado como pago.`);
+      setModalGuia(null);
+    } catch (err) {
+      const msg = err?.message || "Não foi possível registrar o pagamento do DAS.";
+      setErroModal(msg);
+      toast(msg, "warn");
+    }
   };
 
-  const handleDesmarcarGuia = (g) => {
+  const handleDesmarcarGuia = async (g) => {
     if (!g) return;
-    setUltimoDesmarcado({
-      key: g.key,
-      dataPagamento: g.dataPagamento || hoje,
-      comprovanteId: g.comprovanteId || null,
-    });
-    desmarcarDasPago(g.key);
-    toast(`DAS de ${fmtCompetencia(g.key)} desmarcado.`, "info");
+    try {
+      await desmarcarDasPago(g.key);
+      setUltimoDesmarcado({
+        key: g.key,
+        dataPagamento: g.dataPagamento || hoje,
+        comprovanteId: g.comprovanteId || null,
+      });
+      toast(`DAS de ${fmtCompetencia(g.key)} desmarcado.`, "info");
+    } catch (err) {
+      toast(err?.message || "Não foi possível desmarcar a guia.", "warn");
+    }
   };
 
-  const handleDesfazerDesmarque = () => {
+  const handleDesfazerDesmarque = async () => {
     if (!ultimoDesmarcado) return;
-    marcarDasPago(ultimoDesmarcado.key, {
-      dataPagamento: ultimoDesmarcado.dataPagamento,
-      comprovanteId: ultimoDesmarcado.comprovanteId,
-    });
-    toast(`Pagamento de ${fmtCompetencia(ultimoDesmarcado.key)} restaurado.`);
-    setUltimoDesmarcado(null);
+    try {
+      await marcarDasPago(ultimoDesmarcado.key, {
+        dataPagamento: ultimoDesmarcado.dataPagamento,
+        comprovanteId: ultimoDesmarcado.comprovanteId,
+      });
+      toast(`Pagamento de ${fmtCompetencia(ultimoDesmarcado.key)} restaurado.`);
+      setUltimoDesmarcado(null);
+    } catch (err) {
+      toast(err?.message || "Não foi possível restaurar o pagamento.", "warn");
+    }
   };
 
   const verComprovante = async (comprovanteId) => {

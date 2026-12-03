@@ -305,9 +305,13 @@ export function Layout({ children }) {
                   {derived?.temDadosExemplo && (
                     <button
                       type="button"
-                      onClick={() => {
-                        limparDadosExemplo();
-                        toast('Dados de exemplo removidos! Seus registros reais foram preservados.');
+                      onClick={async () => {
+                        try {
+                          await limparDadosExemplo();
+                          toast('Dados de exemplo removidos! Seus registros reais foram preservados.');
+                        } catch (err) {
+                          toast(err?.message || 'Não foi possível remover os dados de exemplo.', 'warn');
+                        }
                       }}
                       title="Remover registros fictícios de exemplo em 1 clique"
                       className="inline-flex items-center rounded-full bg-accent-soft text-accent px-2 py-0.5 text-[10px] font-medium hover:opacity-90 transition-opacity"
@@ -661,7 +665,7 @@ export function Layout({ children }) {
                     <div className="pt-1 border-t border-line">
                       <button
                         type="button"
-                        onClick={() => { setAvatarAberto(false); sair(); navigate('/'); }}
+                        onClick={async () => { setAvatarAberto(false); await sair(); navigate('/'); }}
                         className="w-full text-left px-3 py-2 rounded-ctl text-body text-risk hover:bg-risk-soft/60 flex items-center gap-2.5"
                       >
                         <LogOut className="w-4 h-4" /> Sair
@@ -1220,9 +1224,9 @@ export function Layout({ children }) {
             <motion.button
               type="button"
               whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
-              onClick={() => {
+              onClick={async () => {
                 setMaisAberto(false);
-                sair();
+                await sair();
                 navigate('/');
               }}
               className="w-full min-h-[48px] px-4 py-3 rounded-card flex items-center justify-center gap-2.5 text-body font-medium text-risk hover:bg-risk-soft/45 transition-colors"

@@ -107,38 +107,42 @@ export function QuickRegisterDrawer() {
       await repository.salvarArquivo(comprovanteId, arquivo);
     }
 
-    if (tipo === 'receita') {
-      let cId = clienteId || null;
-      if (clienteId === '__novo__' && novoClienteNome.trim()) {
-        const novo = salvarCliente({ nome: novoClienteNome.trim(), tipo: 'pessoa' });
-        cId = novo.id;
+    try {
+      if (tipo === 'receita') {
+        let cId = clienteId || null;
+        if (clienteId === '__novo__' && novoClienteNome.trim()) {
+          const novo = await salvarCliente({ nome: novoClienteNome.trim(), tipo: 'pessoa' });
+          cId = novo.id;
+        }
+        await salvarReceita({
+          ...(editItem || {}),
+          valor,
+          data: dataLanc,
+          descricao: descricao.trim(),
+          clienteId: cId,
+          situacao,
+          formaPagamento,
+          origem,
+          comprovanteId,
+        });
+        toast(editItem ? 'Venda atualizada.' : 'Venda registrada.');
+      } else {
+        await salvarDespesa({
+          ...(editItem || {}),
+          valor,
+          data: dataLanc,
+          descricao: descricao.trim(),
+          categoria,
+          situacao,
+          origem,
+          comprovanteId,
+        });
+        toast(editItem ? 'Despesa atualizada.' : 'Despesa registrada.');
       }
-      salvarReceita({
-        ...(editItem || {}),
-        valor,
-        data: dataLanc,
-        descricao: descricao.trim(),
-        clienteId: cId,
-        situacao,
-        formaPagamento,
-        origem,
-        comprovanteId,
-      });
-      toast(editItem ? 'Venda atualizada.' : 'Venda registrada.');
-    } else {
-      salvarDespesa({
-        ...(editItem || {}),
-        valor,
-        data: dataLanc,
-        descricao: descricao.trim(),
-        categoria,
-        situacao,
-        origem,
-        comprovanteId,
-      });
-      toast(editItem ? 'Despesa atualizada.' : 'Despesa registrada.');
+      fecharRegistrar();
+    } catch (err) {
+      toast(err?.message || 'Não foi possível salvar o lançamento.', 'warn');
     }
-    fecharRegistrar();
   };
 
   return (

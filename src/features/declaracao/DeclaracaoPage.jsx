@@ -194,18 +194,22 @@ export function DeclaracaoPage({ embedded = false }) {
       reciboId = uid('recibo');
       await repository.salvarArquivo(reciboId, arquivoRecibo);
     }
-    salvarDeclaracao({
-      ano: anoPreparo,
-      receitaTotal: receitaBruta,
-      ...(regimeMisto ? { comercioValor: receitaComercioIndustria } : {}),
-      teveEmpregado,
-      situacao: 'enviada',
-      dataEnvio: hoje,
-      reciboId,
-    });
-    setArquivoRecibo(null);
-    setErroRecibo('');
-    toast(`Declaração de ${anoPreparo} marcada como enviada.`);
+    try {
+      await salvarDeclaracao({
+        ano: anoPreparo,
+        receitaTotal: receitaBruta,
+        ...(regimeMisto ? { comercioValor: receitaComercioIndustria } : {}),
+        teveEmpregado,
+        situacao: 'enviada',
+        dataEnvio: hoje,
+        reciboId,
+      });
+      setArquivoRecibo(null);
+      setErroRecibo('');
+      toast(`Declaração de ${anoPreparo} marcada como enviada.`);
+    } catch (err) {
+      toast(err?.message || 'Não foi possível salvar a declaração anual.', 'warn');
+    }
   };
 
   const verRecibo = async (id, anoRecibo = anoPreparo) => {

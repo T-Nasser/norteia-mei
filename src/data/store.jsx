@@ -1,299 +1,504 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { repository } from './repository';
-import { createDemoData, createEmptyData, createDemoPrecosSalvos, DEMO_COMPANY } from './mock';
+import { createEmptyData } from './mock';
 import { derive } from './selectors';
+import { carregarPublicConfig } from './publicConfig';
 import { montarPrecoSalvo } from '@/features/precoCerto/calcPrecoCerto';
-import { uid } from '@/lib/format';
 import { todayISO } from '@/lib/dates';
-import { sanitizeBackupPayload, sanitizeSvgSignaturePath } from '@/lib/security';
+import { sanitizeSvgSignaturePath } from '@/lib/security';
+import {
+  authService,
+  onboardingService,
+  dadosExemploService,
+  resumosService,
+  empresasService,
+  clientesService,
+  servicosService,
+  receitasService,
+  despesasService,
+  recibosService,
+  notasService,
+  importacoesService,
+  dasService,
+  declaracoesService,
+  precosService,
+  leadsService,
+  preferenciasService,
+} from '@/services/api';
 
 const StoreContext = createContext(null);
 
+const SESSAO_DESLOGADA = {
+  logado: false,
+  id: null,
+  email: '',
+  nome: '',
+  onboardingConcluido: false,
+  modo: 'real',
+  temDadosExemplo: false,
+  empresa: null,
+};
+
+function extrairUsoDerivado(d) {
+  if (!d) return repository.getUso();
+  return {
+    dias: [],
+    lancamentos: (d.receitas?.length || 0) + (d.despesas?.length || 0),
+    importacoesXML: (d.notas || []).filter((n) => n.origemRegistro === 'xml').length,
+    importacoesExtrato: (d.importacoes || []).length,
+    dasPagos: Object.keys(d.dasPagamentos || {}).length,
+  };
+}
+
 export function StoreProvider({ children }) {
-  // Restaura a sessão persistida para manter o usuário autenticado ao recarregar a página
   const [sessao, setSessaoState] = useState(() => repository.getSessao());
+  const [verificandoSessao, setVerificandoSessao] = useState(true);
+  const [publicConfigMeta, setPublicConfigMeta] = useState({
+    carregadoDaApi: false,
+    avisosGlobais: [],
+    checklistMensalItens: [],
+  });
+  const [publicConfigVersion, setPublicConfigVersion] = useState(0);
+  const [resumoApi, setResumoApi] = useState(null);
   const [data, setData] = useState(null);
   const [status, setStatus] = useState('idle'); // idle | loading | ready | error
   const [erro, setErro] = useState(null);
-  const saveTimer = useRef(null);
   const dataRef = useRef(null);
 
   const setSessao = useCallback((s) => {
-    repository.setSessao(s);
-    setSessaoState(s);
+    const next = s ? { ...SESSAO_DESLOGADA, ...s } : { ...SESSAO_DESLOGADA };
+    repository.setSessao(next);
+    setSessaoState(next);
   }, []);
 
-  const carregar = useCallback(async (s = sessao) => {
-    if (!s?.logado || !s?.onboardingConcluido) { setStatus('idle'); return; }
+  const setDataState = useCallback((updater) => {
+    setData((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      dataRef.current = next;
+      return next;
+    });
+  }, []);
+
+  // Boot inicial: busca catálogos globais e verifica sessão ativa na API PHP
+  useEffect(() => {
+    let ativo = true;
+
+    carregarPublicConfig()
+      .then((meta) => {
+        if (!ativo) return;
+        setPublicConfigMeta(meta);
+        setPublicConfigVersion((v) => v + 1);
+      })
+      .catch(() => {
+        // Mantém metadados padrão se a rede oscilar antes do login
+      });
+
+    (async () => {
+      try {
+        const sessaoApi = await authService.me();
+        if (!ativo) return;
+        if (sessaoApi?.logado) {
+          setSessao(sessaoApi);
+        } else {
+          repository.limparRastrosSessao();
+          setSessaoState({ ...SESSAO_DESLOGADA });
+        }
+      } catch {
+        if (!ativo) return;
+        repository.limparRastrosSessao();
+        setSessaoState({ ...SESSAO_DESLOGADA });
+      } finally {
+        if (ativo) setVerificandoSessao(false);
+      }
+    })();
+
+    return () => {
+      ativo = false;
+    };
+  }, [setSessao]);
+
+  const carregar = useCallback(async (s = sessao, filtros = {}) => {
+    if (!s?.logado || !s?.onboardingConcluido) {
+      setStatus('idle');
+      return null;
+    }
     setStatus('loading');
     setErro(null);
+
     try {
-      let d = await repository.carregarDados(s.modo);
-      if (!d) {
-        d = s.modo === 'demo' ? createDemoData(s.empresa ? { ...DEMO_COMPANY, ...s.empresa } : DEMO_COMPANY) : createEmptyData(s.empresa || {});
-        await repository.salvarDados(s.modo, d);
-      } else {
-        let mudou = false;
-        let novoD = { ...d };
-        if (!Array.isArray(d.precosSalvos)) {
-          novoD.precosSalvos = s.modo === 'demo' ? createDemoPrecosSalvos() : [];
-          mudou = true;
-        }
-        if (!Array.isArray(d.recibos)) {
-          novoD.recibos = s.modo === 'demo' ? createDemoData().recibos : [];
-          mudou = true;
-        }
-        if (mudou) {
-          d = novoD;
-          await repository.salvarDados(s.modo, d);
-        }
+      const mes = filtros?.mes;
+      const search = filtros?.search;
+
+      const [
+        resumoRes,
+        empresaRes,
+        clientesRes,
+        servicosRes,
+        receitasRes,
+        despesasRes,
+        recibosRes,
+        notasRes,
+        importacoesRes,
+        dasRes,
+        declaracoesRes,
+        precosRes,
+        leadsRes,
+        preferenciasRes,
+      ] = await Promise.all([
+        resumosService.obter({ mes }).catch(() => null),
+        empresasService.obter().catch(() => s.empresa || {}),
+        clientesService.listar({ search }),
+        servicosService.listar({ search }),
+        receitasService.listar({ mes, search }),
+        despesasService.listar({ mes, search }),
+        recibosService.listar({ search }),
+        notasService.listar({ search }),
+        importacoesService.listar(),
+        dasService.listar(),
+        declaracoesService.listar(),
+        precosService.listar({ search }),
+        leadsService.listar().catch(() => []),
+        preferenciasService.obter().catch(() => ({
+          preferencias: { avisos: { das: true, declaracao: true, limite: true, dicas: true }, calendarioBaixadoEm: null },
+          orientacoes: {},
+          checklist: {},
+          notificacoesLidas: [],
+          proximosPassosDispensados: [],
+          mapasCsv: {},
+          transicaoMe: { manualUnlock: false, checklist: null },
+        })),
+      ]);
+
+      if (preferenciasRes?.mapasCsv) {
+        repository.setCsvMapasAll(preferenciasRes.mapasCsv);
       }
-      dataRef.current = d;
-      setData(d);
+      if (preferenciasRes?.transicaoMe) {
+        repository.salvarTransicaoME(preferenciasRes.transicaoMe);
+      }
+
+      const base = createEmptyData(empresaRes || s.empresa || {});
+      const montado = {
+        ...base,
+        company: { ...base.company, ...(s.empresa || {}), ...(empresaRes || {}) },
+        clientes: clientesRes,
+        servicos: servicosRes,
+        receitas: receitasRes,
+        despesas: despesasRes,
+        recibos: recibosRes,
+        notas: notasRes,
+        importacoes: importacoesRes,
+        dasPagamentos: dasRes || {},
+        declaracoes: declaracoesRes,
+        precosSalvos: precosRes,
+        leads: leadsRes,
+        orientacoes: preferenciasRes.orientacoes || {},
+        checklist: preferenciasRes.checklist || {},
+        notificacoesLidas: preferenciasRes.notificacoesLidas || [],
+        proximosPassosDispensados: preferenciasRes.proximosPassosDispensados || [],
+        preferencias: {
+          ...base.preferencias,
+          ...(preferenciasRes.preferencias || {}),
+          avisos: {
+            ...base.preferencias.avisos,
+            ...(preferenciasRes.preferencias?.avisos || {}),
+          },
+        },
+      };
+
+      setResumoApi(resumoRes);
+      dataRef.current = montado;
+      setData(montado);
       setStatus('ready');
-      repository.registrarUso('dia');
+      return montado;
     } catch (e) {
-      setErro(e.message);
+      setErro(e?.message || 'Não foi possível carregar seus dados do servidor.');
       setStatus('error');
+      return null;
     }
   }, [sessao]);
 
-  useEffect(() => { carregar(sessao); }, [sessao?.logado, sessao?.onboardingConcluido, sessao?.modo]); // eslint-disable-line react-hooks/exhaustive-deps
+  const atualizarResumoEmSegundoPlano = useCallback((mes) => {
+    resumosService
+      .obter({ mes })
+      .then((res) => setResumoApi(res))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (verificandoSessao) return;
+    carregar(sessao);
+  }, [verificandoSessao, sessao?.logado, sessao?.onboardingConcluido, sessao?.email]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const onUnauthorized = () => {
-      clearTimeout(saveTimer.current);
       dataRef.current = null;
       setData(null);
+      setResumoApi(null);
       repository.limparRastrosSessao();
-      setSessaoState({ logado: false, email: '', onboardingConcluido: false, modo: 'real', empresa: null });
+      setSessaoState({ ...SESSAO_DESLOGADA });
     };
     window.addEventListener('norteia:unauthorized', onUnauthorized);
     return () => window.removeEventListener('norteia:unauthorized', onUnauthorized);
   }, []);
 
-  /** Atualização imutável + gravação com pequeno atraso (agrupa várias mudanças). */
-  const update = useCallback((recipe) => {
-    setData((prev) => {
-      const next = recipe(prev);
-      dataRef.current = next;
-      clearTimeout(saveTimer.current);
-      const modo = repository.getSessao()?.modo;
-      saveTimer.current = setTimeout(() => repository.salvarDados(modo, next), 150);
-      return next;
-    });
-  }, []);
-
   const actions = useMemo(() => {
-    const upsert = (col, item) =>
-      update((d) => {
-        const exists = d[col].some((x) => x.id === item.id);
-        return { ...d, [col]: exists ? d[col].map((x) => (x.id === item.id ? { ...x, ...item } : x)) : [item, ...d[col]] };
+    const upsertLocal = (col, item) => {
+      setDataState((d) => {
+        if (!d) return d;
+        const list = Array.isArray(d[col]) ? d[col] : [];
+        const exists = list.some((x) => x.id === item.id);
+        return {
+          ...d,
+          [col]: exists ? list.map((x) => (x.id === item.id ? { ...x, ...item } : x)) : [item, ...list],
+        };
       });
-    const remove = (col, id) => update((d) => ({ ...d, [col]: d[col].filter((x) => x.id !== id) }));
+    };
+
+    const removeLocal = (col, id) => {
+      setDataState((d) => {
+        if (!d) return d;
+        return {
+          ...d,
+          [col]: (d[col] || []).filter((x) => x.id !== id),
+        };
+      });
+    };
+
+    const persistirPreferencias = async (patchPayload) => {
+      const atualizado = await preferenciasService.salvar(patchPayload);
+      setDataState((d) => {
+        if (!d) return d;
+        return {
+          ...d,
+          orientacoes: atualizado.orientacoes ?? d.orientacoes,
+          checklist: atualizado.checklist ?? d.checklist,
+          notificacoesLidas: atualizado.notificacoesLidas ?? d.notificacoesLidas,
+          proximosPassosDispensados: atualizado.proximosPassosDispensados ?? d.proximosPassosDispensados,
+          preferencias: {
+            ...(d.preferencias || {}),
+            ...(atualizado.preferencias || {}),
+            avisos: {
+              ...(d.preferencias?.avisos || {}),
+              ...(atualizado.preferencias?.avisos || {}),
+            },
+          },
+        };
+      });
+      return atualizado;
+    };
 
     return {
-      /* Sessão */
-      entrar(email, options = {}) {
-        const s = repository.getSessao();
-        setSessao({
-          ...(s || {}),
-          logado: true,
+      /* ---------------------- Autenticação e Onboarding ---------------------- */
+      async entrar(email, options = {}) {
+        const sessaoApi = await authService.login({
           email,
+          senha: options?.senha || '',
           manterConectado: Boolean(options?.manterConectado),
-          onboardingConcluido: true,
-          modo: 'real',
         });
+        setSessao(sessaoApi);
+        return sessaoApi;
       },
-      criarConta(email) {
-        setSessao({ logado: true, email, onboardingConcluido: false, modo: 'real' });
+
+      async criarConta(email, options = {}) {
+        const sessaoApi = await authService.register({
+          nome: options?.nome || '',
+          email,
+          senha: options?.senha || '',
+        });
+        const next = {
+          ...sessaoApi,
+          logado: true,
+          onboardingConcluido: Boolean(sessaoApi.onboardingConcluido),
+          modo: 'real',
+        };
+        setSessao(next);
+        return next;
       },
-      sair() {
-        clearTimeout(saveTimer.current);
+
+      async sair() {
+        await authService.logout().catch(() => {});
         dataRef.current = null;
         setData(null);
+        setResumoApi(null);
         repository.limparRastrosSessao();
-        setSessaoState({ logado: false, email: '', onboardingConcluido: false, modo: 'real', empresa: null });
+        setSessaoState({ ...SESSAO_DESLOGADA });
       },
+
       async concluirOnboarding(empresa, escolhaInicial = 'real') {
-        const usarExemplo = escolhaInicial === 'exemplo' || escolhaInicial === 'demo';
-        const s = { ...repository.getSessao(), onboardingConcluido: true, modo: 'real', empresa };
-        const d = usarExemplo ? createDemoData({ ...DEMO_COMPANY, ...empresa }) : createEmptyData(empresa);
-        await repository.salvarDados('real', d);
+        const atual = repository.getSessao();
+        const empresaCompleta = { ...empresa, email: empresa?.email || atual?.email || '' };
+        const s = await onboardingService.concluir(empresaCompleta, escolhaInicial);
         setSessao(s);
+        return s;
       },
-      limparDadosExemplo() {
-        update((d) => {
-          if (!d) return d;
-          const nextDas = {};
-          for (const [k, val] of Object.entries(d.dasPagamentos || {})) {
-            if (!val?.isExemplo) {
-              nextDas[k] = val;
-            }
-          }
-          return {
-            ...d,
-            clientes: (d.clientes || []).filter((x) => !x?.isExemplo),
-            receitas: (d.receitas || []).filter((x) => !x?.isExemplo),
-            despesas: (d.despesas || []).filter((x) => !x?.isExemplo),
-            notas: (d.notas || []).filter((x) => !x?.isExemplo),
-            recibos: (d.recibos || []).filter((x) => !x?.isExemplo),
-            servicos: (d.servicos || []).filter((x) => !x?.isExemplo),
-            declaracoes: (d.declaracoes || []).filter((x) => !x?.isExemplo),
-            precosSalvos: (d.precosSalvos || []).filter((x) => !x?.isExemplo),
-            importacoes: (d.importacoes || []).filter((x) => !x?.isExemplo),
-            leads: (d.leads || []).filter((x) => !x?.isExemplo),
-            dasPagamentos: nextDas,
-          };
-        });
+
+      async limparDadosExemplo() {
+        await dadosExemploService.limpar();
+        const atual = repository.getSessao();
+        const atualizadoSessao = atual?.temDadosExemplo ? { ...atual, temDadosExemplo: false } : atual;
+        if (atualizadoSessao && atual?.temDadosExemplo) {
+          setSessao(atualizadoSessao);
+        }
+        await carregar(atualizadoSessao || sessao);
       },
+
       async excluirConta() {
-        await repository.apagarTudo();
+        await authService.logout().catch(() => {});
+        dataRef.current = null;
         setData(null);
-        setSessao(null);
-      },
-      async restaurarBackup(obj) {
-        const safeObj = sanitizeBackupPayload(obj);
-        const d = { ...createEmptyData(safeObj.dados.company), ...safeObj.dados };
-        update(() => d);
+        setResumoApi(null);
+        repository.limparRastrosSessao();
+        setSessaoState({ ...SESSAO_DESLOGADA });
       },
 
-      /* Coleções */
-      upsert,
-      remove,
-      salvarReceita(r) {
-        const item = { comprovanteId: null, notaId: null, origem: 'nao_sei', situacao: 'recebida', formaPagamento: 'PIX', ...r, isExemplo: false, id: r.id || uid('r') };
-        upsert('receitas', item);
-        if (!r.id) repository.registrarUso('lancamentos');
-        return item;
+      async restaurarBackup() {
+        throw new Error('A restauração por arquivo JSON local foi substituída pela sincronização em nuvem.');
       },
-      salvarDespesa(r) {
-        const item = { comprovanteId: null, origem: 'nao_sei', situacao: 'paga', ...r, isExemplo: false, id: r.id || uid('d') };
-        upsert('despesas', item);
-        if (!r.id) repository.registrarUso('lancamentos');
-        return item;
+
+      /* ---------------------- Buscas filtradas sob demanda ---------------------- */
+      async buscarReceitas(filtros = {}) {
+        const lista = await receitasService.listar(filtros);
+        if (!filtros?.mes && !filtros?.search) {
+          setDataState((d) => (d ? { ...d, receitas: lista } : d));
+        }
+        return lista;
       },
-      salvarCliente(c) {
-        const item = { tipo: 'pessoa', doc: '', email: '', telefone: '', cidade: '', ...c, isExemplo: false, id: c.id || uid('c') };
-        upsert('clientes', item);
-        return item;
+      async buscarDespesas(filtros = {}) {
+        const lista = await despesasService.listar(filtros);
+        if (!filtros?.mes && !filtros?.search) {
+          setDataState((d) => (d ? { ...d, despesas: lista } : d));
+        }
+        return lista;
       },
-      salvarServico(s) {
-        const item = { ...s, isExemplo: false, id: s.id || uid('s') };
-        upsert('servicos', item);
-        return item;
+      async buscarClientes(filtros = {}) {
+        const lista = await clientesService.listar(filtros);
+        if (!filtros?.search) {
+          setDataState((d) => (d ? { ...d, clientes: lista } : d));
+        }
+        return lista;
       },
-      /* Recibos (Seção 3 e 7) */
-      salvarRecibo(payload) {
-        let salvo = null;
-        if (!payload) return null;
-        const recibo = payload.recibo ? payload.recibo : payload;
-        const registrarReceita =
-          payload.registrarReceita !== undefined
-            ? payload.registrarReceita
-            : recibo.registrarReceita !== undefined
-            ? recibo.registrarReceita
-            : true;
-        const servicoId = payload.servicoId || recibo.servicoId || null;
 
-        update((d) => {
-          const lista = Array.isArray(d.recibos) ? d.recibos : [];
-          const agora = todayISO();
-          const exists = recibo.id && lista.some((x) => x.id === recibo.id);
+      /* ---------------------- CRUDs reais na API PHP ---------------------- */
+      async remove(col, id) {
+        if (col === 'clientes') await clientesService.remover(id);
+        else if (col === 'servicos') await servicosService.remover(id);
+        else if (col === 'receitas') await receitasService.remover(id);
+        else if (col === 'despesas') await despesasService.remover(id);
+        else if (col === 'recibos') await recibosService.remover(id);
+        else if (col === 'notas') await notasService.remover(id);
+        else if (col === 'precosSalvos') await precosService.remover(id);
+        else throw new Error(`Coleção "${col}" não suportada para remoção.`);
 
-          let numero = recibo.numero;
-          if (!numero) {
-            const maior = lista.reduce((max, r) => Math.max(max, Number(r.numero) || 0), 0);
-            numero = maior + 1;
-          }
+        removeLocal(col, id);
+        if (col === 'receitas' || col === 'despesas') atualizarResumoEmSegundoPlano();
+      },
 
-          let receitaId = recibo.receitaId || null;
-          let nextReceitas = d.receitas || [];
-
-          if (registrarReceita && !receitaId) {
-            receitaId = uid('r');
-            const novaReceita = {
-              id: receitaId,
-              data: recibo.data || agora,
-              valor: Number(recibo.valor) || 0,
-              descricao: recibo.descricao || `Recibo #${String(numero).padStart(4, '0')}`,
-              clienteId: recibo.clienteId || null,
-              situacao: 'recebida',
-              origem: 'nao_sei',
-              formaPagamento: recibo.formaPagamento || 'PIX',
-              reciboId: recibo.id || null,
-              comprovanteId: null,
-              isExemplo: false,
-            };
-            nextReceitas = [novaReceita, ...nextReceitas];
-          }
-
-          const safeVetor =
-            recibo.assinaturaTipo === 'desenhada'
-              ? sanitizeSvgSignaturePath(recibo.assinaturaCanvas || recibo.assinatura?.vetor || '')
-              : '';
-          const usaDesenhada = Boolean(safeVetor);
-
-          const item = {
-            situacao: 'emitido',
-            motivoCancelamento: null,
-            formaPagamento: 'Pix',
-            tipo: 'total',
-            pronomeRecebimento: 'recebi',
-            historicoEnvios: [],
-            createdAt: agora,
-            ...recibo,
-            assinaturaTipo: usaDesenhada ? 'desenhada' : 'nome',
-            assinaturaCanvas: safeVetor,
-            assinatura: {
-              tipo: usaDesenhada ? 'desenhada' : 'digitada',
-              vetor: safeVetor || null,
-              imagem: null,
-            },
-            isExemplo: false,
-            id: recibo.id || uid('rec'),
-            numero,
-            receitaId,
-            updatedAt: agora,
-          };
-
-          if (receitaId && nextReceitas !== d.receitas) {
-            nextReceitas = nextReceitas.map((r) => (r.id === receitaId ? { ...r, reciboId: item.id } : r));
-          }
-
-          salvo = item;
-          const nextRecibos = exists
-            ? lista.map((x) => (x.id === item.id ? item : x))
-            : [item, ...lista];
-
-          let nextServicos = d.servicos || [];
-          if (servicoId) {
-            nextServicos = nextServicos.map((s) => (s.id === servicoId ? { ...s, situacao: 'concluido', dataConclusao: item.data } : s));
-          }
-
-          return {
-            ...d,
-            recibos: nextRecibos,
-            receitas: nextReceitas,
-            servicos: nextServicos,
-          };
-        });
+      async salvarReceita(r) {
+        const payload = {
+          comprovanteId: null,
+          notaId: null,
+          origem: 'nao_sei',
+          situacao: 'recebida',
+          formaPagamento: 'PIX',
+          ...r,
+          isExemplo: false,
+        };
+        const salvo = await receitasService.salvar(payload);
+        upsertLocal('receitas', { ...salvo, isExemplo: false });
+        atualizarResumoEmSegundoPlano();
         return salvo;
       },
-      cancelarRecibo(id, motivo = '', opcoes = {}) {
-        update((d) => {
-          const lista = Array.isArray(d.recibos) ? d.recibos : [];
+
+      async salvarDespesa(r) {
+        const payload = {
+          comprovanteId: null,
+          origem: 'nao_sei',
+          situacao: 'paga',
+          ...r,
+          isExemplo: false,
+        };
+        const salvo = await despesasService.salvar(payload);
+        upsertLocal('despesas', { ...salvo, isExemplo: false });
+        atualizarResumoEmSegundoPlano();
+        return salvo;
+      },
+
+      async salvarCliente(c) {
+        const payload = {
+          tipo: 'pessoa',
+          doc: '',
+          email: '',
+          telefone: '',
+          cidade: '',
+          ...c,
+          isExemplo: false,
+        };
+        const salvo = await clientesService.salvar(payload);
+        upsertLocal('clientes', { ...salvo, isExemplo: false });
+        return salvo;
+      },
+
+      async salvarServico(s) {
+        const salvo = await servicosService.salvar({ ...s, isExemplo: false });
+        upsertLocal('servicos', { ...salvo, isExemplo: false });
+        return salvo;
+      },
+
+      async salvarRecibo(payload) {
+        if (!payload) return null;
+        const reciboInput = payload.recibo ? payload.recibo : payload;
+        const safeVetor =
+          reciboInput.assinaturaTipo === 'desenhada'
+            ? sanitizeSvgSignaturePath(reciboInput.assinaturaCanvas || reciboInput.assinatura?.vetor || '')
+            : '';
+
+        const res = await recibosService.salvar({
+          ...payload,
+          recibo: {
+            ...reciboInput,
+            assinaturaTipo: safeVetor ? 'desenhada' : 'nome',
+            assinaturaCanvas: safeVetor,
+          },
+        });
+
+        const salvo = res.recibo;
+        upsertLocal('recibos', { ...salvo, isExemplo: false });
+        if (res.receita) {
+          upsertLocal('receitas', { ...res.receita, isExemplo: false });
+          atualizarResumoEmSegundoPlano();
+        } else if (payload.registrarReceita ?? reciboInput.registrarReceita) {
+          const receitasAtualizadas = await receitasService.listar().catch(() => null);
+          if (receitasAtualizadas) setDataState((d) => (d ? { ...d, receitas: receitasAtualizadas } : d));
+          atualizarResumoEmSegundoPlano();
+        }
+        if (payload.servicoId || reciboInput.servicoId) {
+          const sId = payload.servicoId || reciboInput.servicoId;
+          setDataState((d) =>
+            d
+              ? {
+                  ...d,
+                  servicos: (d.servicos || []).map((s) =>
+                    s.id === sId ? { ...s, situacao: 'concluido', dataConclusao: salvo.data } : s,
+                  ),
+                }
+              : d,
+          );
+        }
+        return salvo;
+      },
+
+      async cancelarRecibo(id, motivo = '', opcoes = {}) {
+        const estornar =
+          typeof opcoes === 'object' && opcoes.estornarReceita !== undefined ? opcoes.estornarReceita : true;
+        await recibosService.cancelar(id, { motivo, estornarReceita: estornar });
+        setDataState((d) => {
+          if (!d) return d;
+          const lista = d.recibos || [];
           const alvo = lista.find((r) => r.id === id);
-          const estornar =
-            typeof opcoes === 'object' && opcoes.estornarReceita !== undefined
-              ? opcoes.estornarReceita
-              : true;
-
-          let nextReceitas = d.receitas || [];
-          if (estornar && alvo?.receitaId) {
-            nextReceitas = nextReceitas.filter((r) => r.id !== alvo.receitaId);
-          }
-
+          const nextReceitas =
+            estornar && alvo?.receitaId
+              ? (d.receitas || []).filter((r) => r.id !== alvo.receitaId)
+              : d.receitas;
           return {
             ...d,
             recibos: lista.map((r) =>
@@ -310,252 +515,310 @@ export function StoreProvider({ children }) {
             receitas: nextReceitas,
           };
         });
+        if (estornar) atualizarResumoEmSegundoPlano();
       },
-      duplicarRecibo(id) {
-        let copia = null;
-        update((d) => {
-          const lista = Array.isArray(d.recibos) ? d.recibos : [];
-          const orig = lista.find((x) => x.id === id);
-          if (!orig) return d;
-          const maior = lista.reduce((max, r) => Math.max(max, Number(r.numero) || 0), 0);
-          const agora = todayISO();
-          copia = {
-            ...orig,
-            isExemplo: false,
-            id: uid('rec'),
-            numero: maior + 1,
-            situacao: 'emitido',
-            motivoCancelamento: null,
-            data: agora,
-            receitaId: null,
-            historicoEnvios: [],
-            createdAt: agora,
-            updatedAt: agora,
-          };
-          return {
-            ...d,
-            recibos: [copia, ...lista],
-          };
-        });
-        return copia;
+
+      async duplicarRecibo(id) {
+        const atual = dataRef.current;
+        const orig = (atual?.recibos || []).find((x) => x.id === id);
+        if (!orig) return null;
+        const agora = todayISO();
+        const copiaPayload = {
+          ...orig,
+          id: undefined,
+          numero: undefined,
+          situacao: 'emitido',
+          motivoCancelamento: null,
+          data: agora,
+          receitaId: null,
+          registrarReceita: false,
+          historicoEnvios: [],
+        };
+        const res = await recibosService.salvar(copiaPayload);
+        upsertLocal('recibos', { ...res.recibo, isExemplo: false });
+        return res.recibo;
       },
-      registrarEnvioRecibo(id, canal) {
+
+      async registrarEnvioRecibo(id, canal) {
+        await recibosService.registrarEnvio(id, canal);
         const agora = new Date().toISOString();
-        update((d) => ({
-          ...d,
-          recibos: (d.recibos || []).map((r) =>
-            r.id === id
-              ? {
-                  ...r,
-                  envio: { tipo: canal, dataHora: agora },
-                  historicoEnvios: [
-                    ...(r.historicoEnvios || []),
-                    { canal, data: todayISO(), dataHora: agora },
-                  ],
-                  updatedAt: todayISO(),
-                }
-              : r,
-          ),
-        }));
+        setDataState((d) => {
+          if (!d) return d;
+          return {
+            ...d,
+            recibos: (d.recibos || []).map((r) =>
+              r.id === id
+                ? {
+                    ...r,
+                    envio: { tipo: canal, dataHora: agora },
+                    historicoEnvios: [...(r.historicoEnvios || []), { canal, data: todayISO(), dataHora: agora }],
+                    updatedAt: todayISO(),
+                  }
+                : r,
+            ),
+          };
+        });
       },
-      /** Registra nota importada; opcionalmente lança a receita e guarda arquivo comprovante. */
-      salvarNotaImportada({ nota, registrarReceita, file }) {
-        const notaId = uid('n');
-        let comprovanteId = null;
-        if (file) {
-          comprovanteId = uid('arq');
-          repository.salvarArquivo(comprovanteId, file);
+
+      async salvarNotaImportada({ nota, registrarReceita, file }) {
+        const res = await notasService.salvar({
+          nota,
+          registrarReceita,
+          origemRegistro: nota?.origemRegistro || 'xml',
+          file,
+        });
+        upsertLocal('notas', { ...res.nota, isExemplo: false });
+        if (res.receita) {
+          upsertLocal('receitas', { ...res.receita, isExemplo: false });
+          atualizarResumoEmSegundoPlano();
+        } else if (registrarReceita) {
+          const receitasAtualizadas = await receitasService.listar().catch(() => null);
+          if (receitasAtualizadas) setDataState((d) => (d ? { ...d, receitas: receitasAtualizadas } : d));
+          atualizarResumoEmSegundoPlano();
         }
-        const receitaId = registrarReceita ? uid('r') : null;
-        update((d) => {
-          const item = {
-            ...nota,
-            isExemplo: false,
-            id: notaId,
-            situacao: 'emitida',
-            origemRegistro: nota.origemRegistro || 'xml',
-            receitaId,
-            comprovanteId,
-          };
-          const nextNotas = [item, ...(d.notas || [])];
-          let nextReceitas = d.receitas;
-          if (registrarReceita) {
-            nextReceitas = [
-              {
-                id: receitaId,
-                data: nota.data,
-                valor: Number(nota.valor) || 0,
-                descricao: nota.descricao || `Nota #${nota.numero}`,
-                clienteId: nota.clienteId || null,
-                situacao: 'recebida',
-                origem: 'nao_sei',
-                notaId,
-                comprovanteId,
-                isExemplo: false,
-              },
-              ...d.receitas,
-            ];
-          }
-          return {
-            ...d,
-            notas: nextNotas,
-            receitas: nextReceitas,
-          };
-        });
-        if (nota.origemRegistro === 'xml') repository.registrarUso('importacoesXML');
-        return notaId;
+        return res.nota?.id;
       },
-      removerNota(id, removerReceitaJunto = false) {
-        update((d) => {
+
+      async removerNota(id, removerReceitaJunto = false) {
+        const deveRemover =
+          typeof removerReceitaJunto === 'object' && removerReceitaJunto !== null
+            ? Boolean(removerReceitaJunto.excluirReceita)
+            : Boolean(removerReceitaJunto);
+        await notasService.remover(id, { excluirReceita: deveRemover });
+        setDataState((d) => {
+          if (!d) return d;
           const nota = (d.notas || []).find((n) => n.id === id);
-          const nextNotas = (d.notas || []).filter((n) => n.id !== id);
-          const deveRemover =
-            typeof removerReceitaJunto === 'object' && removerReceitaJunto !== null
-              ? Boolean(removerReceitaJunto.excluirReceita)
-              : Boolean(removerReceitaJunto);
-          let nextReceitas = d.receitas;
-          if (deveRemover && nota?.receitaId) {
-            nextReceitas = (d.receitas || []).filter((r) => r.id !== nota.receitaId);
-          }
           return {
             ...d,
-            notas: nextNotas,
-            receitas: nextReceitas,
+            notas: (d.notas || []).filter((n) => n.id !== id),
+            receitas:
+              deveRemover && nota?.receitaId
+                ? (d.receitas || []).filter((r) => r.id !== nota.receitaId)
+                : d.receitas,
           };
         });
+        if (deveRemover) atualizarResumoEmSegundoPlano();
       },
-      /** Registra nota (compatibilidade anterior) */
-      registrarNota({ nota, registrarReceita, servicoId, origemRegistro }) {
-        const notaId = uid('n');
-        const receitaId = registrarReceita ? uid('r') : null;
-        update((d) => {
-          const next = { ...d, notas: [{ ...nota, isExemplo: false, id: notaId, situacao: 'emitida', origemRegistro, receitaId }, ...d.notas] };
-          if (registrarReceita) {
-            next.receitas = [{ id: receitaId, data: nota.data, valor: nota.valor, descricao: nota.descricao || `Nota ${nota.numero}`, clienteId: nota.clienteId, situacao: 'recebida', origem: 'nao_sei', notaId, comprovanteId: null, isExemplo: false }, ...d.receitas];
-          }
-          if (servicoId) next.servicos = d.servicos.map((s) => (s.id === servicoId ? { ...s, situacao: 'concluido', dataConclusao: nota.data } : s));
-          return next;
+
+      async registrarNota({ nota, registrarReceita, servicoId, origemRegistro }) {
+        const res = await notasService.salvar({
+          nota,
+          registrarReceita,
+          servicoId,
+          origemRegistro,
         });
-        if (origemRegistro === 'importada' || origemRegistro === 'xml') repository.registrarUso('importacoesXML');
-        return notaId;
+        upsertLocal('notas', { ...res.nota, isExemplo: false });
+        if (res.receita) upsertLocal('receitas', { ...res.receita, isExemplo: false });
+        if (servicoId) {
+          setDataState((d) =>
+            d
+              ? {
+                  ...d,
+                  servicos: (d.servicos || []).map((s) =>
+                    s.id === servicoId ? { ...s, situacao: 'concluido', dataConclusao: nota.data } : s,
+                  ),
+                }
+              : d,
+          );
+        }
+        atualizarResumoEmSegundoPlano();
+        return res.nota?.id;
       },
-      importarExtrato({ itens, conta, banco }) {
-        update((d) => {
-          const rec = [];
-          const desp = [];
-          for (const t of itens) {
-            const base = { id: uid(t.valor > 0 ? 'r' : 'd'), data: t.data, valor: Math.abs(t.valor), descricao: t.descricao, origem: conta, comprovanteId: null, extratoId: t.id, isExemplo: false };
-            if (t.valor > 0) rec.push({ ...base, clienteId: null, situacao: 'recebida', notaId: null });
-            else desp.push({ ...base, categoria: t.categoria || 'Outros', situacao: 'paga' });
-          }
+
+      async importarExtrato({ itens, conta, banco }) {
+        const res = await importacoesService.importar({ itens, conta, banco });
+        const [receitasAtualizadas, despesasAtualizadas, importacoesAtualizadas] = await Promise.all([
+          receitasService.listar().catch(() => null),
+          despesasService.listar().catch(() => null),
+          importacoesService.listar().catch(() => null),
+        ]);
+        setDataState((d) => {
+          if (!d) return d;
           return {
             ...d,
-            receitas: [...rec, ...d.receitas],
-            despesas: [...desp, ...d.despesas],
-            importacoes: [{ id: uid('imp'), tipo: 'extrato', data: todayISO(), banco, conta, entradas: rec.length, saidas: desp.length, ids: itens.map((i) => i.id), isExemplo: false }, ...(d.importacoes || [])],
+            receitas: receitasAtualizadas || [...(res.receitas || []), ...(d.receitas || [])],
+            despesas: despesasAtualizadas || [...(res.despesas || []), ...(d.despesas || [])],
+            importacoes: importacoesAtualizadas || (res.importacao ? [res.importacao, ...(d.importacoes || [])] : d.importacoes),
           };
         });
-        repository.registrarUso('importacoesExtrato');
+        atualizarResumoEmSegundoPlano();
+        return res;
       },
-      marcarDasPago(key, info) {
-        update((d) => ({ ...d, dasPagamentos: { ...d.dasPagamentos, [key]: { ...info, isExemplo: false } } }));
-        repository.registrarUso('dasPagos');
+
+      async marcarDasPago(key, info) {
+        await dasService.marcarPago(key, info);
+        setDataState((d) =>
+          d
+            ? {
+                ...d,
+                dasPagamentos: {
+                  ...(d.dasPagamentos || {}),
+                  [key]: { ...info, isExemplo: false },
+                },
+              }
+            : d,
+        );
+        atualizarResumoEmSegundoPlano();
       },
-      desmarcarDasPago(key) {
-        update((d) => {
-          const p = { ...d.dasPagamentos };
+
+      async desmarcarDasPago(key) {
+        await dasService.desmarcarPago(key);
+        setDataState((d) => {
+          if (!d) return d;
+          const p = { ...(d.dasPagamentos || {}) };
           delete p[key];
           return { ...d, dasPagamentos: p };
         });
+        atualizarResumoEmSegundoPlano();
       },
-      salvarDeclaracao(dec) {
-        update((d) => ({ ...d, declaracoes: [{ ...dec, isExemplo: false }, ...d.declaracoes.filter((x) => x.ano !== dec.ano)] }));
+
+      async salvarDeclaracao(dec) {
+        const salvo = await declaracoesService.salvar({ ...dec, isExemplo: false });
+        setDataState((d) =>
+          d
+            ? {
+                ...d,
+                declaracoes: [salvo, ...(d.declaracoes || []).filter((x) => x.ano !== salvo.ano)],
+              }
+            : d,
+        );
+        return salvo;
       },
-      definirOrientacao(id, valor) {
-        update((d) => ({ ...d, orientacoes: { ...d.orientacoes, [id]: valor } }));
+
+      async definirOrientacao(id, valor) {
+        const atual = dataRef.current?.orientacoes || {};
+        return persistirPreferencias({ orientacoes: { ...atual, [id]: valor } });
       },
-      marcarChecklist(mk, item, valor) {
-        update((d) => ({ ...d, checklist: { ...d.checklist, [mk]: { ...(d.checklist?.[mk] || {}), [item]: valor } } }));
+
+      async marcarChecklist(mk, item, valor) {
+        const atual = dataRef.current?.checklist || {};
+        return persistirPreferencias({
+          checklist: { ...atual, [mk]: { ...(atual[mk] || {}), [item]: valor } },
+        });
       },
-      marcarNotificacoesLidas(ids) {
-        update((d) => ({ ...d, notificacoesLidas: Array.from(new Set([...(d.notificacoesLidas || []), ...ids])) }));
+
+      async marcarNotificacoesLidas(ids) {
+        const atual = dataRef.current?.notificacoesLidas || [];
+        return persistirPreferencias({
+          notificacoesLidas: Array.from(new Set([...atual, ...ids])),
+        });
       },
-      dispensarPasso(id) {
-        update((d) => ({ ...d, proximosPassosDispensados: [...(d.proximosPassosDispensados || []), id] }));
+
+      async dispensarPasso(id) {
+        const atual = dataRef.current?.proximosPassosDispensados || [];
+        return persistirPreferencias({
+          proximosPassosDispensados: Array.from(new Set([...atual, id])),
+        });
       },
-      restaurarPasso(id) {
-        update((d) => ({
-          ...d,
-          proximosPassosDispensados: (d.proximosPassosDispensados || []).filter((item) => item !== id),
-        }));
+
+      async restaurarPasso(id) {
+        const atual = dataRef.current?.proximosPassosDispensados || [];
+        return persistirPreferencias({
+          proximosPassosDispensados: atual.filter((item) => item !== id),
+        });
       },
-      salvarPreferencias(p) {
-        update((d) => ({ ...d, preferencias: { ...d.preferencias, ...p, avisos: { ...d.preferencias?.avisos, ...(p.avisos || {}) } } }));
+
+      async salvarPreferencias(p) {
+        const atual = dataRef.current?.preferencias || {};
+        return persistirPreferencias({
+          preferencias: {
+            ...atual,
+            ...p,
+            avisos: { ...(atual.avisos || {}), ...(p.avisos || {}) },
+          },
+        });
       },
-      salvarEmpresa(c) {
-        update((d) => ({ ...d, company: { ...d.company, ...c } }));
+
+      async salvarEmpresa(c) {
+        const atualizada = await empresasService.salvar(c);
+        setDataState((d) => (d ? { ...d, company: { ...d.company, ...atualizada } } : d));
         const s = repository.getSessao();
-        setSessao({ ...s, empresa: { ...(s.empresa || {}), ...c } });
+        setSessao({ ...s, empresa: { ...(s.empresa || {}), ...atualizada } });
+        atualizarResumoEmSegundoPlano();
+        return atualizada;
       },
-      registrarLead(lead) {
-        update((d) => ({ ...d, leads: [{ ...lead, isExemplo: false, id: uid('lead'), data: todayISO() }, ...(d.leads || [])] }));
+
+      async registrarLead(lead) {
+        const salvo = await leadsService.criar(lead);
+        upsertLocal('leads', { ...salvo, isExemplo: false });
+        return salvo;
       },
-      salvarPrecoCerto(dados) {
-        const id = dados.id || uid('pc');
-        const item = { ...montarPrecoSalvo({ ...dados, id }, todayISO()), isExemplo: false };
-        update((d) => {
-          const lista = Array.isArray(d.precosSalvos) ? d.precosSalvos : [];
-          const exists = lista.some((x) => x.id === item.id);
-          const nextLista = exists
-            ? lista.map((x) => (x.id === item.id ? { ...x, ...item } : x))
-            : [item, ...lista];
-          return {
-            ...d,
-            precosSalvos: nextLista,
-            preferencias: { ...(d.preferencias || {}), jaSalvouPrecoCerto: true },
-          };
-        });
-        return item;
+
+      async salvarPrecoCerto(dados) {
+        const calculado = montarPrecoSalvo({ ...dados }, todayISO());
+        const salvo = await precosService.salvar({ ...calculado, id: dados.id || undefined, isExemplo: false });
+        upsertLocal('precosSalvos', { ...salvo, isExemplo: false });
+        if (!dataRef.current?.preferencias?.jaSalvouPrecoCerto) {
+          persistirPreferencias({
+            preferencias: { ...(dataRef.current?.preferencias || {}), jaSalvouPrecoCerto: true },
+          }).catch(() => {});
+        }
+        return salvo;
       },
-      duplicarPrecoCerto(id) {
-        let copia = null;
-        update((d) => {
-          const lista = Array.isArray(d.precosSalvos) ? d.precosSalvos : [];
-          const orig = lista.find((x) => x.id === id);
-          if (!orig) return d;
-          copia = {
-            ...montarPrecoSalvo(
-              {
-                ...orig,
-                id: uid('pc'),
-                nome: `${orig.nome} (cópia)`,
-                materiais: (orig.materiais || []).map((m) => ({ ...m })),
-              },
-              todayISO(),
-            ),
-            isExemplo: false,
-          };
-          return {
-            ...d,
-            precosSalvos: [copia, ...lista],
-          };
-        });
+
+      async duplicarPrecoCerto(id) {
+        const lista = dataRef.current?.precosSalvos || [];
+        const orig = lista.find((x) => x.id === id);
+        if (!orig) return null;
+        const calculado = montarPrecoSalvo(
+          {
+            ...orig,
+            id: undefined,
+            nome: `${orig.nome} (cópia)`,
+            materiais: (orig.materiais || []).map((m) => ({ ...m })),
+          },
+          todayISO(),
+        );
+        const copia = await precosService.salvar({ ...calculado, id: undefined, isExemplo: false });
+        upsertLocal('precosSalvos', { ...copia, isExemplo: false });
         return copia;
       },
-      removerPrecoCerto(id) {
-        update((d) => ({
-          ...d,
-          precosSalvos: (d.precosSalvos || []).filter((x) => x.id !== id),
-        }));
+
+      async removerPrecoCerto(id) {
+        await precosService.remover(id);
+        removeLocal('precosSalvos', id);
       },
     };
-  }, [update, setSessao]);
+  }, [setSessao, setDataState, carregar, sessao, atualizarResumoEmSegundoPlano]);
 
-  const derived = useMemo(() => (data ? derive(data) : null), [data]);
+  const derived = useMemo(() => {
+    if (!data) return null;
+    return derive(data);
+  }, [data, publicConfigVersion]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const value = useMemo(() => ({ sessao, data, derived, status, erro, recarregar: () => carregar(sessao), ...actions }), [sessao, data, derived, status, erro, actions, carregar]);
+  const usoStats = useMemo(() => extrairUsoDerivado(data), [data]);
+
+  const value = useMemo(
+    () => ({
+      sessao,
+      verificandoSessao,
+      publicConfigMeta,
+      publicConfigVersion,
+      resumoApi,
+      usoStats,
+      data,
+      derived,
+      status,
+      erro,
+      recarregar: () => carregar(sessao),
+      ...actions,
+    }),
+    [
+      sessao,
+      verificandoSessao,
+      publicConfigMeta,
+      publicConfigVersion,
+      resumoApi,
+      usoStats,
+      data,
+      derived,
+      status,
+      erro,
+      actions,
+      carregar,
+    ],
+  );
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }
 
 export const useStore = () => useContext(StoreContext);
-

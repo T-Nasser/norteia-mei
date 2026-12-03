@@ -67,7 +67,7 @@ export function ServiceModal() {
     });
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const valor = parseBRNumber(valorStr);
     const novosErros = {};
@@ -87,23 +87,27 @@ export function ServiceModal() {
       return;
     }
 
-    let cId = clienteId || null;
-    if (clienteId === '__novo__') {
-      const c = salvarCliente({ nome: novoCliente.trim(), tipo: 'pessoa' });
-      cId = c.id;
-    }
+    try {
+      let cId = clienteId || null;
+      if (clienteId === '__novo__') {
+        const c = await salvarCliente({ nome: novoCliente.trim(), tipo: 'pessoa' });
+        cId = c.id;
+      }
 
-    salvarServico({
-      ...(editItem || {}),
-      titulo: titulo.trim(),
-      clienteId: cId,
-      valor,
-      prazo,
-      situacao,
-      dataConclusao: situacao === 'concluido' ? todayISO() : editItem?.dataConclusao || null,
-    });
-    toast(editItem ? 'Serviço atualizado.' : 'Serviço ou orçamento adicionado.');
-    setServicoModal(null);
+      await salvarServico({
+        ...(editItem || {}),
+        titulo: titulo.trim(),
+        clienteId: cId,
+        valor,
+        prazo,
+        situacao,
+        dataConclusao: situacao === 'concluido' ? todayISO() : editItem?.dataConclusao || null,
+      });
+      toast(editItem ? 'Serviço atualizado.' : 'Serviço ou orçamento adicionado.');
+      setServicoModal(null);
+    } catch (err) {
+      toast(err?.message || 'Não foi possível salvar o serviço.', 'warn');
+    }
   };
 
   return (
@@ -217,10 +221,14 @@ export function ServiceModal() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    remove('servicos', editItem.id);
-                    toast('Serviço removido.');
-                    setServicoModal(null);
+                  onClick={async () => {
+                    try {
+                      await remove('servicos', editItem.id);
+                      toast('Serviço removido.');
+                      setServicoModal(null);
+                    } catch (err) {
+                      toast(err?.message || 'Não foi possível remover o serviço.', 'warn');
+                    }
                   }}
                   className="btn btn-danger btn-sm min-h-[36px]"
                 >

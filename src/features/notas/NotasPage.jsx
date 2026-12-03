@@ -292,7 +292,7 @@ export function NotasPage({ forceFlow = false }) {
   const formValorExtenso = useMemo(() => valorPorExtenso(formValorNum), [formValorNum]);
 
   // Submissão do formulário de novo recibo
-  const handleGerarRecibo = (e) => {
+  const handleGerarRecibo = async (e) => {
     e.preventDefault();
     setErroForm('');
 
@@ -309,52 +309,58 @@ export function NotasPage({ forceFlow = false }) {
       return;
     }
 
-    // Se cliente é novo e marcou para salvar
-    let finalClienteId = formClienteId;
-    if (!finalClienteId && formSalvarNovoCliente && formClienteNome.trim()) {
-      const limpoDoc = onlyDigits(formClienteDoc);
-      const novoCli = salvarCliente({
-        nome: formClienteNome.trim(),
-        doc: limpoDoc,
-        tipo: limpoDoc.length > 11 ? 'empresa' : 'pessoa',
-        telefone: formClienteTelefone.trim(),
-        email: formClienteEmail.trim(),
+    try {
+      // Se cliente é novo e marcou para salvar
+      let finalClienteId = formClienteId;
+      if (!finalClienteId && formSalvarNovoCliente && formClienteNome.trim()) {
+        const limpoDoc = onlyDigits(formClienteDoc);
+        const novoCli = await salvarCliente({
+          nome: formClienteNome.trim(),
+          doc: limpoDoc,
+          tipo: limpoDoc.length > 11 ? 'empresa' : 'pessoa',
+          telefone: formClienteTelefone.trim(),
+          email: formClienteEmail.trim(),
+          cidade: data?.company?.cidade || 'São Paulo',
+        });
+        finalClienteId = novoCli.id;
+      }
+
+      const numeroReciboFinal = formNumero.trim() || formatarNumeroRecibo(proximoNumeroSugerido);
+
+      const novoRecibo = await salvarRecibo({
+        numero: numeroReciboFinal,
+        data: formData || todayISO(),
+        clienteId: finalClienteId || null,
+        clienteNome: formClienteNome.trim(),
+        clienteDoc: onlyDigits(formClienteDoc),
+        clienteTelefone: formClienteTelefone.trim(),
+        clienteEmail: formClienteEmail.trim(),
+        descricao: formDescricao.trim(),
+        valor: formValorNum,
+        formaPagamento: formFormaPagamento,
+        tipo: formTipoPagamento,
+        saldoRestante: formTipoPagamento === 'parcial' ? formSaldoRestanteNum : 0,
+        assinaturaTipo: formAssinaturaTipo,
+        assinaturaCanvas: formAssinaturaTipo === 'desenhada' ? formAssinaturaCanvas : '',
+        pronomeRecebimento: formPronomeRecebimento,
+        registrarReceita: formRegistrarReceita,
+        receitaVinculadaId: formReceitaVinculadaId,
+        servicoId: formServicoVinculadoId,
         cidade: data?.company?.cidade || 'São Paulo',
       });
-      finalClienteId = novoCli.id;
+
+      toast(`Recibo #${numeroReciboFinal} gerado com sucesso!`);
+      setEmNovoRecibo(false);
+      setReciboVisualizar(novoRecibo);
+      navigate('/notas', {
+        replace: true,
+        state: { reciboVisualizarId: novoRecibo?.id },
+      });
+    } catch (err) {
+      const msg = err?.message || 'Não foi possível gerar o recibo.';
+      setErroForm(msg);
+      toast(msg, 'warn');
     }
-
-    const numeroReciboFinal = formNumero.trim() || formatarNumeroRecibo(proximoNumeroSugerido);
-
-    const novoRecibo = salvarRecibo({
-      numero: numeroReciboFinal,
-      data: formData || todayISO(),
-      clienteId: finalClienteId || null,
-      clienteNome: formClienteNome.trim(),
-      clienteDoc: onlyDigits(formClienteDoc),
-      clienteTelefone: formClienteTelefone.trim(),
-      clienteEmail: formClienteEmail.trim(),
-      descricao: formDescricao.trim(),
-      valor: formValorNum,
-      formaPagamento: formFormaPagamento,
-      tipo: formTipoPagamento,
-      saldoRestante: formTipoPagamento === 'parcial' ? formSaldoRestanteNum : 0,
-      assinaturaTipo: formAssinaturaTipo,
-      assinaturaCanvas: formAssinaturaTipo === 'desenhada' ? formAssinaturaCanvas : '',
-      pronomeRecebimento: formPronomeRecebimento,
-      registrarReceita: formRegistrarReceita,
-      receitaVinculadaId: formReceitaVinculadaId,
-      servicoId: formServicoVinculadoId,
-      cidade: data?.company?.cidade || 'São Paulo',
-    });
-
-    toast(`Recibo #${numeroReciboFinal} gerado com sucesso!`);
-    setEmNovoRecibo(false);
-    setReciboVisualizar(novoRecibo);
-    navigate('/notas', {
-      replace: true,
-      state: { reciboVisualizarId: novoRecibo?.id },
-    });
   };
 
   /* =========================================================================
@@ -539,7 +545,7 @@ export function NotasPage({ forceFlow = false }) {
     setModalImportarNotaAberto(true);
   };
 
-  const confirmarSalvarNota = () => {
+  const confirmarSalvarNota = async () => {
     if (!notaEmRevisao) return;
     const valor = parseBRNumber(notaEmRevisao.valorStr) || 0;
     if (!notaEmRevisao.numero.trim()) {
@@ -551,59 +557,65 @@ export function NotasPage({ forceFlow = false }) {
       return;
     }
 
-    // Procura ou cadastra cliente
-    let finalClienteId = null;
-    if (notaEmRevisao.clienteNome.trim()) {
-      const cliExistente = (data?.clientes || []).find(
-        (c) =>
-          (notaEmRevisao.clienteDoc && onlyDigits(c.doc) === onlyDigits(notaEmRevisao.clienteDoc)) ||
-          c.nome.toLowerCase() === notaEmRevisao.clienteNome.trim().toLowerCase(),
-      );
-      if (cliExistente) {
-        finalClienteId = cliExistente.id;
-      } else {
-        const limpoDoc = onlyDigits(notaEmRevisao.clienteDoc);
-        const novoCli = salvarCliente({
-          nome: notaEmRevisao.clienteNome.trim(),
-          doc: limpoDoc,
-          tipo: limpoDoc.length > 11 ? 'empresa' : 'pessoa',
-          cidade: data?.company?.cidade || 'São Paulo',
-        });
-        finalClienteId = novoCli.id;
+    try {
+      // Procura ou cadastra cliente
+      let finalClienteId = null;
+      if (notaEmRevisao.clienteNome.trim()) {
+        const cliExistente = (data?.clientes || []).find(
+          (c) =>
+            (notaEmRevisao.clienteDoc && onlyDigits(c.doc) === onlyDigits(notaEmRevisao.clienteDoc)) ||
+            c.nome.toLowerCase() === notaEmRevisao.clienteNome.trim().toLowerCase(),
+        );
+        if (cliExistente) {
+          finalClienteId = cliExistente.id;
+        } else {
+          const limpoDoc = onlyDigits(notaEmRevisao.clienteDoc);
+          const novoCli = await salvarCliente({
+            nome: notaEmRevisao.clienteNome.trim(),
+            doc: limpoDoc,
+            tipo: limpoDoc.length > 11 ? 'empresa' : 'pessoa',
+            cidade: data?.company?.cidade || 'São Paulo',
+          });
+          finalClienteId = novoCli.id;
+        }
       }
-    }
 
-    salvarNotaImportada({
-      nota: {
-        id: avisoDuplicidade ? avisoDuplicidade.notaExistente.id : undefined,
-        numero: notaEmRevisao.numero.trim(),
-        data: notaEmRevisao.data || todayISO(),
-        valor,
-        descricao: notaEmRevisao.descricao.trim() || `Nota fiscal #${notaEmRevisao.numero.trim()}`,
-        clienteId: finalClienteId,
-        origemRegistro: notaEmRevisao.tipoArquivo === 'pdf' ? 'pdf' : 'xml',
-        arquivoNome: notaEmRevisao.arquivoNome,
-      },
-      registrarReceita: notaEmRevisao.registrarReceita,
-    });
+      await salvarNotaImportada({
+        nota: {
+          id: avisoDuplicidade ? avisoDuplicidade.notaExistente.id : undefined,
+          numero: notaEmRevisao.numero.trim(),
+          data: notaEmRevisao.data || todayISO(),
+          valor,
+          descricao: notaEmRevisao.descricao.trim() || `Nota fiscal #${notaEmRevisao.numero.trim()}`,
+          clienteId: finalClienteId,
+          clienteNome: notaEmRevisao.clienteNome.trim(),
+          clienteDoc: onlyDigits(notaEmRevisao.clienteDoc),
+          origemRegistro: notaEmRevisao.tipoArquivo === 'pdf' ? 'pdf' : 'xml',
+          arquivoNome: notaEmRevisao.arquivoNome,
+        },
+        registrarReceita: notaEmRevisao.registrarReceita,
+      });
 
-    toast(
-      avisoDuplicidade
-        ? `Nota #${notaEmRevisao.numero} atualizada com sucesso.`
-        : `Nota #${notaEmRevisao.numero} importada com sucesso!`,
-    );
+      toast(
+        avisoDuplicidade
+          ? `Nota #${notaEmRevisao.numero} atualizada com sucesso.`
+          : `Nota #${notaEmRevisao.numero} importada com sucesso!`,
+      );
 
-    // Próximo arquivo da fila ou fecha
-    const proxIndice = indiceFila + 1;
-    if (proxIndice < filaImportacao.length) {
-      setIndiceFila(proxIndice);
-      prepararRevisaoNota(filaImportacao[proxIndice]);
-    } else {
-      setFilaImportacao([]);
-      setNotaEmRevisao(null);
-      setAvisoDuplicidade(null);
-      setModalImportarNotaAberto(false);
-      setAbaAtiva('notas');
+      // Próximo arquivo da fila ou fecha
+      const proxIndice = indiceFila + 1;
+      if (proxIndice < filaImportacao.length) {
+        setIndiceFila(proxIndice);
+        prepararRevisaoNota(filaImportacao[proxIndice]);
+      } else {
+        setFilaImportacao([]);
+        setNotaEmRevisao(null);
+        setAvisoDuplicidade(null);
+        setModalImportarNotaAberto(false);
+        setAbaAtiva('notas');
+      }
+    } catch (err) {
+      toast(err?.message || 'Não foi possível salvar a nota fiscal.', 'warn');
     }
   };
 
@@ -625,7 +637,7 @@ export function NotasPage({ forceFlow = false }) {
           title: `Recibo #${formatarNumeroRecibo(recibo.numero)}`,
           text: msg,
         });
-        registrarEnvioRecibo(recibo.id, 'whatsapp');
+        await registrarEnvioRecibo(recibo.id, 'whatsapp').catch(() => {});
         toast('Recibo compartilhado por WhatsApp.');
         if (reciboVisualizar?.id === recibo.id) {
           setReciboVisualizar((r) => ({
@@ -643,7 +655,7 @@ export function NotasPage({ forceFlow = false }) {
 
     // Fluxo assistido: baixa PDF e abre conversa
     baixarPdfRecibo(recibo, perfil);
-    registrarEnvioRecibo(recibo.id, 'whatsapp');
+    registrarEnvioRecibo(recibo.id, 'whatsapp').catch(() => {});
 
     const urlWa = telefone
       ? `https://wa.me/55${telefone}?text=${encodeURIComponent(msg)}`
@@ -667,7 +679,7 @@ export function NotasPage({ forceFlow = false }) {
     const corpo = gerarTextoRecibo(recibo, perfil);
 
     baixarPdfRecibo(recibo, perfil);
-    registrarEnvioRecibo(recibo.id, 'email');
+    registrarEnvioRecibo(recibo.id, 'email').catch(() => {});
 
     const mailto = `mailto:${encodeURIComponent(recibo.clienteEmail || '')}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}`;
     window.location.href = mailto;
@@ -2092,13 +2104,17 @@ export function NotasPage({ forceFlow = false }) {
           maxWidth="max-w-md"
         >
           <form
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
               const motivo = e.target.motivo.value;
               const estornar = e.target.estornarReceita?.checked;
-              cancelarRecibo(reciboParaCancelar.id, motivo, { estornarReceita: estornar });
-              toast(`Recibo #${formatarNumeroRecibo(reciboParaCancelar.numero)} cancelado.`);
-              setReciboParaCancelar(null);
+              try {
+                await cancelarRecibo(reciboParaCancelar.id, motivo, { estornarReceita: estornar });
+                toast(`Recibo #${formatarNumeroRecibo(reciboParaCancelar.numero)} cancelado.`);
+                setReciboParaCancelar(null);
+              } catch (err) {
+                toast(err?.message || 'Não foi possível cancelar o recibo.', 'warn');
+              }
             }}
             className="space-y-4"
           >
@@ -2505,10 +2521,14 @@ export function NotasPage({ forceFlow = false }) {
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  removerNota(notaParaExcluir.id, { excluirReceita: excluirReceitaVinculada });
-                  toast(`Nota #${notaParaExcluir.numero} removida.`);
-                  setNotaParaExcluir(null);
+                onClick={async () => {
+                  try {
+                    await removerNota(notaParaExcluir.id, { excluirReceita: excluirReceitaVinculada });
+                    toast(`Nota #${notaParaExcluir.numero} removida.`);
+                    setNotaParaExcluir(null);
+                  } catch (err) {
+                    toast(err?.message || 'Não foi possível excluir a nota.', 'warn');
+                  }
                 }}
                 className="btn btn-danger"
               >

@@ -37,7 +37,7 @@ export function AccountantConsentModal() {
     }
   }, [open, data?.company?.nome, data?.company?.email, leadContadorModal?.motivo]);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!nome.trim() || !contato.trim()) {
       setErro('Informe seu nome e o contato preferido para continuar.');
@@ -47,16 +47,22 @@ export function AccountantConsentModal() {
       setErro('Marque a autorização para compartilhar estes dados com um contador.');
       return;
     }
-    registrarLead({
-      nome: nome.trim(),
-      cidade: cidade.trim(),
-      contato: contato.trim(),
-      motivo,
-      contadorId: contador?.id || null,
-      contadorNome: contador?.nome || 'Rede de contadores parceiros',
-    });
-    setEnviado(true);
-    toast('Pedido registrado (simulado nesta versão).');
+    try {
+      await registrarLead({
+        nome: nome.trim(),
+        cidade: cidade.trim(),
+        contato: contato.trim(),
+        motivo,
+        contadorId: contador?.id || null,
+        contadorNome: contador?.nome || 'Rede de contadores parceiros',
+      });
+      setEnviado(true);
+      toast('Solicitação registrada com sucesso.');
+    } catch (err) {
+      const msg = err?.message || 'Não foi possível enviar a solicitação agora.';
+      setErro(msg);
+      toast(msg, 'warn');
+    }
   };
 
   return (

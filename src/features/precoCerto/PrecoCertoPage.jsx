@@ -721,7 +721,7 @@ export function PrecoCertoPage() {
   }, []);
 
   // Ações do resultado
-  const handleSalvarPreco = useCallback(() => {
+  const handleSalvarPreco = useCallback(async () => {
     if (!resultado.valido || resultado.precoSugerido <= 0) {
       toast("Confira os campos em destaque antes de salvar.");
       return;
@@ -732,14 +732,18 @@ export function PrecoCertoPage() {
     const primeiraVezComExemplo =
       Boolean(derived?.temDadosExemplo) && !data?.preferencias?.jaSalvouPrecoCerto;
 
-    const salvo = salvarPrecoCerto({
-      ...form,
-      nome: nomeFinal,
-    });
+    try {
+      const salvo = await salvarPrecoCerto({
+        ...form,
+        nome: nomeFinal,
+      });
 
-    setForm((prev) => ({ ...prev, id: salvo.id, nome: nomeFinal }));
-    if (primeiraVezComExemplo) setAvisoDemoSalvo(true);
-    toast(`"${nomeFinal}" salvo em Meus preços.`);
+      setForm((prev) => ({ ...prev, id: salvo.id, nome: nomeFinal }));
+      if (primeiraVezComExemplo) setAvisoDemoSalvo(true);
+      toast(`"${nomeFinal}" salvo em Meus preços.`);
+    } catch (err) {
+      toast(err?.message || "Não foi possível salvar o preço agora.", "warn");
+    }
   }, [
     resultado.valido,
     resultado.precoSugerido,
@@ -865,9 +869,13 @@ export function PrecoCertoPage() {
   }, [ultimoRascunhoLimpo, toast]);
 
   const handleDuplicarSalvo = useCallback(
-    (item) => {
-      duplicarPrecoCerto(item.id);
-      toast(`Cópia de "${item.nome}" criada.`);
+    async (item) => {
+      try {
+        await duplicarPrecoCerto(item.id);
+        toast(`Cópia de "${item.nome}" criada.`);
+      } catch (err) {
+        toast(err?.message || "Não foi possível duplicar o preço.", "warn");
+      }
     },
     [duplicarPrecoCerto, toast],
   );
@@ -1244,10 +1252,14 @@ export function PrecoCertoPage() {
           action={
             <button
               type="button"
-              onClick={() => {
-                limparDadosExemplo();
-                setAvisoDemoSalvo(false);
-                toast("Dados de exemplo removidos! Seu novo preço real foi mantido.");
+              onClick={async () => {
+                try {
+                  await limparDadosExemplo();
+                  setAvisoDemoSalvo(false);
+                  toast("Dados de exemplo removidos! Seu novo preço real foi mantido.");
+                } catch (err) {
+                  toast(err?.message || "Não foi possível remover os dados de exemplo.", "warn");
+                }
               }}
               className="btn btn-primary auth-neu-btn btn-sm"
             >
@@ -4472,11 +4484,15 @@ export function PrecoCertoPage() {
             </button>
             <button
               type="button"
-              onClick={() => {
+              onClick={async () => {
                 if (itemParaExcluir) {
-                  removerPrecoCerto(itemParaExcluir.id);
-                  toast(`"${itemParaExcluir.nome}" foi excluído.`);
-                  setItemParaExcluir(null);
+                  try {
+                    await removerPrecoCerto(itemParaExcluir.id);
+                    toast(`"${itemParaExcluir.nome}" foi excluído.`);
+                    setItemParaExcluir(null);
+                  } catch (err) {
+                    toast(err?.message || "Não foi possível excluir este item.", "warn");
+                  }
                 }
               }}
               className="btn btn-danger auth-neu-btn"
