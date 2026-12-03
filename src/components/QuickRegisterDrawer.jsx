@@ -180,7 +180,7 @@ export function QuickRegisterDrawer() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
           <Field label="Valor (R$)" htmlFor="reg-valor" error={erros.valor}>
             <input
               id="reg-valor"
@@ -288,7 +288,7 @@ export function QuickRegisterDrawer() {
           </Field>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
           <Field label="Situação" htmlFor="reg-sit">
             <select id="reg-sit" value={situacao} onChange={(e) => setSituacao(e.target.value)} className="input">
               {tipo === 'receita' ? (

@@ -26,10 +26,21 @@ export function toStr(val, fallback = '') {
   return String(val);
 }
 
+export function toDateStr(...candidates) {
+  for (const candidate of candidates) {
+    if (typeof candidate === 'string') {
+      const trimmed = candidate.trim();
+      if (trimmed !== '') return trimmed.slice(0, 10);
+    }
+  }
+  return '';
+}
+
 export function unwrapPayload(payload) {
   if (!payload || typeof payload !== 'object') return {};
   if (payload.data && typeof payload.data === 'object' && !Array.isArray(payload.data)) {
-    return { ...payload, ...payload.data };
+    const { data, ...rest } = payload;
+    return { ...rest, ...data };
   }
   return payload;
 }
@@ -286,7 +297,7 @@ export function normalizarReceitaApi(raw) {
   return {
     id: toStr(raw.id ?? raw.ID_RECEITA ?? raw.codigoExterno ?? raw.CODIGO_EXTERNO),
     codigoExterno: toStr(raw.codigoExterno ?? raw.CODIGO_EXTERNO ?? ''),
-    data: toStr(raw.data ?? raw.dataLancamento ?? raw.data_lancamento ?? raw.DATA_LANCAMENTO ?? '').slice(0, 10),
+    data: toDateStr(raw.data, raw.dataLancamento, raw.data_lancamento, raw.DATA_LANCAMENTO),
     valor: toNum(raw.valor ?? raw.VALOR, 0),
     descricao: toStr(raw.descricao ?? raw.DESCRICAO ?? ''),
     clienteId: cli !== undefined && cli !== null && cli !== '' ? toStr(cli) : null,
@@ -314,7 +325,7 @@ export function normalizarDespesaApi(raw) {
   return {
     id: toStr(raw.id ?? raw.ID_DESPESA ?? raw.codigoExterno ?? raw.CODIGO_EXTERNO),
     codigoExterno: toStr(raw.codigoExterno ?? raw.CODIGO_EXTERNO ?? ''),
-    data: toStr(raw.data ?? raw.dataLancamento ?? raw.data_lancamento ?? raw.DATA_LANCAMENTO ?? '').slice(0, 10),
+    data: toDateStr(raw.data, raw.dataLancamento, raw.data_lancamento, raw.DATA_LANCAMENTO),
     valor: toNum(raw.valor ?? raw.VALOR, 0),
     descricao: toStr(raw.descricao ?? raw.DESCRICAO ?? ''),
     categoria: toStr(raw.categoria ?? raw.CATEGORIA ?? raw.categoriaNome ?? raw.CATEGORIA_NOME ?? catPorId ?? 'Outros'),
@@ -356,7 +367,7 @@ export function normalizarReciboApi(raw) {
     situacao: String(raw.situacao ?? raw.SITUACAO ?? 'emitido').trim().toLowerCase() === 'cancelado' ? 'cancelado' : 'emitido',
     motivoCancelamento: raw.motivoCancelamento ?? raw.motivo_cancelamento ?? raw.MOTIVO_CANCELAMENTO ?? null,
     canceladoEm: raw.canceladoEm ?? raw.cancelado_em ?? raw.CANCELADO_EM ?? null,
-    data: toStr(raw.data ?? raw.dataEmissao ?? raw.data_emissao ?? raw.DATA_EMISSAO ?? '').slice(0, 10),
+    data: toDateStr(raw.data, raw.dataEmissao, raw.data_emissao, raw.DATA_EMISSAO),
     cidade: toStr(raw.cidade ?? raw.CIDADE ?? ''),
     clienteId: cli !== undefined && cli !== null && cli !== '' ? toStr(cli) : null,
     clienteNome: toStr(raw.clienteNome ?? raw.cliente_nome ?? raw.CLIENTE_NOME ?? raw.nomePagador ?? raw.NOME_PAGADOR ?? ''),
@@ -404,7 +415,7 @@ export function normalizarNotaApi(raw) {
     id: toStr(raw.id ?? raw.ID_NOTA_FISCAL ?? raw.codigoExterno ?? raw.CODIGO_EXTERNO),
     codigoExterno: toStr(raw.codigoExterno ?? raw.CODIGO_EXTERNO ?? ''),
     numero: toStr(raw.numero ?? raw.NUMERO ?? ''),
-    data: toStr(raw.data ?? raw.dataEmissao ?? raw.data_emissao ?? raw.DATA_EMISSAO ?? '').slice(0, 10),
+    data: toDateStr(raw.data, raw.dataEmissao, raw.data_emissao, raw.DATA_EMISSAO),
     clienteId: cli !== undefined && cli !== null && cli !== '' ? toStr(cli) : null,
     clienteNome: toStr(raw.clienteNome ?? raw.clienteNomeTomador ?? raw.CLIENTE_NOME_TOMADOR ?? ''),
     clienteDoc: toStr(raw.clienteDoc ?? raw.docTomador ?? raw.DOC_TOMADOR ?? ''),
@@ -428,7 +439,7 @@ export function normalizarImportacaoApi(raw) {
   return {
     id: toStr(raw.id ?? raw.ID_IMPORTACAO_ARQUIVO ?? raw.codigoExterno ?? raw.CODIGO_EXTERNO),
     tipo: String(raw.tipo ?? raw.TIPO ?? 'extrato').trim().toLowerCase(),
-    data: toStr(raw.data ?? raw.dataImportacao ?? raw.DATA_IMPORTACAO ?? '').slice(0, 10),
+    data: toDateStr(raw.data, raw.dataImportacao, raw.DATA_IMPORTACAO),
     banco: toStr(raw.banco ?? raw.BANCO ?? ''),
     conta: normOrigem(raw.conta ?? raw.origem ?? raw.ID_ORIGEM_CONTA),
     entradas: toNum(raw.entradas ?? raw.totalEntradas ?? raw.TOTAL_ENTRADAS ?? raw.qtdEntradas ?? raw.QTD_ENTRADAS, 0),
@@ -551,7 +562,7 @@ export function normalizarLeadApi(raw) {
     contato: toStr(raw.telefoneSolicitante ?? raw.contato ?? raw.TELEFONE_SOLICITANTE ?? ''),
     motivo: toStr(raw.mensagem ?? raw.motivo ?? raw.MENSAGEM ?? ''),
     status: toStr(raw.status ?? raw.STATUS ?? 'novo').toLowerCase(),
-    data: toStr(raw.data ?? raw.dataRegistro ?? raw.DATA_REGISTRO ?? '').slice(0, 10),
+    data: toDateStr(raw.data, raw.dataRegistro, raw.DATA_REGISTRO),
     isExemplo: toBool(raw.isExemplo ?? raw.is_exemplo ?? raw.IS_EXEMPLO, false),
   };
 }

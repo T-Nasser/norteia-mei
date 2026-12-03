@@ -285,25 +285,41 @@ export function StoreProvider({ children }) {
 
   const actions = useMemo(() => {
     const upsertLocal = (col, item) => {
+      const hasId = item?.id !== undefined && item?.id !== null && String(item.id) !== '';
+      const targetId = hasId ? String(item.id) : null;
       setDataState((d) => {
         if (!d) return d;
         const list = Array.isArray(d[col]) ? d[col] : [];
-        const exists = list.some((x) => x.id === item.id);
+        const exists = targetId !== null && list.some((x) => String(x.id) === targetId);
         return {
           ...d,
-          [col]: exists ? list.map((x) => (x.id === item.id ? { ...x, ...item } : x)) : [item, ...list],
+          [col]: exists
+            ? list.map((x) => (String(x.id) === targetId ? { ...x, ...item } : x))
+            : [item, ...list],
         };
       });
     };
 
     const removeLocal = (col, id) => {
+      const targetId = String(id);
       setDataState((d) => {
         if (!d) return d;
         return {
           ...d,
-          [col]: (d[col] || []).filter((x) => x.id !== id),
+          [col]: (d[col] || []).filter((x) => String(x.id) !== targetId),
         };
       });
+    };
+
+    const syncSavedItem = async (col, salvo, listarFn) => {
+      if (salvo?.id !== undefined && salvo?.id !== null && String(salvo.id) !== '') {
+        upsertLocal(col, { ...salvo, isExemplo: false });
+        return;
+      }
+      const listaAtualizada = await listarFn().catch(() => null);
+      if (Array.isArray(listaAtualizada)) {
+        setDataState((d) => (d ? { ...d, [col]: listaAtualizada } : d));
+      }
     };
 
     const persistirPreferencias = async (patchPayload) => {
@@ -446,7 +462,7 @@ export function StoreProvider({ children }) {
           isExemplo: false,
         };
         const salvo = await receitasService.salvar(payload);
-        upsertLocal('receitas', { ...salvo, isExemplo: false });
+        await syncSavedItem('receitas', salvo, () => receitasService.listar());
         atualizarResumoEmSegundoPlano();
         return salvo;
       },
@@ -460,7 +476,7 @@ export function StoreProvider({ children }) {
           isExemplo: false,
         };
         const salvo = await despesasService.salvar(payload);
-        upsertLocal('despesas', { ...salvo, isExemplo: false });
+        await syncSavedItem('despesas', salvo, () => despesasService.listar());
         atualizarResumoEmSegundoPlano();
         return salvo;
       },
@@ -476,13 +492,13 @@ export function StoreProvider({ children }) {
           isExemplo: false,
         };
         const salvo = await clientesService.salvar(payload);
-        upsertLocal('clientes', { ...salvo, isExemplo: false });
+        await syncSavedItem('clientes', salvo, () => clientesService.listar());
         return salvo;
       },
 
       async salvarServico(s) {
         const salvo = await servicosService.salvar({ ...s, isExemplo: false });
-        upsertLocal('servicos', { ...salvo, isExemplo: false });
+        await syncSavedItem('servicos', salvo, () => servicosService.listar());
         return salvo;
       },
 
@@ -520,7 +536,7 @@ export function StoreProvider({ children }) {
               ? {
                   ...d,
                   servicos: (d.servicos || []).map((s) =>
-                    s.id === sId ? { ...s, situacao: 'concluido', dataConclusao: salvo.data } : s,
+                    String(s.id) === String(sId) ? { ...s, situacao: 'concluido', dataConclusao: salvo.data } : s,
                   ),
                 }
               : d,
@@ -536,15 +552,15 @@ export function StoreProvider({ children }) {
         setDataState((d) => {
           if (!d) return d;
           const lista = d.recibos || [];
-          const alvo = lista.find((r) => r.id === id);
+          const alvo = lista.find((r) => String(r.id) === String(id));
           const nextReceitas =
             estornar && alvo?.receitaId
-              ? (d.receitas || []).filter((r) => r.id !== alvo.receitaId)
+              ? (d.receitas || []).filter((r) => String(r.id) !== String(alvo.receitaId))
               : d.receitas;
           return {
             ...d,
             recibos: lista.map((r) =>
-              r.id === id
+              String(r.id) === String(id)
                 ? {
                     ...r,
                     situacao: 'cancelado',
@@ -562,7 +578,7 @@ export function StoreProvider({ children }) {
 
       async duplicarRecibo(id) {
         const atual = dataRef.current;
-        const orig = (atual?.recibos || []).find((x) => x.id === id);
+        const orig = (atual?.recibos || []).find((x) => String(x.id) === String(id));
         if (!orig) return null;
         const agora = todayISO();
         const copiaPayload = {
@@ -589,7 +605,7 @@ export function StoreProvider({ children }) {
           return {
             ...d,
             recibos: (d.recibos || []).map((r) =>
-              r.id === id
+              String(r.id) === String(id)
                 ? {
                     ...r,
                     envio: { tipo: canal, dataHora: agora },
@@ -629,13 +645,13 @@ export function StoreProvider({ children }) {
         await notasService.remover(id, { excluirReceita: deveRemover });
         setDataState((d) => {
           if (!d) return d;
-          const nota = (d.notas || []).find((n) => n.id === id);
+          const nota = (d.notas || []).find((n) => String(n.id) === String(id));
           return {
             ...d,
-            notas: (d.notas || []).filter((n) => n.id !== id),
+            notas: (d.notas || []).filter((n) => String(n.id) !== String(id)),
             receitas:
               deveRemover && nota?.receitaId
-                ? (d.receitas || []).filter((r) => r.id !== nota.receitaId)
+                ? (d.receitas || []).filter((r) => String(r.id) !== String(nota.receitaId))
                 : d.receitas,
           };
         });
@@ -650,14 +666,21 @@ export function StoreProvider({ children }) {
           origemRegistro,
         });
         upsertLocal('notas', { ...res.nota, isExemplo: false });
-        if (res.receita) upsertLocal('receitas', { ...res.receita, isExemplo: false });
+        if (res.receita) {
+          upsertLocal('receitas', { ...res.receita, isExemplo: false });
+        } else if (registrarReceita) {
+          const receitasAtualizadas = await receitasService.listar().catch(() => null);
+          if (receitasAtualizadas) setDataState((d) => (d ? { ...d, receitas: receitasAtualizadas } : d));
+        }
         if (servicoId) {
           setDataState((d) =>
             d
               ? {
                   ...d,
                   servicos: (d.servicos || []).map((s) =>
-                    s.id === servicoId ? { ...s, situacao: 'concluido', dataConclusao: nota.data } : s,
+                    String(s.id) === String(servicoId)
+                      ? { ...s, situacao: 'concluido', dataConclusao: res.nota?.data || nota.data }
+                      : s,
                   ),
                 }
               : d,
@@ -688,14 +711,18 @@ export function StoreProvider({ children }) {
       },
 
       async marcarDasPago(key, info) {
-        await dasService.marcarPago(key, info);
+        const salvo = await dasService.marcarPago(key, info);
         setDataState((d) =>
           d
             ? {
                 ...d,
                 dasPagamentos: {
                   ...(d.dasPagamentos || {}),
-                  [key]: { ...info, isExemplo: false },
+                  [key]: {
+                    ...info,
+                    id: salvo?.id ?? salvo?.ID_PAGAMENTO_DAS ?? info?.id ?? null,
+                    isExemplo: false,
+                  },
                 },
               }
             : d,
@@ -720,7 +747,7 @@ export function StoreProvider({ children }) {
           d
             ? {
                 ...d,
-                declaracoes: [salvo, ...(d.declaracoes || []).filter((x) => x.ano !== salvo.ano)],
+                declaracoes: [salvo, ...(d.declaracoes || []).filter((x) => Number(x.ano) !== Number(salvo.ano))],
               }
             : d,
         );
@@ -849,7 +876,7 @@ export function StoreProvider({ children }) {
       async salvarPrecoCerto(dados) {
         const calculado = montarPrecoSalvo({ ...dados }, todayISO());
         const salvo = await precosService.salvar({ ...calculado, id: dados.id || undefined, isExemplo: false });
-        upsertLocal('precosSalvos', { ...salvo, isExemplo: false });
+        await syncSavedItem('precosSalvos', salvo, () => precosService.listar());
         if (!dataRef.current?.preferencias?.jaSalvouPrecoCerto) {
           persistirPreferencias({
             preferencias: { ...(dataRef.current?.preferencias || {}), jaSalvouPrecoCerto: true },
@@ -860,7 +887,7 @@ export function StoreProvider({ children }) {
 
       async duplicarPrecoCerto(id) {
         const lista = dataRef.current?.precosSalvos || [];
-        const orig = lista.find((x) => x.id === id);
+        const orig = lista.find((x) => String(x.id) === String(id));
         if (!orig) return null;
         const matsClone = (orig.itensMaterial || orig.materiais || []).map((m) => ({ ...m }));
         const calculado = montarPrecoSalvo(
@@ -874,7 +901,7 @@ export function StoreProvider({ children }) {
           todayISO(),
         );
         const copia = await precosService.salvar({ ...calculado, id: undefined, isExemplo: false });
-        upsertLocal('precosSalvos', { ...copia, isExemplo: false });
+        await syncSavedItem('precosSalvos', copia, () => precosService.listar());
         return copia;
       },
 

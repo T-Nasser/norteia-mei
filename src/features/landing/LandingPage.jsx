@@ -5,6 +5,7 @@ import {
   useEffect,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -180,6 +181,7 @@ function getLandingHeroCatalogs() {
     exA,
     EXEMPLO_SLIDE_PRECO,
     VALOR_DAS_SERVICOS,
+    PCT_EXEMPLO_LIMITE,
     FATURADO_EXEMPLO,
     LIVRE_EXEMPLO,
     PCT_LIVRE_EXEMPLO,
@@ -215,6 +217,7 @@ function CardinalPillarCard({
     exA,
     EXEMPLO_SLIDE_PRECO,
     VALOR_DAS_SERVICOS,
+    PCT_EXEMPLO_LIMITE,
     FATURADO_EXEMPLO,
     LIVRE_EXEMPLO,
     PCT_LIVRE_EXEMPLO,

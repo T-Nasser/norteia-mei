@@ -609,7 +609,7 @@ export const notasService = {
     const notaDecifrada = notaSalva ? await decifrarItem('nota', notaSalva) : null;
     const receitaCriada = root.receita ? normalizarReceitaApi(root.receita) : null;
     return {
-      nota: { ...notaLimpa, ...(notaDecifrada || {}) },
+      nota: { ...notaLimpa, ...(notaDecifrada || {}), id: notaDecifrada?.id || notaLimpa.id },
       receita: receitaCriada,
     };
   },

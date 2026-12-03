@@ -452,7 +452,15 @@ export function LandingDetails({
     MISSOES_AMOSTRA[0]?.id || "guia-das",
   );
   const missaoAmostraAtiva =
-    MISSOES_AMOSTRA.find((m) => m.id === missaoAmostraId) || MISSOES_AMOSTRA[0];
+    MISSOES_AMOSTRA.find((m) => m.id === missaoAmostraId) ||
+    MISSOES_AMOSTRA[0] || {
+      id: "",
+      label: "",
+      titulo: "",
+      tempo: "",
+      categoria: "",
+      passos: [],
+    };
 
   // Faixa 2 — Aba principal da bancada ao vivo (sincronizável pela Bússola, com fallback seguro)
   const [abaBancadaInterna, setAbaBancadaInterna] = useState("preco");

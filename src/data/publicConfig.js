@@ -53,6 +53,7 @@ export const GUIA_NFSE_CONTENT = {
     'O Norteia MEI é uma ferramenta independente e não tem vínculo com o governo. As regras e os endereços oficiais podem mudar; confira sempre nos canais oficiais.',
 };
 export const MISSIONS_CATALOG = [];
+export const PASSOS_MISSOES = [];
 export const CHECKLIST_ITENS = [];
 export const PROFISSOES_PRECO_CERTO = [];
 export const EXEMPLOS_PRECO_CERTO = {};
@@ -415,6 +416,53 @@ function hydrateExemplosPrecoCerto(rawList, profissoesById = {}) {
   }
 }
 
+function hydratePassosMissoes(rawList, missoesById = {}) {
+  if (!Array.isArray(rawList)) {
+    replaceArray(PASSOS_MISSOES, []);
+    return;
+  }
+  const mapped = rawList
+    .map((p) => {
+      const idMissao = toNum(p.ID_MISSAO ?? p.idMissao, 0);
+      const missaoId = toStr(
+        p.MISSAO_CODIGO ??
+          p.CODIGO_MISSAO ??
+          p.missaoCodigo ??
+          p.missaoId ??
+          missoesById[String(idMissao)] ??
+          p.CODIGO ??
+          '',
+      ).trim();
+      const rawFallback =
+        p.ELEMENTO_FALLBACK ??
+        p.FALLBACK_ELEMENTO ??
+        p.SELETOR_FALLBACK ??
+        p.FALLBACK_SELETOR ??
+        p.fallbackElement ??
+        null;
+      const rawAlt = p.DESCRICAO_ALTERNATIVA ?? p.descricaoAlternativa ?? null;
+      return {
+        id: p.ID_PASSO_MISSAO ?? p.idPassoMissao ?? p.id ?? null,
+        idMissao,
+        missaoId,
+        ordem: toNum(p.ORDEM ?? p.ordem, 1),
+        route: toStr(p.ROTA ?? p.ROTA_DESTINO ?? p.ROTA_PASSO ?? p.route ?? ''),
+        element: toStr(p.ELEMENTO ?? p.SELETOR_ELEMENTO ?? p.SELETOR ?? p.SELETOR_CSS ?? p.element ?? ''),
+        fallbackElement: rawFallback && toStr(rawFallback).trim() ? toStr(rawFallback).trim() : null,
+        side: toStr(p.LADO ?? p.POSICAO ?? p.SIDE ?? p.side ?? 'bottom').toLowerCase(),
+        align: toStr(p.ALINHAMENTO ?? p.ALIGN ?? p.align ?? 'center').toLowerCase(),
+        title: toStr(p.TITULO ?? p.title ?? ''),
+        descricao: toStr(p.DESCRICAO ?? p.description ?? ''),
+        descricaoAlternativa: rawAlt && toStr(rawAlt).trim() ? toStr(rawAlt) : null,
+        condicaoTexto: toStr(p.CONDICAO_TEXTO ?? p.condicaoTexto ?? '').trim(),
+        acaoBeforeEnter: p.ACAO_BEFORE_ENTER ?? p.acaoBeforeEnter ?? null,
+      };
+    })
+    .filter((p) => Boolean(p.missaoId))
+    .sort((a, b) => a.idMissao - b.idMissao || a.ordem - b.ordem);
+  replaceArray(PASSOS_MISSOES, mapped);
+}
+
 function hydrateTransicaoMe(motivosRaw, passosRaw) {
   if (Array.isArray(motivosRaw)) {
     replaceArray(
@@ -468,6 +516,10 @@ export async function carregarPublicConfig() {
   hydrateContadores(root.contadores ?? root.CONTADORES);
 
   const missoesById = hydrateMissoes(root.missoes ?? root.MISSOES);
+  hydratePassosMissoes(
+    root.passosMissoes ?? root.passos_missoes ?? root.PASSOS_MISSOES,
+    missoesById,
+  );
   hydratePerguntas(
     root.perguntasAssistente ?? root.perguntas_assistente ?? root.PERGUNTAS_ASSISTENTE,
     missoesById,
