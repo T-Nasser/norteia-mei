@@ -1,16 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Upload, ShieldCheck, CheckCircle2, FileSpreadsheet } from 'lucide-react';
+import { Upload, ShieldCheck, CheckCircle2 } from 'lucide-react';
 import { Modal, Field, StatusChip } from './ui';
 import { useUI } from './UIContext';
 import { useStore } from '@/data/store';
 import { useToast } from './Toast';
-import { CATEGORIAS_DESPESA, ORIGENS } from '@/data/fiscalConfig';
+import { CATEGORIAS_DESPESA, ORIGENS } from '@/data/publicConfig';
 import { repository } from '@/data/repository';
 import { preferenciasService } from '@/services/api';
 import {
   readFileText, parseOFX, parseCSVRaw, guessCSVMapping, applyCSVMapping, csvSignature,
 } from '@/lib/parsers';
-import { sampleOFX, sampleCSV } from '@/data/samples';
 import { money } from '@/lib/format';
 import { fmtDate } from '@/lib/dates';
 
@@ -180,26 +179,6 @@ export function ImportStatementModal() {
             <p className="text-aux text-ink3">Aceita arquivos com acentuação em UTF-8 ou ISO-8859-1</p>
             <input id="imp-file" type="file" accept=".ofx,.csv,.txt" onChange={handleFile} className="sr-only" />
           </label>
-
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line">
-            <span className="text-aux text-ink3">Quer apenas testar agora?</span>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => processarTexto(sampleOFX(), 'extrato-exemplo.ofx')}
-                className="btn btn-secondary btn-sm"
-              >
-                <FileSpreadsheet className="w-4 h-4" /> Testar com OFX de exemplo
-              </button>
-              <button
-                type="button"
-                onClick={() => processarTexto(sampleCSV(), 'extrato-exemplo.csv')}
-                className="btn btn-secondary btn-sm"
-              >
-                <FileSpreadsheet className="w-4 h-4" /> Testar com CSV de exemplo
-              </button>
-            </div>
-          </div>
 
           {erro && <p role="alert" className="text-aux text-risk">{erro}</p>}
         </div>

@@ -15,7 +15,7 @@ import { useToast } from './Toast';
 import { maskCNPJ } from '@/lib/cnpj';
 import { onlyDigits, initials } from '@/lib/format';
 import { copyText, downloadBlob, toCSV } from '@/lib/download';
-import { fiscalConfig as cfg } from '@/data/fiscalConfig';
+import { fiscalConfig as cfg } from '@/data/publicConfig';
 import { guiasDoAno } from '@/data/calc';
 import { yearOf, todayISO } from '@/lib/dates';
 

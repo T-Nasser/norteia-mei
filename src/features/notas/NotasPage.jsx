@@ -13,10 +13,8 @@ import { SignatureCanvas } from '@/components/SignatureCanvas';
 import { ReceiptLivePreview } from '@/components/ReceiptLivePreview';
 import { useStore } from '@/data/store';
 import { useToast } from '@/components/Toast';
-import { fiscalConfig as cfg } from '@/data/fiscalConfig';
-import { GUIA_NFSE_CONTENT } from '@/data/guiaNfseContent';
+import { fiscalConfig as cfg, GUIA_NFSE_CONTENT } from '@/data/publicConfig';
 import { readFileText, parseNFSeXML, parseNFSePDF } from '@/lib/parsers';
-import { sampleNFSeXML } from '@/data/samples';
 import { copyText } from '@/lib/download';
 import { isImageFile } from '@/lib/security';
 import { maskDoc, maskCNPJ } from '@/lib/cnpj';
@@ -1888,24 +1886,28 @@ export function NotasPage({ forceFlow = false }) {
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
-              <a
-                href={GUIA_NFSE_CONTENT.linksOficiais.emissorNacional.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn btn-primary"
-              >
-                <span>{GUIA_NFSE_CONTENT.linksOficiais.emissorNacional.label}</span>
-                <ExternalLink className="w-4 h-4" />
-              </a>
-              <a
-                href={GUIA_NFSE_CONTENT.linksOficiais.passoAPassoMei.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn btn-secondary"
-              >
-                <span>{GUIA_NFSE_CONTENT.linksOficiais.passoAPassoMei.label}</span>
-                <ExternalLink className="w-4 h-4" />
-              </a>
+              {GUIA_NFSE_CONTENT.linksOficiais.emissorNacional?.url && (
+                <a
+                  href={GUIA_NFSE_CONTENT.linksOficiais.emissorNacional.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn-primary"
+                >
+                  <span>{GUIA_NFSE_CONTENT.linksOficiais.emissorNacional.label}</span>
+                  <ExternalLink className="w-4 h-4" />
+                </a>
+              )}
+              {GUIA_NFSE_CONTENT.linksOficiais.passoAPassoMei?.url && (
+                <a
+                  href={GUIA_NFSE_CONTENT.linksOficiais.passoAPassoMei.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn-secondary"
+                >
+                  <span>{GUIA_NFSE_CONTENT.linksOficiais.passoAPassoMei.label}</span>
+                  <ExternalLink className="w-4 h-4" />
+                </a>
+              )}
             </div>
           </div>
 
@@ -2207,36 +2209,6 @@ export function NotasPage({ forceFlow = false }) {
                   className="sr-only"
                 />
               </label>
-
-              <button
-                type="button"
-                onClick={() => {
-                  const text = sampleNFSeXML();
-                  const parsed = parseNFSeXML(text);
-                  setFilaImportacao([
-                    {
-                      arquivoNome: 'exemplo-nfse-450.xml',
-                      tipoArquivo: 'xml',
-                      ...parsed,
-                      registrarReceita: true,
-                    },
-                  ]);
-                  setIndiceFila(0);
-                  prepararRevisaoNota({
-                    arquivoNome: 'exemplo-nfse-450.xml',
-                    tipoArquivo: 'xml',
-                    ...parsed,
-                    registrarReceita: true,
-                  });
-                }}
-                className="w-full card p-3.5 flex items-center justify-between text-left hover:bg-sunken transition-colors"
-              >
-                <div>
-                  <p className="text-body font-semibold text-ink">Testar com XML de exemplo</p>
-                  <p className="text-aux text-ink3">Simula uma NFS-e de R$ 450,00</p>
-                </div>
-                <span className="text-aux text-accent font-medium">Testar →</span>
-              </button>
             </div>
           ) : (
             /* Etapa de Revisão Obrigatória */

@@ -37,7 +37,7 @@ import {
 import { StatusChip, ThemeToggle } from "@/components/ui";
 import { useStore } from "@/data/store";
 import { useToast } from "@/components/Toast";
-import { fiscalConfig } from "@/data/fiscalConfig";
+import { fiscalConfig } from "@/data/publicConfig";
 import {
   EXEMPLOS_PRECO_CERTO,
   calcularPrecoCerto,
@@ -60,116 +60,135 @@ const COMPASS_DETAIL_TRANSITION = {
   duration: 0.56,
   ease: [0.22, 1, 0.36, 1],
 };
-const EXEMPLO_SLIDE_PRECO = calcularPrecoCerto(EXEMPLOS_PRECO_CERTO.A);
-const VALOR_DAS_SERVICOS =
-  fiscalConfig.salarioMinimo * fiscalConfig.aliquotaINSS +
-  fiscalConfig.adicionalISS;
-const PCT_EXEMPLO_LIMITE = 0.6;
-const FATURADO_EXEMPLO = Math.round(
-  fiscalConfig.limiteAnual * PCT_EXEMPLO_LIMITE,
-);
-const LIVRE_EXEMPLO = fiscalConfig.limiteAnual - FATURADO_EXEMPLO;
-const PCT_LIVRE_EXEMPLO = Math.round((1 - PCT_EXEMPLO_LIMITE) * 100);
-const PCT_ZONA_ATENCAO = Math.round(fiscalConfig.zonas.atencao * 100);
-const PCT_INSS = Math.round(fiscalConfig.aliquotaINSS * 100);
-const RITMO_SEGURO_EXEMPLO = Math.round(LIVRE_EXEMPLO / 6);
+function getLandingHeroCatalogs() {
+  const exA = EXEMPLOS_PRECO_CERTO.A || Object.values(EXEMPLOS_PRECO_CERTO)[0] || {
+    nome: "",
+    lucro: 20,
+    itensMaterial: [],
+    rendimento: 1,
+    horas: 1,
+    minutos: 0,
+    valorHora: 20,
+    ajusteEsforco: 0,
+    taxas: 0,
+    taxaFixa: 0,
+  };
+  const EXEMPLO_SLIDE_PRECO = calcularPrecoCerto(exA);
+  const VALOR_DAS_SERVICOS =
+    fiscalConfig.salarioMinimo * fiscalConfig.aliquotaINSS +
+    fiscalConfig.adicionalISS;
+  const PCT_EXEMPLO_LIMITE = 0.6;
+  const FATURADO_EXEMPLO = Math.round(
+    fiscalConfig.limiteAnual * PCT_EXEMPLO_LIMITE,
+  );
+  const LIVRE_EXEMPLO = fiscalConfig.limiteAnual - FATURADO_EXEMPLO;
+  const PCT_LIVRE_EXEMPLO = Math.round((1 - PCT_EXEMPLO_LIMITE) * 100);
+  const PCT_ZONA_ATENCAO = Math.round(fiscalConfig.zonas.atencao * 100);
+  const PCT_INSS = Math.round(fiscalConfig.aliquotaINSS * 100);
+  const RITMO_SEGURO_EXEMPLO = Math.round(LIVRE_EXEMPLO / 6);
 
-const TEMPO_INTRO_MS = 7500;
-const TEMPO_TROCA_CARDEAL_MS = 11000;
+  const CARDINAL_CONFIGS = {
+    north: {
+      id: "limite",
+      sigla: "N",
+      nome: "Norte (N)",
+      titulo: "Termômetro do Teto Anual",
+      angulo: 0,
+      abaSimulador: "das",
+      ctaSimulador: "Simular teto anual agora",
+      explicacao: `Acompanhe o faturamento acumulado em relação ao limite anual de ${money(fiscalConfig.limiteAnual)} em linguagem clara. Você enxerga seu ritmo mensal antes de encostar na faixa de atenção e evita surpresas no fechamento do ano.`,
+      bullets: [
+        `Saldo livre atualizado em reais e percentual para o limite de ${money(fiscalConfig.limiteAnual)} (ou teto proporcional se abriu o MEI no ano).`,
+        `Alertas preventivos automáticos antes da zona de atenção (${PCT_ZONA_ATENCAO}%) sem bloquear sua rotina.`,
+        "Visão mensal consolidada que deixa o resumo da Declaração Anual (DASN) pronto até maio.",
+      ],
+      rotateX: 18,
+      rotateY: 0,
+      rotateZ: 0,
+      glowVar: "rgb(var(--pos) / 0.16)",
+      accentTone: "pos",
+      Icon: TrendingUp,
+    },
+    east: {
+      id: "das",
+      sigla: "L",
+      nome: "Leste (L)",
+      titulo: "Guia DAS do mês",
+      angulo: 90,
+      abaSimulador: "das",
+      ctaSimulador: "Simular guia DAS e teto",
+      explicacao: `Saiba o valor exato da sua contribuição mensal (INSS de ${PCT_INSS}% + adicional da atividade) antes do vencimento todo dia ${fiscalConfig.diaVencimentoDAS}, sem precisar caçar links em portais diferentes.`,
+      bullets: [
+        "Valor previsto da guia discriminado entre previdência e imposto municipal ou estadual.",
+        "Cópia do CNPJ em um toque e passo a passo direto para emitir a guia no portal oficial.",
+        "Histórico de comprovantes pagos e exportação de lembretes .ics para a agenda do celular.",
+      ],
+      rotateX: 0,
+      rotateY: 18,
+      rotateZ: 3,
+      glowVar: "rgb(var(--accent) / 0.16)",
+      accentTone: "accent",
+      Icon: CalendarCheck2,
+    },
+    south: {
+      id: "preco-certo",
+      sigla: "S",
+      nome: "Sul (S)",
+      titulo: "Preço certo, sem prejuízo",
+      angulo: 180,
+      abaSimulador: "preco",
+      ctaSimulador: "Simular Preço Certo",
+      explicacao:
+        "Pare de chutar valor no olho. Em 4 passos simples você soma custos, tempo de produção e taxas de pagamento para cobrar um preço que realmente deixe lucro.",
+      bullets: [
+        "Cálculo transparente de material, mão de obra, taxas de maquininha ou entrega e margem desejada.",
+        "Mostra o preço mínimo para empatar custos e o preço sugerido para proteger seu ganho real.",
+        "Comparação imediata com quanto você cobra hoje antes de enviar um orçamento ao cliente.",
+      ],
+      rotateX: -18,
+      rotateY: 0,
+      rotateZ: 0,
+      glowVar: "rgb(var(--pos) / 0.15)",
+      accentTone: "pos",
+      Icon: Calculator,
+    },
+    west: {
+      id: "caixa",
+      sigla: "O",
+      nome: "Oeste (O)",
+      titulo: "Resultado do mês",
+      angulo: 270,
+      abaSimulador: "balcao",
+      ctaSimulador: "Testar recibo e extrato",
+      explicacao:
+        "Registre vendas e despesas do dia a dia em segundos, gere recibos em PDF direto para o WhatsApp e saiba o que realmente sobrou no mês sem abrir planilhas.",
+      bullets: [
+        "Lançamentos rápidos em PIX, dinheiro ou cartão com totais claros de entradas e saídas.",
+        "Emissão local de recibos em PDF e importação de extratos OFX/CSV direto no navegador.",
+        "Separação prática entre o dinheiro da operação e o que pode ser retirado com segurança.",
+      ],
+      rotateX: 0,
+      rotateY: -18,
+      rotateZ: -3,
+      glowVar: "rgb(var(--accent) / 0.16)",
+      accentTone: "accent",
+      Icon: Wallet,
+    },
+  };
 
-const COMPASS_DIAL_TICKS = Array.from({ length: 24 }, (_, idx) => idx * 15);
-const INTRO_FINE_TICKS = Array.from({ length: 72 }, (_, idx) => idx * 5);
-
-const CARDINAL_ORDER = ["north", "east", "south", "west"];
-
-const CARDINAL_CONFIGS = {
-  north: {
-    id: "limite",
-    sigla: "N",
-    nome: "Norte (N)",
-    titulo: "Termômetro do Teto Anual",
-    angulo: 0,
-    abaSimulador: "das",
-    ctaSimulador: "Simular teto anual agora",
-    explicacao: `Acompanhe o faturamento acumulado em relação ao limite anual de ${money(fiscalConfig.limiteAnual)} em linguagem clara. Você enxerga seu ritmo mensal antes de encostar na faixa de atenção e evita surpresas no fechamento do ano.`,
-    bullets: [
-      `Saldo livre atualizado em reais e percentual para o limite de ${money(fiscalConfig.limiteAnual)} (ou teto proporcional se abriu o MEI no ano).`,
-      `Alertas preventivos automáticos antes da zona de atenção (${PCT_ZONA_ATENCAO}%) sem bloquear sua rotina.`,
-      "Visão mensal consolidada que deixa o resumo da Declaração Anual (DASN) pronto até maio.",
-    ],
-    rotateX: 18,
-    rotateY: 0,
-    rotateZ: 0,
-    glowVar: "rgb(var(--pos) / 0.16)",
-    accentTone: "pos",
-    Icon: TrendingUp,
-  },
-  east: {
-    id: "das",
-    sigla: "L",
-    nome: "Leste (L)",
-    titulo: "Guia DAS do mês",
-    angulo: 90,
-    abaSimulador: "das",
-    ctaSimulador: "Simular guia DAS e teto",
-    explicacao: `Saiba o valor exato da sua contribuição mensal (INSS de ${PCT_INSS}% + adicional da atividade) antes do vencimento todo dia ${fiscalConfig.diaVencimentoDAS}, sem precisar caçar links em portais diferentes.`,
-    bullets: [
-      "Valor previsto da guia discriminado entre previdência e imposto municipal ou estadual.",
-      "Cópia do CNPJ em um toque e passo a passo direto para emitir a guia no portal oficial.",
-      "Histórico de comprovantes pagos e exportação de lembretes .ics para a agenda do celular.",
-    ],
-    rotateX: 0,
-    rotateY: 18,
-    rotateZ: 3,
-    glowVar: "rgb(var(--accent) / 0.16)",
-    accentTone: "accent",
-    Icon: CalendarCheck2,
-  },
-  south: {
-    id: "preco-certo",
-    sigla: "S",
-    nome: "Sul (S)",
-    titulo: "Preço certo, sem prejuízo",
-    angulo: 180,
-    abaSimulador: "preco",
-    ctaSimulador: "Simular Preço Certo",
-    explicacao:
-      "Pare de chutar valor no olho. Em 4 passos simples você soma custos, tempo de produção e taxas de pagamento para cobrar um preço que realmente deixe lucro.",
-    bullets: [
-      "Cálculo transparente de material, mão de obra, taxas de maquininha ou entrega e margem desejada.",
-      "Mostra o preço mínimo para empatar custos e o preço sugerido para proteger seu ganho real.",
-      "Comparação imediata com quanto você cobra hoje antes de enviar um orçamento ao cliente.",
-    ],
-    rotateX: -18,
-    rotateY: 0,
-    rotateZ: 0,
-    glowVar: "rgb(var(--pos) / 0.15)",
-    accentTone: "pos",
-    Icon: Calculator,
-  },
-  west: {
-    id: "caixa",
-    sigla: "O",
-    nome: "Oeste (O)",
-    titulo: "Resultado do mês",
-    angulo: 270,
-    abaSimulador: "balcao",
-    ctaSimulador: "Testar recibo e extrato",
-    explicacao:
-      "Registre vendas e despesas do dia a dia em segundos, gere recibos em PDF direto para o WhatsApp e saiba o que realmente sobrou no mês sem abrir planilhas.",
-    bullets: [
-      "Lançamentos rápidos em PIX, dinheiro ou cartão com totais claros de entradas e saídas.",
-      "Emissão local de recibos em PDF e importação de extratos OFX/CSV direto no navegador.",
-      "Separação prática entre o dinheiro da operação e o que pode ser retirado com segurança.",
-    ],
-    rotateX: 0,
-    rotateY: -18,
-    rotateZ: -3,
-    glowVar: "rgb(var(--accent) / 0.16)",
-    accentTone: "accent",
-    Icon: Wallet,
-  },
-};
+  return {
+    exA,
+    EXEMPLO_SLIDE_PRECO,
+    VALOR_DAS_SERVICOS,
+    FATURADO_EXEMPLO,
+    LIVRE_EXEMPLO,
+    PCT_LIVRE_EXEMPLO,
+    PCT_ZONA_ATENCAO,
+    PCT_INSS,
+    RITMO_SEGURO_EXEMPLO,
+    CARDINAL_CONFIGS,
+  };
+}
 
 const SERIES_CAIXA_EXEMPLO = [
   { mes: "Mai", h: 42 },
@@ -192,6 +211,18 @@ function CardinalPillarCard({
   isPaused = false,
   onProgressEnd,
 }) {
+  const {
+    exA,
+    EXEMPLO_SLIDE_PRECO,
+    VALOR_DAS_SERVICOS,
+    FATURADO_EXEMPLO,
+    LIVRE_EXEMPLO,
+    PCT_LIVRE_EXEMPLO,
+    PCT_ZONA_ATENCAO,
+    PCT_INSS,
+    RITMO_SEGURO_EXEMPLO,
+    CARDINAL_CONFIGS,
+  } = getLandingHeroCatalogs();
   const cfg = CARDINAL_CONFIGS[direction];
   const isAccent = cfg.accentTone === "accent";
 
@@ -366,12 +397,12 @@ function CardinalPillarCard({
                   </h2>
                 </div>
                 <p className="text-aux text-ink3 truncate">
-                  {EXEMPLOS_PRECO_CERTO.A.nome} · Material + mão de obra + lucro
+                  {exA.nome} · Material + mão de obra + lucro
                 </p>
               </div>
             </div>
             <StatusChip tone="pos" className="num shrink-0">
-              Lucro de {EXEMPLOS_PRECO_CERTO.A.lucro}%
+              Lucro de {exA.lucro}%
             </StatusChip>
           </div>
 
@@ -516,7 +547,16 @@ function CardinalPillarCard({
  * Página inicial de apresentação do Norteia MEI com bússola 3D interativa nos 4 pontos cardeais,
  * rolagem em paralaxe e introdução dinâmica às funcionalidades do sistema.
  */
+const TEMPO_INTRO_MS = 7500;
+const TEMPO_TROCA_CARDEAL_MS = 11000;
+
+const COMPASS_DIAL_TICKS = Array.from({ length: 24 }, (_, idx) => idx * 15);
+const INTRO_FINE_TICKS = Array.from({ length: 72 }, (_, idx) => idx * 5);
+
+const CARDINAL_ORDER = ["north", "east", "south", "west"];
+
 export function LandingPage() {
+  const { CARDINAL_CONFIGS } = useMemo(() => getLandingHeroCatalogs(), []);
   const { sessao } = useStore();
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -1920,6 +1960,7 @@ function CardinalDetailPanel({
   prefersReducedMotion = false,
   compact = false,
 }) {
+  const { CARDINAL_CONFIGS } = getLandingHeroCatalogs();
   const cfg = CARDINAL_CONFIGS[direction] || CARDINAL_CONFIGS.north;
   const isAccent = cfg.accentTone === "accent";
   const Icon = cfg.Icon || Compass;

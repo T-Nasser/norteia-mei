@@ -85,7 +85,6 @@ const PASSOS_WIZARD = [
 ];
 
 const PC_MODO_TABS = ["calcular", "salvos"];
-const EXEMPLOS_LISTA = Object.entries(EXEMPLOS_PRECO_CERTO);
 
 function criarEstadoInicial() {
   return {
@@ -797,9 +796,12 @@ export function PrecoCertoPage() {
     ],
   );
 
+  const exemplosLista = useMemo(() => Object.entries(EXEMPLOS_PRECO_CERTO), []);
+
   const carregarExemplo = useCallback(
     (chave = "A") => {
-      const ex = EXEMPLOS_PRECO_CERTO[chave] || EXEMPLOS_PRECO_CERTO.A;
+      const ex = EXEMPLOS_PRECO_CERTO[chave] || Object.values(EXEMPLOS_PRECO_CERTO)[0];
+      if (!ex) return;
       const novoEstado = {
         ...criarEstadoInicial(),
         ...ex,
@@ -1026,7 +1028,8 @@ export function PrecoCertoPage() {
         }
 
         if (detail.previewExample && current && !current.temDadosReais) {
-          const ex = EXEMPLOS_PRECO_CERTO.A;
+          const ex = EXEMPLOS_PRECO_CERTO.A || Object.values(EXEMPLOS_PRECO_CERTO)[0];
+          if (!ex) return;
           tourPreviewActiveRef.current = true;
           setForm({
             ...criarEstadoInicial(),
@@ -1352,7 +1355,7 @@ export function PrecoCertoPage() {
                       className="overflow-hidden"
                     >
                       <div className="pt-1 pb-0.5 flex flex-wrap gap-2">
-                        {EXEMPLOS_LISTA.map(([chave, ex]) => (
+                        {exemplosLista.map(([chave, ex]) => (
                           <button
                             key={chave}
                             type="button"

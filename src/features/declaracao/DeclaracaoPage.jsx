@@ -25,7 +25,7 @@ import {
   receitasDoAno,
   somaValores,
 } from '@/data/calc';
-import { fiscalConfig as cfg } from '@/data/fiscalConfig';
+import { fiscalConfig as cfg } from '@/data/publicConfig';
 import { repository } from '@/data/repository';
 import { maskCNPJ } from '@/lib/cnpj';
 import {

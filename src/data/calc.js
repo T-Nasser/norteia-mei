@@ -1,7 +1,15 @@
-/** Cálculos fiscais e financeiros — sempre a partir da configuração e dos dados do usuário. */
-import { fiscalConfig as cfg, ATIVIDADES } from './fiscalConfig';
+/** Cálculos fiscais e financeiros — sempre a partir da configuração vinda da API e dos dados do usuário. */
+import { fiscalConfig as cfg, ATIVIDADES } from './publicConfig';
 import { toISO, fromISO, monthKey, monthKeyOf, yearOf, daysInMonth, todayISO, daysBetween } from '@/lib/dates';
 import { round2 } from '@/lib/format';
+
+export const STATUS_SERVICO = {
+  orcamento: { label: 'Orçamento enviado', tone: 'warn' },
+  aguardando: { label: 'Aguardando aprovação', tone: 'warn' },
+  andamento: { label: 'Em andamento', tone: 'info' },
+  nota_pendente: { label: 'Nota pendente', tone: 'warn' },
+  concluido: { label: 'Concluído', tone: 'pos' },
+};
 
 /* ---------------------------------- DAS ---------------------------------- */
 export function composicaoDAS(atividade = 'servicos', atividadesSecundarias = []) {

@@ -1,6 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { repository } from './repository';
-import { createEmptyData } from './mock';
 import { derive } from './selectors';
 import { carregarPublicConfig } from './publicConfig';
 import { montarPrecoSalvo } from '@/features/precoCerto/calcPrecoCerto';
@@ -23,6 +22,7 @@ import {
   declaracoesService,
   precosService,
   leadsService,
+  missoesService,
   preferenciasService,
 } from '@/services/api';
 
@@ -38,6 +38,29 @@ const SESSAO_DESLOGADA = {
   temDadosExemplo: false,
   empresa: null,
 };
+
+function createEmptyData(company = {}) {
+  const hoje = todayISO();
+  return {
+    company: { ...company, inicioAcompanhamento: hoje.slice(0, 7) },
+    clientes: [],
+    receitas: [],
+    despesas: [],
+    notas: [],
+    recibos: [],
+    servicos: [],
+    dasPagamentos: {},
+    declaracoes: [],
+    orientacoes: {},
+    checklist: {},
+    notificacoesLidas: [],
+    proximosPassosDispensados: [],
+    preferencias: { avisos: { das: true, declaracao: true, limite: true, dicas: true }, calendarioBaixadoEm: null },
+    importacoes: [],
+    leads: [],
+    precosSalvos: [],
+  };
+}
 
 function extrairUsoDerivado(d) {
   if (!d) return repository.getUso();
@@ -59,6 +82,8 @@ export function StoreProvider({ children }) {
     checklistMensalItens: [],
   });
   const [publicConfigVersion, setPublicConfigVersion] = useState(0);
+  const [publicConfigStatus, setPublicConfigStatus] = useState('loading');
+  const [publicConfigErro, setPublicConfigErro] = useState(null);
   const [resumoApi, setResumoApi] = useState(null);
   const [data, setData] = useState(null);
   const [status, setStatus] = useState('idle'); // idle | loading | ready | error
@@ -79,19 +104,29 @@ export function StoreProvider({ children }) {
     });
   }, []);
 
+  const recarregarPublicConfig = useCallback(async () => {
+    setPublicConfigStatus('loading');
+    setPublicConfigErro(null);
+    try {
+      const meta = await carregarPublicConfig();
+      setPublicConfigMeta(meta);
+      setPublicConfigVersion((v) => v + 1);
+      setPublicConfigStatus('ready');
+      return meta;
+    } catch (err) {
+      setPublicConfigErro(
+        err?.message || 'Não foi possível carregar as configurações iniciais do servidor.',
+      );
+      setPublicConfigStatus('error');
+      return null;
+    }
+  }, []);
+
   // Boot inicial: busca catálogos globais e verifica sessão ativa na API PHP
   useEffect(() => {
     let ativo = true;
 
-    carregarPublicConfig()
-      .then((meta) => {
-        if (!ativo) return;
-        setPublicConfigMeta(meta);
-        setPublicConfigVersion((v) => v + 1);
-      })
-      .catch(() => {
-        // Mantém metadados padrão se a rede oscilar antes do login
-      });
+    recarregarPublicConfig();
 
     (async () => {
       try {
@@ -115,7 +150,7 @@ export function StoreProvider({ children }) {
     return () => {
       ativo = false;
     };
-  }, [setSessao]);
+  }, [setSessao, recarregarPublicConfig]);
 
   const carregar = useCallback(async (s = sessao, filtros = {}) => {
     if (!s?.logado || !s?.onboardingConcluido) {
@@ -177,9 +212,16 @@ export function StoreProvider({ children }) {
       }
 
       const base = createEmptyData(empresaRes || s.empresa || {});
+      const mergedCompany = { ...base.company, ...(s.empresa || {}), ...(empresaRes || {}) };
+      if (!mergedCompany.nome && s?.nome) {
+        mergedCompany.nome = s.nome;
+      }
+      if (!s?.nome && mergedCompany.nome) {
+        setSessao({ ...s, nome: mergedCompany.nome });
+      }
       const montado = {
         ...base,
-        company: { ...base.company, ...(s.empresa || {}), ...(empresaRes || {}) },
+        company: mergedCompany,
         clientes: clientesRes,
         servicos: servicosRes,
         receitas: receitasRes,
@@ -686,35 +728,91 @@ export function StoreProvider({ children }) {
       },
 
       async definirOrientacao(id, valor) {
-        const atual = dataRef.current?.orientacoes || {};
-        return persistirPreferencias({ orientacoes: { ...atual, [id]: valor } });
+        setDataState((d) =>
+          d ? { ...d, orientacoes: { ...(d.orientacoes || {}), [id]: valor } } : d,
+        );
+        return missoesService.salvar({
+          tipo: 'orientacao',
+          chaveItem: id,
+          tipoRegistro: 'ORIENTACAO',
+          valor: String(valor),
+        });
       },
 
       async marcarChecklist(mk, item, valor) {
-        const atual = dataRef.current?.checklist || {};
-        return persistirPreferencias({
-          checklist: { ...atual, [mk]: { ...(atual[mk] || {}), [item]: valor } },
+        const concluido = Boolean(valor);
+        setDataState((d) =>
+          d
+            ? {
+                ...d,
+                checklist: {
+                  ...(d.checklist || {}),
+                  [mk]: { ...((d.checklist || {})[mk] || {}), [item]: concluido },
+                },
+              }
+            : d,
+        );
+        return missoesService.salvar({
+          tipo: 'checklist_mensal',
+          codigo: item,
+          competencia: mk,
+          concluido,
         });
       },
 
       async marcarNotificacoesLidas(ids) {
-        const atual = dataRef.current?.notificacoesLidas || [];
-        return persistirPreferencias({
-          notificacoesLidas: Array.from(new Set([...atual, ...ids])),
-        });
+        const listaIds = Array.isArray(ids) ? ids : [];
+        setDataState((d) =>
+          d
+            ? {
+                ...d,
+                notificacoesLidas: Array.from(new Set([...(d.notificacoesLidas || []), ...listaIds])),
+              }
+            : d,
+        );
+        return Promise.all(
+          listaIds.map((id) =>
+            missoesService.salvar({
+              tipo: 'orientacao',
+              chaveItem: id,
+              tipoRegistro: 'NOTIFICACAO_LIDA',
+              valor: '1',
+            }),
+          ),
+        );
       },
 
       async dispensarPasso(id) {
-        const atual = dataRef.current?.proximosPassosDispensados || [];
-        return persistirPreferencias({
-          proximosPassosDispensados: Array.from(new Set([...atual, id])),
+        setDataState((d) =>
+          d
+            ? {
+                ...d,
+                proximosPassosDispensados: Array.from(new Set([...(d.proximosPassosDispensados || []), id])),
+              }
+            : d,
+        );
+        return missoesService.salvar({
+          tipo: 'orientacao',
+          chaveItem: id,
+          tipoRegistro: 'PASSO_DISPENSADO',
+          valor: '1',
         });
       },
 
       async restaurarPasso(id) {
-        const atual = dataRef.current?.proximosPassosDispensados || [];
-        return persistirPreferencias({
-          proximosPassosDispensados: atual.filter((item) => item !== id),
+        setDataState((d) =>
+          d
+            ? {
+                ...d,
+                proximosPassosDispensados: (d.proximosPassosDispensados || []).filter((item) => item !== id),
+              }
+            : d,
+        );
+        return missoesService.salvar({
+          tipo: 'orientacao',
+          chaveItem: id,
+          tipoRegistro: 'PASSO_DISPENSADO',
+          valor: '0',
         });
       },
 
@@ -733,7 +831,11 @@ export function StoreProvider({ children }) {
         const atualizada = await empresasService.salvar(c);
         setDataState((d) => (d ? { ...d, company: { ...d.company, ...atualizada } } : d));
         const s = repository.getSessao();
-        setSessao({ ...s, empresa: { ...(s.empresa || {}), ...atualizada } });
+        setSessao({
+          ...s,
+          nome: atualizada?.nome || s?.nome || '',
+          empresa: { ...(s.empresa || {}), ...atualizada },
+        });
         atualizarResumoEmSegundoPlano();
         return atualizada;
       },
@@ -760,12 +862,14 @@ export function StoreProvider({ children }) {
         const lista = dataRef.current?.precosSalvos || [];
         const orig = lista.find((x) => x.id === id);
         if (!orig) return null;
+        const matsClone = (orig.itensMaterial || orig.materiais || []).map((m) => ({ ...m }));
         const calculado = montarPrecoSalvo(
           {
             ...orig,
             id: undefined,
             nome: `${orig.nome} (cópia)`,
-            materiais: (orig.materiais || []).map((m) => ({ ...m })),
+            itensMaterial: matsClone,
+            materiais: matsClone,
           },
           todayISO(),
         );
@@ -794,6 +898,9 @@ export function StoreProvider({ children }) {
       verificandoSessao,
       publicConfigMeta,
       publicConfigVersion,
+      publicConfigStatus,
+      publicConfigErro,
+      recarregarPublicConfig,
       resumoApi,
       usoStats,
       data,
@@ -808,6 +915,9 @@ export function StoreProvider({ children }) {
       verificandoSessao,
       publicConfigMeta,
       publicConfigVersion,
+      publicConfigStatus,
+      publicConfigErro,
+      recarregarPublicConfig,
       resumoApi,
       usoStats,
       data,

@@ -27,7 +27,7 @@ import { useUI } from "@/components/UIContext";
 import { useToast } from "@/components/Toast";
 import { repository } from "@/data/repository";
 import { ultimosMeses, resultadoMes, somaValores } from "@/data/calc";
-import { ORIGENS, fiscalConfig } from "@/data/fiscalConfig";
+import { ORIGENS, fiscalConfig } from "@/data/publicConfig";
 import { TransicaoMECard } from "@/features/transicaoME/TransicaoMECard";
 
 const TransicaoMEModal = lazy(() =>

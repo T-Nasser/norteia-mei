@@ -30,7 +30,7 @@ import { FixedOrientationBlock } from '@/components/FixedOrientationBlock';
 import { useStore } from '@/data/store';
 import { useUI } from '@/components/UIContext';
 import { useToast } from '@/components/Toast';
-import { STATUS_SERVICO } from '@/data/fiscalConfig';
+import { STATUS_SERVICO } from '@/data/calc';
 import { maskDoc } from '@/lib/cnpj';
 import { money, normalize, onlyDigits } from '@/lib/format';
 import { fmtDate, todayISO } from '@/lib/dates';

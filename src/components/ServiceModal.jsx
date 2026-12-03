@@ -3,7 +3,7 @@ import { Modal, Field } from './ui';
 import { useUI } from './UIContext';
 import { useStore } from '@/data/store';
 import { useToast } from './Toast';
-import { STATUS_SERVICO } from '@/data/fiscalConfig';
+import { STATUS_SERVICO } from '@/data/calc';
 import { maskMoneyInput, moneyInputFromNumber, parseBRNumber } from '@/lib/format';
 import { todayISO, addDays } from '@/lib/dates';
 

@@ -1,7 +1,10 @@
 /**
- * Regras de cálculo, validações, exemplos oficiais e dicas por profissão
- * para a ferramenta "Preço Certo" (Adendo v2.0 — Seções 4, 5 e 6).
+ * Regras de cálculo, validações e utilitários para a ferramenta "Preço Certo".
+ * Profissões e exemplos oficiais vêm exclusivamente de `@/data/publicConfig`.
  */
+import { PROFISSOES_PRECO_CERTO, EXEMPLOS_PRECO_CERTO } from '@/data/publicConfig';
+
+export { PROFISSOES_PRECO_CERTO, EXEMPLOS_PRECO_CERTO };
 
 /**
  * Converte números digitados com vírgula ou ponto (ex.: "12,50" ou "1.200,50") com fallback seguro.
@@ -20,87 +23,6 @@ export function parseNum(val, fallback = 0) {
   const n = Number(normalized);
   return Number.isFinite(n) ? n : fallback;
 }
-
-export const PROFISSOES_PRECO_CERTO = [
-  {
-    id: 'confeiteiro',
-    label: 'Confeiteiro(a)',
-    dica: 'Costumam ser esquecidos: potes, tampas, colherzinhas, etiquetas, gás de cozinha e perdas na produção.',
-    materiaisSugeridos: ['Ingredientes da receita', 'Potes e tampas', 'Etiquetas e sacola', 'Gás / energia'],
-  },
-  {
-    id: 'cabeleireiro',
-    label: 'Cabeleireiro(a) ou barbeiro(a)',
-    dica: 'Costumam ser esquecidos: shampoo, lâminas, toalhas descartáveis, produtos de finalização e tempo de higienização.',
-    materiaisSugeridos: ['Shampoo e finalizador', 'Lâminas / descartáveis', 'Toalha / higienização'],
-  },
-  {
-    id: 'manicure',
-    label: 'Manicure',
-    dica: 'Costumam ser esquecidos: algodão, acetona, esmaltes, lixas, esterilização de materiais e tempo entre clientes.',
-    materiaisSugeridos: ['Esmaltes e base', 'Algodão e removedor', 'Lixas e descartáveis', 'Esterilização'],
-  },
-  {
-    id: 'costureiro',
-    label: 'Costureiro(a) ou artesão(ã)',
-    dica: 'Costumam ser esquecidos: linhas, agulhas, botões, zíperes, embalagem de entrega e tempo de prova ou ajustes.',
-    materiaisSugeridos: ['Tecido / matéria-prima', 'Linhas, botões e zíperes', 'Embalagem de entrega'],
-  },
-  {
-    id: 'designer',
-    label: 'Designer',
-    dica: 'Costumam ser esquecidos: tempo de reuniões, rodadas de alteração, pesquisa de referências e fechamento de arquivos.',
-    materiaisSugeridos: ['Banco de imagens / fontes', 'Licença de software', 'Impressão de prova'],
-  },
-  {
-    id: 'fotografo',
-    label: 'Fotógrafo(a)',
-    dica: 'Costumam ser esquecidos: horas de seleção e edição das fotos, deslocamento até o local e backup dos arquivos.',
-    materiaisSugeridos: ['Deslocamento', 'Armazenamento / nuvem', 'Impressões / entrega'],
-  },
-  {
-    id: 'eletricista',
-    label: 'Eletricista',
-    dica: 'Costumam ser esquecidos: fita isolante, conectores, buchas, parafusos, deslocamento e tempo de orçamento.',
-    materiaisSugeridos: ['Fios e conectores', 'Fita isolante e buchas', 'Deslocamento'],
-  },
-  {
-    id: 'marceneiro',
-    label: 'Marceneiro(a)',
-    dica: 'Costumam ser esquecidos: lixas, cola, parafusos, verniz, perda de recorte de chapa, frete e tempo de montagem.',
-    materiaisSugeridos: ['Chapas / madeira', 'Lixas, cola e parafusos', 'Acabamento / verniz', 'Frete de entrega'],
-  },
-  {
-    id: 'mecanico',
-    label: 'Mecânico(a)',
-    dica: 'Costumam ser esquecidos: desengraxante, estopa, lubrificantes, diagnóstico inicial e testes após o reparo.',
-    materiaisSugeridos: ['Peças de reposição', 'Lubrificantes e fluídos', 'Estopa e desengraxante'],
-  },
-  {
-    id: 'diarista',
-    label: 'Diarista ou limpeza',
-    dica: 'Costumam ser esquecidos: passagem ou combustível de deslocamento, luvas, panos e produtos quando levados por você.',
-    materiaisSugeridos: ['Deslocamento / passagem', 'Luvas e panos', 'Produtos de limpeza'],
-  },
-  {
-    id: 'professor',
-    label: 'Professor(a) ou aulas particulares',
-    dica: 'Costumam ser esquecidos: tempo preparando a aula, apostilas ou exercícios, correção de dúvidas e deslocamento.',
-    materiaisSugeridos: ['Apostilas / impressões', 'Deslocamento', 'Plataforma / assinatura'],
-  },
-  {
-    id: 'desenvolvedor',
-    label: 'Desenvolvedor(a) ou TI',
-    dica: 'Costumam ser esquecidos: reuniões de alinhamento, testes, configuração de ambiente, suporte pós-entrega e retrabalho.',
-    materiaisSugeridos: ['Hospedagem / servidor', 'Licenças e plugins', 'Deslocamento'],
-  },
-  {
-    id: 'outra',
-    label: 'Outra',
-    dica: 'Costumam ser esquecidos: deslocamento, embalagens, tempo de atendimento ao cliente e pequenos materiais de apoio.',
-    materiaisSugeridos: ['Embalagem', 'Deslocamento', 'Gás / energia', 'Perdas na produção'],
-  },
-];
 
 export const OPCOES_ESFORCO = [
   { id: 'normal', label: 'Normal (0%)', valor: 0 },
@@ -666,94 +588,6 @@ export function avaliarComparacaoMercado(precosMercado = [], resultadoCalculo, i
     simulacaoTeto,
   };
 }
-
-/**
- * Exemplos oficiais da Seção 5 e 7 (usados no modo de exemplo, no botão "Ver um exemplo" e no slide do login).
- */
-export const EXEMPLOS_PRECO_CERTO = {
-  A: {
-    id: 'pc-exemplo-a',
-    nome: 'Bolo de pote',
-    tipo: 'produto',
-    profissao: 'confeiteiro',
-    semMaterial: false,
-    itensMaterial: [
-      { id: 'm1', nome: 'Ingredientes da receita', valor: 23.0 },
-      { id: 'm2', nome: 'Potes, tampas e etiquetas (10 un.)', valor: 12.0 },
-    ],
-    rendimento: 10,
-    horas: 2,
-    minutos: 0,
-    valorHora: 20,
-    ajusteEsforco: 0,
-    esforcoOpcao: 'normal',
-    taxas: 5,
-    taxaFixa: 0,
-    lucro: 20,
-    precoCobradoHoje: '',
-    precosMercado: ['9', '10', '12'],
-  },
-  B: {
-    id: 'pc-exemplo-b',
-    nome: 'Corte de cabelo',
-    tipo: 'servico',
-    profissao: 'cabeleireiro',
-    semMaterial: true,
-    itensMaterial: [],
-    rendimento: 1,
-    horas: 0,
-    minutos: 45,
-    valorHora: 40,
-    ajusteEsforco: 0,
-    esforcoOpcao: 'normal',
-    taxas: 0,
-    taxaFixa: 0,
-    lucro: 20,
-    precoCobradoHoje: '',
-    precosMercado: ['35', '40', '45'],
-  },
-  C: {
-    id: 'pc-exemplo-c',
-    nome: 'Instalação de chuveiro',
-    tipo: 'servico',
-    profissao: 'eletricista',
-    semMaterial: true,
-    itensMaterial: [],
-    rendimento: 1,
-    horas: 1,
-    minutos: 0,
-    valorHora: 30,
-    ajusteEsforco: 30,
-    esforcoOpcao: 'muito_exigente',
-    taxas: 0,
-    taxaFixa: 0,
-    lucro: 20,
-    precoCobradoHoje: '',
-    precosMercado: ['45', '50', '60'],
-  },
-  D: {
-    id: 'pc-exemplo-d',
-    nome: 'Bolo caseiro de 1 kg',
-    tipo: 'produto',
-    profissao: 'confeiteiro',
-    semMaterial: false,
-    itensMaterial: [
-      { id: 'm1', nome: 'Ingredientes e cobertura', valor: 18.5 },
-      { id: 'm2', nome: 'Embalagem para presente', valor: 3.5 },
-    ],
-    rendimento: 1,
-    horas: 1,
-    minutos: 30,
-    valorHora: 20,
-    ajusteEsforco: 0,
-    esforcoOpcao: 'normal',
-    taxas: 5,
-    taxaFixa: 0,
-    lucro: 20,
-    precoCobradoHoje: '',
-    precosMercado: ['65', '70', '75'],
-  },
-};
 
 /** Monta um registro completo de Preço Salvo com os resultados calculados (Seção 7). */
 export function montarPrecoSalvo(dados, dataISO) {

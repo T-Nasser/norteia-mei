@@ -25,8 +25,8 @@ import {
   Wallet,
 } from "lucide-react";
 import { StatusChip } from "@/components/ui";
-import { fiscalConfig, FORMAS_PAGAMENTO_RECEITA } from "@/data/fiscalConfig";
-import { getSampleMissionsForLanding } from "@/data/missions";
+import { fiscalConfig, FORMAS_PAGAMENTO_RECEITA } from "@/data/publicConfig";
+import { getSampleMissionsForLanding } from "@/features/missoes/missionSteps";
 import {
   EXEMPLOS_PRECO_CERTO,
   avaliarPrecoCobradoHoje,
@@ -41,86 +41,108 @@ import {
 import { AustralAuroraBackdrop } from "./AustralAuroraBackdrop";
 import { LandingPanoramicFooter } from "./LandingPanoramicFooter";
 
-const PCT_INSS = Math.round(fiscalConfig.aliquotaINSS * 100);
-const PCT_ATENCAO = Math.round(fiscalConfig.zonas.atencao * 100);
-const VALOR_INSS = fiscalConfig.salarioMinimo * fiscalConfig.aliquotaINSS;
+function buildLandingDetailsCatalogs() {
+  const PCT_INSS = Math.round(fiscalConfig.aliquotaINSS * 100);
+  const PCT_ATENCAO = Math.round(fiscalConfig.zonas.atencao * 100);
+  const VALOR_INSS = fiscalConfig.salarioMinimo * fiscalConfig.aliquotaINSS;
 
-const DIA_DASN = String(fiscalConfig.declaracao.diaPrazo).padStart(2, "0");
-const MES_DASN = String(fiscalConfig.declaracao.mesPrazo).padStart(2, "0");
-const PRAZO_DASN = `${DIA_DASN}/${MES_DASN}`;
+  const DIA_DASN = String(fiscalConfig.declaracao.diaPrazo).padStart(2, "0");
+  const MES_DASN = String(fiscalConfig.declaracao.mesPrazo).padStart(2, "0");
+  const PRAZO_DASN = `${DIA_DASN}/${MES_DASN}`;
 
-const SIGLAS_TRADUZIDAS = [
-  {
-    id: "das",
-    sigla: "DAS",
-    termoClaro: "Guia mensal do MEI",
-    quandoLabel: `Vence dia ${fiscalConfig.diaVencimentoDAS}`,
-    quandoTone: "warn",
-    explicacao: `É o boleto único que reúne sua contribuição para aposentadoria e benefícios (INSS de ${PCT_INSS}%) mais o imposto fixo da atividade (${money(fiscalConfig.adicionalISS)} para serviços ou ${money(fiscalConfig.adicionalICMS)} para comércio).`,
-    noNorteia:
-      "Mostra o valor atualizado da sua atividade, copia seu CNPJ em um toque para colar no PGMEI e guarda o comprovante no histórico.",
-    cta: "Abrir Central do DAS",
-    rota: "/das",
-  },
-  {
-    id: "dasn",
-    sigla: "DASN-SIMEI",
-    termoClaro: "Declaração anual de faturamento",
-    quandoLabel: `Até ${PRAZO_DASN}`,
-    quandoTone: "info",
-    explicacao:
-      "É o resumo anual em que você informa à Receita quanto o CNPJ vendeu no ano anterior — mesmo que não tenha havido faturamento em algum mês.",
-    noNorteia:
-      "As receitas registradas no dia a dia já chegam somadas, separando o que foi venda de serviço e comércio para conferir em minutos.",
-    cta: "Ver Declaração Anual",
-    rota: "/declaracao",
-  },
-  {
-    id: "nfse",
-    sigla: "NFS-e",
-    termoClaro: "Nota fiscal de serviço",
-    quandoLabel: "Quando o cliente pedir ou for empresa",
-    quandoTone: "pos",
-    explicacao: fiscalConfig.textos.obrigatoriedadeNFSe,
-    noNorteia:
-      "Para atendimentos do dia a dia, você gera o recibo em PDF na hora. Quando precisar emitir nota oficial, o guia leva direto ao Emissor Nacional gratuito.",
-    cta: "Ver Recibos e Notas",
-    rota: "/notas",
-  },
-  {
-    id: "cnae",
-    sigla: "CNAE",
-    termoClaro: "Código da sua atividade",
-    quandoLabel: "Define o valor do DAS",
-    quandoTone: "neutral",
-    explicacao: `É o código que descreve o que você faz no CNPJ (por exemplo, confeitaria, salão ou manutenção) e define se você paga adicional de ISS (${money(fiscalConfig.adicionalISS)}), ICMS (${money(fiscalConfig.adicionalICMS)}) ou ambos.`,
-    noNorteia:
-      "Você escolhe sua atividade por nome comum em linguagem clara — o sistema ajusta o cálculo do DAS e as dicas de preço automaticamente.",
-    cta: "Ver catálogo de atividades",
-    rota: "/configuracoes",
-  },
-];
+  const SIGLAS_TRADUZIDAS = [
+    {
+      id: "das",
+      sigla: "DAS",
+      termoClaro: "Guia mensal do MEI",
+      quandoLabel: `Vence dia ${fiscalConfig.diaVencimentoDAS}`,
+      quandoTone: "warn",
+      explicacao: `É o boleto único que reúne sua contribuição para aposentadoria e benefícios (INSS de ${PCT_INSS}%) mais o imposto fixo da atividade (${money(fiscalConfig.adicionalISS)} para serviços ou ${money(fiscalConfig.adicionalICMS)} para comércio).`,
+      noNorteia:
+        "Mostra o valor atualizado da sua atividade, copia seu CNPJ em um toque para colar no PGMEI e guarda o comprovante no histórico.",
+      cta: "Abrir Central do DAS",
+      rota: "/das",
+    },
+    {
+      id: "dasn",
+      sigla: "DASN-SIMEI",
+      termoClaro: "Declaração anual de faturamento",
+      quandoLabel: `Até ${PRAZO_DASN}`,
+      quandoTone: "info",
+      explicacao:
+        "É o resumo anual em que você informa à Receita quanto o CNPJ vendeu no ano anterior — mesmo que não tenha havido faturamento em algum mês.",
+      noNorteia:
+        "As receitas registradas no dia a dia já chegam somadas, separando o que foi venda de serviço e comércio para conferir em minutos.",
+      cta: "Ver Declaração Anual",
+      rota: "/declaracao",
+    },
+    {
+      id: "nfse",
+      sigla: "NFS-e",
+      termoClaro: "Nota fiscal de serviço",
+      quandoLabel: "Quando o cliente pedir ou for empresa",
+      quandoTone: "pos",
+      explicacao: fiscalConfig.textos.obrigatoriedadeNFSe,
+      noNorteia:
+        "Para atendimentos do dia a dia, você gera o recibo em PDF na hora. Quando precisar emitir nota oficial, o guia leva direto ao Emissor Nacional gratuito.",
+      cta: "Ver Recibos e Notas",
+      rota: "/notas",
+    },
+    {
+      id: "cnae",
+      sigla: "CNAE",
+      termoClaro: "Código da sua atividade",
+      quandoLabel: "Define o valor do DAS",
+      quandoTone: "neutral",
+      explicacao: `É o código que descreve o que você faz no CNPJ (por exemplo, confeitaria, salão ou manutenção) e define se você paga adicional de ISS (${money(fiscalConfig.adicionalISS)}), ICMS (${money(fiscalConfig.adicionalICMS)}) ou ambos.`,
+      noNorteia:
+        "Você escolhe sua atividade por nome comum em linguagem clara — o sistema ajusta o cálculo do DAS e as dicas de preço automaticamente.",
+      cta: "Ver catálogo de atividades",
+      rota: "/configuracoes",
+    },
+  ];
 
-const REGIMES_DAS = [
-  {
-    id: "servicos",
-    nome: "Serviços",
-    valor: VALOR_INSS + fiscalConfig.adicionalISS,
-    detalhe: `INSS ${PCT_INSS}% (${money(VALOR_INSS)}) + ISS (${money(fiscalConfig.adicionalISS)})`,
-  },
-  {
-    id: "comercio",
-    nome: "Comércio ou Indústria",
-    valor: VALOR_INSS + fiscalConfig.adicionalICMS,
-    detalhe: `INSS ${PCT_INSS}% (${money(VALOR_INSS)}) + ICMS (${money(fiscalConfig.adicionalICMS)})`,
-  },
-  {
-    id: "ambos",
-    nome: "Comércio e Serviços",
-    valor: VALOR_INSS + fiscalConfig.adicionalICMS + fiscalConfig.adicionalISS,
-    detalhe: `INSS ${PCT_INSS}% + ICMS (${money(fiscalConfig.adicionalICMS)}) + ISS (${money(fiscalConfig.adicionalISS)})`,
-  },
-];
+  const REGIMES_DAS = [
+    {
+      id: "servicos",
+      nome: "Serviços",
+      valor: VALOR_INSS + fiscalConfig.adicionalISS,
+      detalhe: `INSS ${PCT_INSS}% (${money(VALOR_INSS)}) + ISS (${money(fiscalConfig.adicionalISS)})`,
+    },
+    {
+      id: "comercio",
+      nome: "Comércio ou Indústria",
+      valor: VALOR_INSS + fiscalConfig.adicionalICMS,
+      detalhe: `INSS ${PCT_INSS}% (${money(VALOR_INSS)}) + ICMS (${money(fiscalConfig.adicionalICMS)})`,
+    },
+    {
+      id: "ambos",
+      nome: "Comércio e Serviços",
+      valor: VALOR_INSS + fiscalConfig.adicionalICMS + fiscalConfig.adicionalISS,
+      detalhe: `INSS ${PCT_INSS}% + ICMS (${money(fiscalConfig.adicionalICMS)}) + ISS (${money(fiscalConfig.adicionalISS)})`,
+    },
+  ];
+
+  const EXEMPLOS_LISTA = Object.entries(EXEMPLOS_PRECO_CERTO).map(([key, item]) => ({
+    key,
+    short: item.nome,
+  }));
+
+  const MISSOES_AMOSTRA = getSampleMissionsForLanding();
+
+  return {
+    PCT_INSS,
+    PCT_ATENCAO,
+    VALOR_INSS,
+    DIA_DASN,
+    MES_DASN,
+    PRAZO_DASN,
+    SIGLAS_TRADUZIDAS,
+    REGIMES_DAS,
+    EXEMPLOS_LISTA,
+    MISSOES_AMOSTRA,
+  };
+}
 
 const MESES_ABERTURA = [
   { mes: 1, nome: "Janeiro" },
@@ -135,13 +157,6 @@ const MESES_ABERTURA = [
   { mes: 10, nome: "Outubro" },
   { mes: 11, nome: "Novembro" },
   { mes: 12, nome: "Dezembro" },
-];
-
-const EXEMPLOS_LISTA = [
-  { key: "A", short: "Bolo de pote" },
-  { key: "B", short: "Corte de cabelo" },
-  { key: "C", short: "Instalação elétrica" },
-  { key: "D", short: "Bolo 1 kg" },
 ];
 
 const MARGENS_LUCRO = [10, 20, 30, 40];
@@ -191,10 +206,10 @@ const BANCADA_TABS = [
   { id: "balcao", label: "Recibo & Extrato", Icon: Receipt },
 ];
 
-const MISSOES_AMOSTRA = getSampleMissionsForLanding();
-
 function getInitialPriceForExample(key, lucro = 20) {
-  const calc = calcularPrecoCerto({ ...EXEMPLOS_PRECO_CERTO[key], lucro });
+  const ex = EXEMPLOS_PRECO_CERTO[key] || Object.values(EXEMPLOS_PRECO_CERTO)[0];
+  if (!ex) return 10;
+  const calc = calcularPrecoCerto({ ...ex, lucro });
   return Math.max(1, Math.floor(calc.precoMinimo * 0.9 * 2) / 2);
 }
 
@@ -246,6 +261,16 @@ export function LandingDetails({
   compassRotation,
   onFooterExpandChange,
 }) {
+  const {
+    PCT_INSS,
+    PCT_ATENCAO,
+    PRAZO_DASN,
+    SIGLAS_TRADUZIDAS,
+    REGIMES_DAS,
+    EXEMPLOS_LISTA,
+    MISSOES_AMOSTRA,
+  } = useMemo(() => buildLandingDetailsCatalogs(), []);
+
   useEffect(() => {
     const root = document.documentElement;
     root.classList.add("landing-mobile-snap");

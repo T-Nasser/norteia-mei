@@ -4,7 +4,7 @@ import { useToast } from './Toast';
 import { buildICS } from '@/lib/ics';
 import { downloadBlob } from '@/lib/download';
 import { vencimentoDAS, composicaoDAS, declaracaoEmFoco } from '@/data/calc';
-import { fiscalConfig as cfg } from '@/data/fiscalConfig';
+import { fiscalConfig as cfg } from '@/data/publicConfig';
 import { MESES, cap, todayISO, yearOf } from '@/lib/dates';
 import { money } from '@/lib/format';
 

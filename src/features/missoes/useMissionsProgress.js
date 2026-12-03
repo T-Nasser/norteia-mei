@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { MISSIONS_CATALOG } from '@/data/missions';
-import { missoesService } from '@/services/api';
+import { MISSIONS_CATALOG } from '@/data/publicConfig';
+import { missoesService, preferenciasService } from '@/services/api';
 import { useStore } from '@/data/store';
 
 const ESTADO_INICIAL_MISSOES = {
@@ -45,45 +45,57 @@ export function useMissionsProgress() {
     };
   }, [autenticado, sessao?.email]);
 
-  const salvarNoServidor = useCallback(async (proximoEstado) => {
-    setEstado(proximoEstado);
-    try {
-      const salvo = await missoesService.salvar(proximoEstado);
-      if (salvo) setEstado(salvo);
-      return salvo || proximoEstado;
-    } catch {
-      return proximoEstado;
-    }
-  }, []);
-
-  const acceptWelcome = useCallback(() => {
+  const acceptWelcome = useCallback(async () => {
+    const now = new Date().toISOString();
     const proximo = {
       ...estado,
       preferences: {
         ...estado.preferences,
         welcomeSeen: true,
         welcomeChoice: 'accepted',
-        welcomeRespondedAt: new Date().toISOString(),
+        welcomeRespondedAt: now,
       },
     };
-    return salvarNoServidor(proximo);
-  }, [estado, salvarNoServidor]);
+    setEstado(proximo);
+    try {
+      await preferenciasService.salvar({
+        missoesBoasVindasVistas: true,
+        missoesEscolha: 'ACCEPTED',
+        missoesRespondidaEm: now,
+      });
+    } catch {
+      // Mantem estado local em tela caso a rede oscile
+    }
+    return proximo;
+  }, [estado]);
 
-  const declineWelcome = useCallback(() => {
+  const declineWelcome = useCallback(async () => {
+    const now = new Date().toISOString();
     const proximo = {
       ...estado,
       preferences: {
         ...estado.preferences,
         welcomeSeen: true,
         welcomeChoice: 'declined',
-        welcomeRespondedAt: new Date().toISOString(),
+        welcomeRespondedAt: now,
         discoveryCalloutSeen: false,
       },
     };
-    return salvarNoServidor(proximo);
-  }, [estado, salvarNoServidor]);
+    setEstado(proximo);
+    try {
+      await preferenciasService.salvar({
+        missoesBoasVindasVistas: true,
+        missoesEscolha: 'DECLINED',
+        missoesRespondidaEm: now,
+        missoesDescobertaVista: false,
+      });
+    } catch {
+      // Mantem estado local em tela caso a rede oscile
+    }
+    return proximo;
+  }, [estado]);
 
-  const markDiscoveryCalloutSeen = useCallback(() => {
+  const markDiscoveryCalloutSeen = useCallback(async () => {
     const proximo = {
       ...estado,
       preferences: {
@@ -91,25 +103,42 @@ export function useMissionsProgress() {
         discoveryCalloutSeen: true,
       },
     };
-    return salvarNoServidor(proximo);
-  }, [estado, salvarNoServidor]);
+    setEstado(proximo);
+    try {
+      await preferenciasService.salvar({
+        missoesDescobertaVista: true,
+      });
+    } catch {
+      // Mantem estado local em tela caso a rede oscile
+    }
+    return proximo;
+  }, [estado]);
 
   const markCelebrated = useCallback(
-    (total) => {
+    async (total) => {
+      const totalNum = Number(total) || 0;
       const proximo = {
         ...estado,
         preferences: {
           ...estado.preferences,
-          celebratedTotal: Number(total) || 0,
+          celebratedTotal: totalNum,
         },
       };
-      return salvarNoServidor(proximo);
+      setEstado(proximo);
+      try {
+        await preferenciasService.salvar({
+          missoesCelebradoTotal: totalNum,
+        });
+      } catch {
+        // Mantem estado local em tela caso a rede oscile
+      }
+      return proximo;
     },
-    [estado, salvarNoServidor],
+    [estado],
   );
 
   const recordMissionStep = useCallback(
-    (missaoId, stepIndex, totalSteps) => {
+    async (missaoId, stepIndex, totalSteps) => {
       const anterior = estado.missions?.[missaoId] || {
         status: 'not_started',
         lastStep: 0,
@@ -125,6 +154,7 @@ export function useMissionsProgress() {
               lastStep: Math.max(anterior.lastStep || 0, stepIndex + 1),
               totalSteps,
             };
+      const nextStatus = String(nextPatch.status || anterior.status || 'in_progress');
       const proximo = {
         ...estado,
         missions: {
@@ -136,18 +166,31 @@ export function useMissionsProgress() {
           },
         },
       };
-      return salvarNoServidor(proximo);
+      setEstado(proximo);
+      try {
+        await missoesService.salvar({
+          tipo: 'missao',
+          codigo: missaoId,
+          status: nextStatus.toUpperCase(),
+          ultimoPasso: nextPatch.lastStep,
+          totalConcluidas: Number(anterior.completedCount || 0),
+        });
+      } catch {
+        // Mantem progresso otimista em tela
+      }
+      return proximo;
     },
-    [estado, salvarNoServidor],
+    [estado],
   );
 
   const completeMission = useCallback(
-    (missaoId, totalSteps) => {
+    async (missaoId, totalSteps) => {
       const anterior = estado.missions?.[missaoId] || {
         completedCount: 0,
         completedAt: null,
       };
       const countAtual = Number(anterior.completedCount || 0);
+      const nextCount = countAtual + 1;
       const now = new Date().toISOString();
       const proximo = {
         ...estado,
@@ -158,15 +201,27 @@ export function useMissionsProgress() {
             status: 'completed',
             lastStep: totalSteps,
             totalSteps,
-            completedCount: countAtual + 1,
+            completedCount: nextCount,
             completedAt: anterior.completedAt || now,
             updatedAt: now,
           },
         },
       };
-      return salvarNoServidor(proximo);
+      setEstado(proximo);
+      try {
+        await missoesService.salvar({
+          tipo: 'missao',
+          codigo: missaoId,
+          status: 'COMPLETED',
+          ultimoPasso: totalSteps,
+          totalConcluidas: nextCount,
+        });
+      } catch {
+        // Mantem progresso otimista em tela
+      }
+      return proximo;
     },
-    [estado, salvarNoServidor],
+    [estado],
   );
 
   const resumo = useMemo(() => {

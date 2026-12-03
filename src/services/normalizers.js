@@ -46,18 +46,38 @@ export function extractList(payload, keys = ['items', 'registros', 'lista', 'dat
   return [];
 }
 
+const catalogMaps = {
+  categoriasById: {},
+  origensById: {},
+  formasById: {},
+  profissoesById: {},
+};
+
+export function registerCatalogMaps(partial = {}) {
+  if (!partial || typeof partial !== 'object') return;
+  for (const key of ['categoriasById', 'origensById', 'formasById', 'profissoesById']) {
+    if (partial[key] && typeof partial[key] === 'object') {
+      catalogMaps[key] = { ...catalogMaps[key], ...partial[key] };
+    }
+  }
+}
+
 function normOrigem(raw) {
-  const s = String(raw || 'nao_sei').trim().toLowerCase();
+  const mapped = raw !== undefined && raw !== null ? catalogMaps.origensById[String(raw)] : null;
+  const s = String(mapped ?? raw ?? 'nao_sei').trim().toLowerCase();
   if (s === 'cnpj' || s === '1') return 'cnpj';
   if (s === 'pessoal' || s === '2') return 'pessoal';
   return 'nao_sei';
 }
 
 function normFormaPagamentoReceita(raw) {
-  const s = String(raw || 'PIX').trim().toUpperCase();
-  if (s === 'DINHEIRO') return 'Dinheiro';
-  if (s === 'CREDITO' || s === 'CRÉDITO') return 'Crédito';
-  if (s === 'DEBITO' || s === 'DÉBITO') return 'Débito';
+  const rawStr = raw !== undefined && raw !== null ? String(raw).trim() : '';
+  const mapped = rawStr ? catalogMaps.formasById[rawStr] : null;
+  if (mapped && ['PIX', 'Dinheiro', 'Crédito', 'Débito'].includes(mapped)) return mapped;
+  const s = String(mapped ?? raw ?? 'PIX').trim().toUpperCase();
+  if (s === 'DINHEIRO' || s === '2') return 'Dinheiro';
+  if (s === 'CREDITO' || s === 'CRÉDITO' || s === '3') return 'Crédito';
+  if (s === 'DEBITO' || s === 'DÉBITO' || s === '4') return 'Débito';
   return 'PIX';
 }
 
@@ -93,7 +113,11 @@ export function normalizarEmpresaApi(raw) {
   if (!raw || typeof raw !== 'object') return null;
 
   const secRaw =
-    raw.atividadesSecundarias ?? raw.atividades_secundarias ?? raw.cnaesSecundarios ?? raw.cnaes_secundarios;
+    raw.atividadesSecundarias ??
+    raw.atividades_secundarias ??
+    raw.ATIVIDADES_SECUNDARIAS ??
+    raw.cnaesSecundarios ??
+    raw.cnaes_secundarios;
   const atividadesSecundarias = Array.isArray(secRaw)
     ? secRaw.map((item) => (typeof item === 'object' ? item.codigo ?? item.CODIGO ?? item.id : String(item))).filter(Boolean)
     : [];
@@ -104,13 +128,28 @@ export function normalizarEmpresaApi(raw) {
     razaoSocial: raw.razaoSocial ?? raw.razao_social ?? raw.RAZAO_SOCIAL ?? '',
     nomeFantasia: raw.nomeFantasia ?? raw.nome_fantasia ?? raw.NOME_FANTASIA ?? '',
     atividade:
-      raw.atividade ?? raw.cnaePrincipal ?? raw.cnae_codigo ?? raw.CNAE_CODIGO ?? raw.CODIGO ?? 'servicos',
+      raw.atividade ??
+      raw.ATIVIDADE ??
+      raw.atividadeCodigo ??
+      raw.ATIVIDADE_CODIGO ??
+      raw.cnaePrincipal ??
+      raw.cnae_codigo ??
+      raw.CNAE_CODIGO ??
+      raw.CODIGO ??
+      'servicos',
     atividadesSecundarias,
     dataAbertura: toStr(raw.dataAbertura ?? raw.data_abertura ?? raw.DATA_ABERTURA ?? '').slice(0, 10),
     inicioAcompanhamento: toStr(
       raw.inicioAcompanhamento ?? raw.inicio_acompanhamento ?? raw.INICIO_ACOMPANHAMENTO ?? '',
     ).slice(0, 7),
-    nome: raw.nome ?? raw.nomeContato ?? raw.nome_contato ?? raw.NOME_CONTATO ?? '',
+    nome:
+      raw.nome ??
+      raw.nomeExibicao ??
+      raw.NOME_EXIBICAO ??
+      raw.nomeContato ??
+      raw.nome_contato ??
+      raw.NOME_CONTATO ??
+      '',
     email: raw.email ?? raw.emailContato ?? raw.email_contato ?? raw.EMAIL_CONTATO ?? '',
     cidade: raw.cidade ?? raw.CIDADE ?? '',
     receitaForaNorteia: toNum(
@@ -241,8 +280,9 @@ export function normalizarServicoApi(raw) {
 export function normalizarReceitaApi(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const cli = raw.clienteId ?? raw.idCliente ?? raw.ID_CLIENTE;
-  const nota = raw.notaId ?? raw.idNotaFiscal ?? raw.ID_NOTA_FISCAL;
-  const rec = raw.reciboId ?? raw.idRecibo ?? raw.ID_RECIBO;
+  const nota =
+    raw.notaId ?? raw.idNotaFiscal ?? raw.ID_NOTA_FISCAL ?? raw.NOTAS_FISCAIS_IDS?.[0] ?? raw.notasFiscaisIds?.[0];
+  const rec = raw.reciboId ?? raw.idRecibo ?? raw.ID_RECIBO ?? raw.RECIBOS_IDS?.[0] ?? raw.recibosIds?.[0];
   return {
     id: toStr(raw.id ?? raw.ID_RECEITA ?? raw.codigoExterno ?? raw.CODIGO_EXTERNO),
     codigoExterno: toStr(raw.codigoExterno ?? raw.CODIGO_EXTERNO ?? ''),
@@ -253,7 +293,12 @@ export function normalizarReceitaApi(raw) {
     situacao: normSituacaoReceita(raw.situacao ?? raw.SITUACAO),
     origem: normOrigem(raw.origem ?? raw.origemCodigo ?? raw.ORIGEM_CODIGO ?? raw.ID_ORIGEM_CONTA),
     formaPagamento: normFormaPagamentoReceita(
-      raw.formaPagamento ?? raw.forma_pagamento ?? raw.FORMA_PAGAMENTO ?? raw.FORMA_PAGAMENTO_CODIGO,
+      raw.formaPagamento ??
+        raw.forma_pagamento ??
+        raw.FORMA_PAGAMENTO ??
+        raw.FORMA_PAGAMENTO_CODIGO ??
+        raw.idFormaPagamento ??
+        raw.ID_FORMA_PAGAMENTO,
     ),
     notaId: nota !== undefined && nota !== null && nota !== '' ? toStr(nota) : null,
     reciboId: rec !== undefined && rec !== null && rec !== '' ? toStr(rec) : null,
@@ -265,13 +310,14 @@ export function normalizarReceitaApi(raw) {
 
 export function normalizarDespesaApi(raw) {
   if (!raw || typeof raw !== 'object') return null;
+  const catPorId = catalogMaps.categoriasById[String(raw.idCategoriaDespesa ?? raw.ID_CATEGORIA_DESPESA ?? '')];
   return {
     id: toStr(raw.id ?? raw.ID_DESPESA ?? raw.codigoExterno ?? raw.CODIGO_EXTERNO),
     codigoExterno: toStr(raw.codigoExterno ?? raw.CODIGO_EXTERNO ?? ''),
     data: toStr(raw.data ?? raw.dataLancamento ?? raw.data_lancamento ?? raw.DATA_LANCAMENTO ?? '').slice(0, 10),
     valor: toNum(raw.valor ?? raw.VALOR, 0),
     descricao: toStr(raw.descricao ?? raw.DESCRICAO ?? ''),
-    categoria: toStr(raw.categoria ?? raw.CATEGORIA ?? raw.categoriaNome ?? raw.CATEGORIA_NOME ?? 'Outros'),
+    categoria: toStr(raw.categoria ?? raw.CATEGORIA ?? raw.categoriaNome ?? raw.CATEGORIA_NOME ?? catPorId ?? 'Outros'),
     situacao: normSituacaoDespesa(raw.situacao ?? raw.SITUACAO),
     origem: normOrigem(raw.origem ?? raw.origemCodigo ?? raw.ORIGEM_CODIGO ?? raw.ID_ORIGEM_CONTA),
     comprovanteId: raw.comprovanteId ?? raw.comprovante_nome ?? raw.COMPROVANTE_NOME ?? null,
@@ -291,7 +337,7 @@ export function normalizarReciboApi(raw) {
     raw.assinaturaCanvas ?? raw.assinaturaVetor ?? raw.assinatura_vetor ?? raw.ASSINATURA_VETOR ?? raw.assinatura?.vetor ?? '',
   );
   const usaDesenhada = assTipoRaw === 'desenhada' && Boolean(vetor);
-  const enviosRaw = raw.historicoEnvios ?? raw.historico_envios ?? raw.envios ?? [];
+  const enviosRaw = raw.historicoEnvios ?? raw.historico_envios ?? raw.envios ?? raw.ENVIOS ?? [];
   const historicoEnvios = Array.isArray(enviosRaw)
     ? enviosRaw.map((e) => ({
         canal: toStr(e.canal ?? e.CANAL ?? 'whatsapp').toLowerCase(),
@@ -301,7 +347,7 @@ export function normalizarReciboApi(raw) {
     : [];
 
   const cli = raw.clienteId ?? raw.idCliente ?? raw.ID_CLIENTE;
-  const rec = raw.receitaId ?? raw.idReceita ?? raw.ID_RECEITA;
+  const rec = raw.receitaId ?? raw.idReceita ?? raw.ID_RECEITA ?? raw.RECEITAS_IDS?.[0] ?? raw.receitasIds?.[0];
 
   return {
     id: toStr(raw.id ?? raw.ID_RECIBO ?? raw.codigoExterno ?? raw.CODIGO_EXTERNO),
@@ -350,7 +396,7 @@ export function normalizarReciboApi(raw) {
 export function normalizarNotaApi(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const cli = raw.clienteId ?? raw.idCliente ?? raw.ID_CLIENTE;
-  const rec = raw.receitaId ?? raw.idReceita ?? raw.ID_RECEITA;
+  const rec = raw.receitaId ?? raw.idReceita ?? raw.ID_RECEITA ?? raw.RECEITAS_IDS?.[0] ?? raw.receitasIds?.[0];
   const origemReg = String(raw.origemRegistro ?? raw.origem_registro ?? raw.ORIGEM_REGISTRO ?? 'importada')
     .trim()
     .toLowerCase();
@@ -374,15 +420,20 @@ export function normalizarNotaApi(raw) {
 
 export function normalizarImportacaoApi(raw) {
   if (!raw || typeof raw !== 'object') return null;
+  const ids = Array.isArray(raw.ids)
+    ? raw.ids.map((v) => String(v))
+    : [...(raw.RECEITAS_IDS ?? raw.receitasIds ?? []), ...(raw.DESPESAS_IDS ?? raw.despesasIds ?? [])].map((v) =>
+        String(v),
+      );
   return {
     id: toStr(raw.id ?? raw.ID_IMPORTACAO_ARQUIVO ?? raw.codigoExterno ?? raw.CODIGO_EXTERNO),
     tipo: String(raw.tipo ?? raw.TIPO ?? 'extrato').trim().toLowerCase(),
     data: toStr(raw.data ?? raw.dataImportacao ?? raw.DATA_IMPORTACAO ?? '').slice(0, 10),
     banco: toStr(raw.banco ?? raw.BANCO ?? ''),
     conta: normOrigem(raw.conta ?? raw.origem ?? raw.ID_ORIGEM_CONTA),
-    entradas: toNum(raw.entradas ?? raw.totalEntradas ?? raw.TOTAL_ENTRADAS, 0),
-    saidas: toNum(raw.saidas ?? raw.totalSaidas ?? raw.TOTAL_SAIDAS, 0),
-    ids: Array.isArray(raw.ids) ? raw.ids : [],
+    entradas: toNum(raw.entradas ?? raw.totalEntradas ?? raw.TOTAL_ENTRADAS ?? raw.qtdEntradas ?? raw.QTD_ENTRADAS, 0),
+    saidas: toNum(raw.saidas ?? raw.totalSaidas ?? raw.TOTAL_SAIDAS ?? raw.qtdSaidas ?? raw.QTD_SAIDAS, 0),
+    ids,
     isExemplo: toBool(raw.isExemplo ?? raw.is_exemplo ?? raw.IS_EXEMPLO, false),
   };
 }
@@ -460,12 +511,16 @@ export function normalizarPrecoApi(raw) {
     ganhoPorHora: toNum(raw.ganhoPorHora ?? raw.ganho_por_hora ?? raw.GANHO_POR_HORA, 0),
   };
 
+  const profPorId = catalogMaps.profissoesById[String(raw.idProfissaoPrecoCerto ?? raw.ID_PROFISSAO_PRECO_CERTO ?? '')];
+
   return {
     id: toStr(raw.id ?? raw.ID_PRECO ?? raw.codigoExterno ?? raw.CODIGO_EXTERNO),
     codigoExterno: toStr(raw.codigoExterno ?? raw.CODIGO_EXTERNO ?? ''),
     nome: toStr(raw.nome ?? raw.NOME ?? ''),
     tipo: String(raw.tipo ?? raw.TIPO ?? 'produto').trim().toLowerCase() === 'servico' ? 'servico' : 'produto',
-    profissao: toStr(raw.profissao ?? raw.profissaoCodigo ?? raw.PROFISSAO_CODIGO ?? raw.ID_PROFISSAO_PRECO_CERTO ?? 'outra'),
+    profissao: toStr(
+      raw.profissao ?? raw.profissaoCodigo ?? raw.PROFISSAO_CODIGO ?? profPorId ?? raw.ID_PROFISSAO_PRECO_CERTO ?? 'outra',
+    ),
     semMaterial: toBool(raw.semMaterial ?? raw.sem_material ?? raw.SEM_MATERIAL, false),
     itensMaterial,
     rendimento: toNum(raw.rendimento ?? raw.RENDIMENTO, 1),
@@ -473,7 +528,7 @@ export function normalizarPrecoApi(raw) {
     minutos: toNum(raw.minutos ?? raw.MINUTOS, 0),
     valorHora: toNum(raw.valorHora ?? raw.valor_hora ?? raw.VALOR_HORA, 0),
     ajusteEsforco: toNum(raw.ajusteEsforco ?? raw.ajuste_esforco ?? raw.AJUSTE_ESFORCO, 0),
-    esforcoOpcao: toStr(raw.esforcoOpcao ?? raw.esforco_opcao ?? raw.ESFORCO_OPCAO ?? 'normal'),
+    esforcoOpcao: toStr(raw.esforcoOpcao ?? raw.esforco_opcao ?? raw.ESFORCO_OPCAO ?? 'normal').toLowerCase(),
     taxas: toNum(raw.taxas ?? raw.TAXAS, 0),
     taxaFixa: toNum(raw.taxaFixa ?? raw.taxa_fixa ?? raw.TAXA_FIXA, 0),
     lucro: toNum(raw.lucro ?? raw.LUCRO, 20),
@@ -501,10 +556,84 @@ export function normalizarLeadApi(raw) {
   };
 }
 
-export function normalizarPreferenciasApi(payload) {
+export function normalizarPreferenciasApi(payload, missoesProgressPayload = null) {
   const root = unwrapPayload(payload);
+  const missRoot = missoesProgressPayload ? unwrapPayload(missoesProgressPayload) : root;
   const prefsRaw = root.preferencias ?? root.PREFERENCIAS ?? root;
   const avisosRaw = prefsRaw.avisos ?? {};
+
+  let mapasCsv = root.mapasCsv && typeof root.mapasCsv === 'object' ? root.mapasCsv : {};
+  const mapasTextoRaw = prefsRaw.mapasCsvTexto ?? prefsRaw.MAPAS_CSV_TEXTO;
+  if (!Object.keys(mapasCsv).length && typeof mapasTextoRaw === 'string' && mapasTextoRaw.trim()) {
+    try {
+      const parsed = JSON.parse(mapasTextoRaw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        mapasCsv = parsed;
+      }
+    } catch {
+      // Ignora JSON invalido
+    }
+  }
+
+  let orientacoes = root.orientacoes && typeof root.orientacoes === 'object' ? { ...root.orientacoes } : {};
+  let notificacoesLidas = Array.isArray(root.notificacoesLidas ?? root.notificacoes_lidas)
+    ? [...(root.notificacoesLidas ?? root.notificacoes_lidas)]
+    : [];
+  let proximosPassosDispensados = Array.isArray(root.proximosPassosDispensados ?? root.proximos_passos_dispensados)
+    ? [...(root.proximosPassosDispensados ?? root.proximos_passos_dispensados)]
+    : [];
+
+  const interacoesRaw = missRoot.interacoes_orientacao ?? missRoot.interacoesOrientacao;
+  if (Array.isArray(interacoesRaw) && interacoesRaw.length) {
+    const vistos = new Set();
+    const lidasSet = new Set(notificacoesLidas);
+    const dispensadosSet = new Set(proximosPassosDispensados);
+    for (const row of interacoesRaw) {
+      const tipo = toStr(row.tipoRegistro ?? row.TIPO_REGISTRO ?? 'ORIENTACAO').toUpperCase();
+      const chave = toStr(row.chaveItem ?? row.CHAVE_ITEM);
+      const val = toStr(row.valor ?? row.VALOR ?? '1');
+      if (!chave) continue;
+      const dedupKey = `${tipo}::${chave}`;
+      if (vistos.has(dedupKey)) continue;
+      vistos.add(dedupKey);
+
+      if (tipo === 'ORIENTACAO') {
+        orientacoes[chave] = val;
+      } else if (tipo === 'NOTIFICACAO_LIDA') {
+        if (toBool(val, true)) lidasSet.add(chave);
+      } else if (tipo === 'PASSO_DISPENSADO') {
+        if (toBool(val, true)) dispensadosSet.add(chave);
+        else dispensadosSet.delete(chave);
+      }
+    }
+    notificacoesLidas = Array.from(lidasSet);
+    proximosPassosDispensados = Array.from(dispensadosSet);
+  }
+
+  let checklist = root.checklist && typeof root.checklist === 'object' ? { ...root.checklist } : {};
+  const checklistMensalRaw = missRoot.checklist_mensal ?? missRoot.checklistMensal;
+  const compMensal = toStr(missRoot.competencia ?? '');
+  if (Array.isArray(checklistMensalRaw) && checklistMensalRaw.length && compMensal) {
+    const bucket = { ...(checklist[compMensal] || {}) };
+    for (const item of checklistMensalRaw) {
+      const cod = toStr(item.codigo ?? item.CODIGO ?? item.id);
+      if (cod) {
+        bucket[cod] = toBool(item.concluido ?? item.CONCLUIDO, false);
+      }
+    }
+    checklist[compMensal] = bucket;
+  }
+
+  let transicaoChecklist = Array.isArray(root.transicaoMe?.checklist) ? root.transicaoMe.checklist : null;
+  const passosMeRaw = missRoot.passos_transicao_me ?? missRoot.passosTransicaoMe;
+  if (!transicaoChecklist && Array.isArray(passosMeRaw) && passosMeRaw.length) {
+    transicaoChecklist = passosMeRaw.map((p) => ({
+      id: toStr(p.codigo ?? p.CODIGO ?? p.id),
+      completed: toBool(p.concluido ?? p.CONCLUIDO, false),
+      updatedAt: p.atualizadoEm ?? p.ATUALIZADO_EM ?? null,
+    }));
+  }
+
   return {
     preferencias: {
       avisos: {
@@ -516,28 +645,30 @@ export function normalizarPreferenciasApi(payload) {
       calendarioBaixadoEm: prefsRaw.calendarioBaixadoEm ?? prefsRaw.CALENDARIO_BAIXADO_EM ?? null,
       jaSalvouPrecoCerto: toBool(prefsRaw.jaSalvouPrecoCerto ?? prefsRaw.JA_SALVOU_PRECO_CERTO, false),
     },
-    orientacoes: root.orientacoes && typeof root.orientacoes === 'object' ? root.orientacoes : {},
-    checklist: root.checklist && typeof root.checklist === 'object' ? root.checklist : {},
-    notificacoesLidas: Array.isArray(root.notificacoesLidas ?? root.notificacoes_lidas)
-      ? root.notificacoesLidas ?? root.notificacoes_lidas
-      : [],
-    proximosPassosDispensados: Array.isArray(root.proximosPassosDispensados ?? root.proximos_passos_dispensados)
-      ? root.proximosPassosDispensados ?? root.proximos_passos_dispensados
-      : [],
-    mapasCsv: root.mapasCsv && typeof root.mapasCsv === 'object' ? root.mapasCsv : {},
-    transicaoMe: root.transicaoMe && typeof root.transicaoMe === 'object'
-      ? {
-          manualUnlock: toBool(root.transicaoMe.manualUnlock, false),
-          checklist: Array.isArray(root.transicaoMe.checklist) ? root.transicaoMe.checklist : null,
-        }
-      : { manualUnlock: false, checklist: null },
+    orientacoes,
+    checklist,
+    notificacoesLidas,
+    proximosPassosDispensados,
+    mapasCsv,
+    transicaoMe: {
+      manualUnlock: toBool(
+        root.transicaoMe?.manualUnlock ??
+          prefsRaw.transicaoMeDesbloqueioManual ??
+          prefsRaw.TRANSICAO_ME_DESBLOQUEIO_MANUAL,
+        false,
+      ),
+      checklist: transicaoChecklist,
+    },
   };
 }
 
 export function normalizarMissoesApi(payload) {
   const root = unwrapPayload(payload);
-  const prefs = root.preferences && typeof root.preferences === 'object' ? root.preferences : {};
-  const missionsRaw = root.missions ?? root.progresso ?? root.MISSOES ?? {};
+  const prefs =
+    root.preferences && typeof root.preferences === 'object'
+      ? root.preferences
+      : root.preferencias_missoes ?? root.preferenciasMissoes ?? root.PREFERENCIAS_MISSOES ?? {};
+  const missionsRaw = root.missions ?? root.missoes ?? root.progresso ?? root.MISSOES ?? {};
   const missions = {};
 
   if (Array.isArray(missionsRaw)) {
@@ -569,16 +700,45 @@ export function normalizarMissoesApi(payload) {
   return {
     version: 1,
     preferences: {
-      welcomeSeen: toBool(prefs.welcomeSeen ?? root.welcomeSeen ?? root.MISSOES_WELCOME_SEEN, false),
-      welcomeChoice: toStr(
-        prefs.welcomeChoice ?? root.welcomeChoice ?? root.MISSOES_WELCOME_CHOICE ?? 'pending',
-      ).toLowerCase(),
-      welcomeRespondedAt: prefs.welcomeRespondedAt ?? root.welcomeRespondedAt ?? root.MISSOES_RESPONDIDO_EM ?? null,
-      discoveryCalloutSeen: toBool(
-        prefs.discoveryCalloutSeen ?? root.discoveryCalloutSeen ?? root.MISSOES_DISCOVERY_SEEN,
+      welcomeSeen: toBool(
+        prefs.welcomeSeen ??
+          prefs.missoesBoasVindasVistas ??
+          prefs.MISSOES_BOAS_VINDAS_VISTAS ??
+          root.welcomeSeen ??
+          root.MISSOES_WELCOME_SEEN,
         false,
       ),
-      celebratedTotal: toNum(prefs.celebratedTotal ?? root.celebratedTotal ?? root.MISSOES_CELEBRATED_TOTAL, 0),
+      welcomeChoice: toStr(
+        prefs.welcomeChoice ??
+          prefs.missoesEscolha ??
+          prefs.MISSOES_ESCOLHA ??
+          root.welcomeChoice ??
+          root.MISSOES_WELCOME_CHOICE ??
+          'pending',
+      ).toLowerCase(),
+      welcomeRespondedAt:
+        prefs.welcomeRespondedAt ??
+        prefs.missoesRespondidaEm ??
+        prefs.MISSOES_RESPONDIDA_EM ??
+        root.welcomeRespondedAt ??
+        root.MISSOES_RESPONDIDO_EM ??
+        null,
+      discoveryCalloutSeen: toBool(
+        prefs.discoveryCalloutSeen ??
+          prefs.missoesDescobertaVista ??
+          prefs.MISSOES_DESCOBERTA_VISTA ??
+          root.discoveryCalloutSeen ??
+          root.MISSOES_DISCOVERY_SEEN,
+        false,
+      ),
+      celebratedTotal: toNum(
+        prefs.celebratedTotal ??
+          prefs.missoesCelebradoTotal ??
+          prefs.MISSOES_CELEBRADO_TOTAL ??
+          root.celebratedTotal ??
+          root.MISSOES_CELEBRATED_TOTAL,
+        0,
+      ),
     },
     missions,
   };

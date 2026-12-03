@@ -11,8 +11,7 @@ import { useToast } from '@/components/Toast';
 import { maskCNPJ, isValidCNPJ } from '@/lib/cnpj';
 import { onlyDigits } from '@/lib/format';
 import { todayISO } from '@/lib/dates';
-import { ATIVIDADES } from '@/data/fiscalConfig';
-import { DEMO_COMPANY } from '@/data/mock';
+import { ATIVIDADES } from '@/data/publicConfig';
 import { ease, dur } from '@/lib/motion';
 import {
   consumePostLoginRedirect,
@@ -221,7 +220,7 @@ export function AuthPage() {
     e.preventDefault();
     if (buscandoCnpj) return;
     if (!isValidCNPJ(cnpj)) {
-      setErros({ cnpj: 'CNPJ inválido. Confira os 14 números ou preencha um CNPJ de exemplo abaixo.' });
+      setErros({ cnpj: 'CNPJ inválido. Confira os 14 números informados.' });
       return;
     }
     setErros({});
@@ -230,25 +229,14 @@ export function AuthPage() {
     setBuscandoCnpj(false);
 
     const digits = onlyDigits(cnpj);
-    const isDemoCnpj = digits === onlyDigits(DEMO_COMPANY.cnpj);
 
     if (digits !== ultimoCnpjConsultado) {
-      if (isDemoCnpj) {
-        setAvisoManualCnpj(false);
-        setRazaoSocial(DEMO_COMPANY.razaoSocial);
-        setNomeFantasia(DEMO_COMPANY.nomeFantasia);
-        setAtividade(DEMO_COMPANY.atividade || 'servicos');
-        setDataAbertura(DEMO_COMPANY.dataAbertura);
-        setNome(DEMO_COMPANY.nome);
-        setModoEscolhido('exemplo');
-      } else {
-        setAvisoManualCnpj(true);
-        setRazaoSocial('');
-        setNomeFantasia('');
-        setDataAbertura('');
-        setNome('');
-        setModoEscolhido('real');
-      }
+      setAvisoManualCnpj(true);
+      setRazaoSocial('');
+      setNomeFantasia('');
+      setDataAbertura('');
+      setNome('');
+      setModoEscolhido('real');
       setUltimoCnpjConsultado(digits);
     }
     setPasso(2);
@@ -838,20 +826,6 @@ export function AuthPage() {
                       aria-describedby="onb-cnpj-feedback"
                     />
                   </Field>
-
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-aux text-ink3">
-                    <span>Não está com o CNPJ em mãos?</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCnpj(maskCNPJ(DEMO_COMPANY.cnpj));
-                        setErros({});
-                      }}
-                      className="btn btn-link text-aux min-h-[36px] px-1 -mx-1 inline-flex items-center self-start sm:self-auto"
-                    >
-                      Preencher CNPJ de exemplo válido
-                    </button>
-                  </div>
 
                   <div className="flex justify-end pt-2">
                     <button type="submit" disabled={buscandoCnpj} className="btn btn-primary w-full sm:w-auto">

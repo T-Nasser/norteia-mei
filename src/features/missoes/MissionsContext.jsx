@@ -9,7 +9,8 @@ import {
 } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useReducedMotion } from 'framer-motion';
-import { MISSIONS_CATALOG, buildMissionSteps, getMissionById } from '@/data/missions';
+import { MISSIONS_CATALOG } from '@/data/publicConfig';
+import { buildMissionSteps, getMissionById } from './missionSteps';
 import { useStore } from '@/data/store';
 import { useToast } from '@/components/Toast';
 import { useMissionsProgress } from './useMissionsProgress';

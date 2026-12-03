@@ -4,7 +4,7 @@ import { Drawer, Field } from './ui';
 import { useUI } from './UIContext';
 import { useStore } from '@/data/store';
 import { useToast } from './Toast';
-import { CATEGORIAS_DESPESA, FORMAS_PAGAMENTO_RECEITA, ORIGENS, fiscalConfig as cfg } from '@/data/fiscalConfig';
+import { CATEGORIAS_DESPESA, FORMAS_PAGAMENTO_RECEITA, ORIGENS, fiscalConfig as cfg } from '@/data/publicConfig';
 import { repository } from '@/data/repository';
 import { maskMoneyInput, moneyInputFromNumber, parseBRNumber, uid } from '@/lib/format';
 import { todayISO } from '@/lib/dates';

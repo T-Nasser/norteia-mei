@@ -109,6 +109,9 @@ export const authService = {
       }
       if (sessao.empresa) {
         sessao.empresa = await decifrarItem('empresa', sessao.empresa);
+        if (!sessao.nome && sessao.empresa?.nome) {
+          sessao.nome = sessao.empresa.nome;
+        }
       }
       return sessao;
     } catch (err) {
@@ -147,11 +150,28 @@ export const authService = {
     });
 
     if (sessao.kdfSalt && sessao.chaveDadosCifrada && !isCofreAtivo()) {
-      await desbloquearCofreUsuario(senha, sessao.kdfSalt, sessao.chaveDadosCifrada).catch(() => null);
+      const cofreDesbloqueado = await desbloquearCofreUsuario(
+        senha,
+        sessao.kdfSalt,
+        sessao.chaveDadosCifrada,
+      ).catch(() => null);
+      if (cofreDesbloqueado?.dekSessaoB64) {
+        await apiRequest('/auth/index.php?action=vault-key', {
+          method: 'POST',
+          body: {
+            action: 'vault-key',
+            dekSessaoB64: cofreDesbloqueado.dekSessaoB64,
+          },
+          suppressUnauthorizedEvent: true,
+        }).catch(() => null);
+      }
     }
 
     if (sessao.empresa) {
       sessao.empresa = await decifrarItem('empresa', sessao.empresa);
+      if (!sessao.nome && sessao.empresa?.nome) {
+        sessao.nome = sessao.empresa.nome;
+      }
     }
 
     return {
@@ -219,6 +239,7 @@ export const onboardingService = {
       method: 'POST',
       body: {
         ...empresaPayload,
+        nomeExibicao: String(empresaLimpa.nome || '').trim(),
         cnpjHashBusca,
         usarDadosExemplo,
         escolhaInicial: usarDadosExemplo ? 'exemplo' : 'real',
@@ -300,6 +321,7 @@ export const empresasService = {
       method: 'PUT',
       body: {
         ...payload,
+        nomeExibicao: String(limpa.nome || '').trim(),
         cnpjHashBusca,
       },
     });
@@ -451,10 +473,17 @@ export const importacoesService = {
     return extractList(res, ['importacoes', 'items', 'registros', 'data']).map(normalizarImportacaoApi).filter(Boolean);
   },
 
-  async importar({ itens, conta, banco }) {
+  async importar({ itens, conta, banco, tipo }) {
     const res = await apiRequest('/importacoes/index.php', {
       method: 'POST',
-      body: { itens, conta, banco },
+      body: {
+        lancamentos: itens,
+        itens,
+        conta,
+        origem: conta,
+        banco,
+        tipo: tipo || 'CSV',
+      },
     });
     const root = unwrapPayload(res);
     return {
@@ -604,7 +633,7 @@ export const dasService = {
 
   async marcarPago(competencia, info = {}) {
     const res = await apiRequest('/das/index.php', {
-      method: 'PUT',
+      method: 'POST',
       body: {
         competencia,
         dataPagamento: info.dataPagamento,
@@ -629,7 +658,7 @@ export const declaracoesService = {
 
   async salvar(declaracao) {
     const res = await apiRequest('/declaracoes/index.php', {
-      method: 'PUT',
+      method: 'POST',
       body: declaracao,
     });
     const root = unwrapPayload(res);
@@ -715,8 +744,11 @@ export const missoesService = {
 
 export const preferenciasService = {
   async obter() {
-    const res = await apiRequest('/preferencias/index.php', { method: 'GET' });
-    return normalizarPreferenciasApi(res);
+    const [prefRes, missRes] = await Promise.all([
+      apiRequest('/preferencias/index.php', { method: 'GET' }),
+      apiRequest('/missoes/index.php', { method: 'GET' }).catch(() => null),
+    ]);
+    return normalizarPreferenciasApi(prefRes, missRes);
   },
 
   async salvar(payload) {

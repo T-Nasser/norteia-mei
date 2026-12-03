@@ -90,12 +90,29 @@ function UnauthenticatedFallback({ emOnboarding }) {
 }
 
 function AppRoutes() {
-  const { sessao, verificandoSessao, status, erro, recarregar } = useStore();
+  const {
+    sessao,
+    verificandoSessao,
+    publicConfigStatus,
+    publicConfigErro,
+    recarregarPublicConfig,
+    status,
+    erro,
+    recarregar,
+  } = useStore();
   const autenticado = sessao?.logado && sessao?.onboardingConcluido;
   const emOnboarding = sessao?.logado && !sessao?.onboardingConcluido;
 
-  if (verificandoSessao) {
+  if (publicConfigStatus === 'loading' || verificandoSessao) {
     return <RouteFallback />;
+  }
+
+  if (publicConfigStatus === 'error') {
+    return (
+      <div className="min-h-screen bg-page flex items-center justify-center p-4">
+        <ScreenStatus error={publicConfigErro} onRetry={recarregarPublicConfig} />
+      </div>
+    );
   }
 
   if (!autenticado) {

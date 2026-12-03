@@ -6,7 +6,7 @@ import { AnimatedNumber } from '@/components/AnimatedNumber';
 import { useStore } from '@/data/store';
 import { useUI } from '@/components/UIContext';
 import { projecaoDoAno, zonaDoLimite, ZONAS, receitaMensal } from '@/data/calc';
-import { fiscalConfig as cfg } from '@/data/fiscalConfig';
+import { fiscalConfig as cfg } from '@/data/publicConfig';
 import { money, pct, maskMoneyInput, moneyInputFromNumber, parseBRNumber } from '@/lib/format';
 import { MESES, MESES_CURTOS, cap, fromISO, todayISO } from '@/lib/dates';
 import { dur, ease } from '@/lib/motion';

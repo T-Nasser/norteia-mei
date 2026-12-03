@@ -10,7 +10,7 @@ import { useTheme } from '@/components/ThemeProvider';
 import { useStore } from '@/data/store';
 import { useUI } from '@/components/UIContext';
 import { useToast } from '@/components/Toast';
-import { ATIVIDADES } from '@/data/fiscalConfig';
+import { ATIVIDADES } from '@/data/publicConfig';
 import { maskCNPJ, isValidCNPJ } from '@/lib/cnpj';
 import { readFileText } from '@/lib/parsers';
 import { copyText, downloadBlob, toCSV } from '@/lib/download';

@@ -1,7 +1,7 @@
-import { composicaoDAS } from './calc';
-import { fiscalConfig } from './fiscalConfig';
+import { composicaoDAS } from '@/data/calc';
+import { MISSIONS_CATALOG, fiscalConfig } from '@/data/publicConfig';
 import { maskCNPJ } from '@/lib/cnpj';
-import { money, number } from '@/lib/format';
+import { money } from '@/lib/format';
 
 function dispatchTourControl(detail) {
   if (typeof window === 'undefined') return;
@@ -9,99 +9,8 @@ function dispatchTourControl(detail) {
 }
 
 /**
- * Catálogo declarativo das 7 missões práticas do Norteia-MEI.
- * Todos os valores regulatórios (teto, dia do DAS, prazo da DASN) vêm exclusivamente de fiscalConfig.js.
- */
-export const MISSIONS_CATALOG = [
-  {
-    id: 'guia-das',
-    ordem: 1,
-    titulo: 'Entender e Emitir a Guia DAS',
-    categoria: 'Obrigações mensais',
-    tempo: '1,5 min',
-    resumo:
-      'Veja o que compõe seu imposto mensal, copie o CNPJ com um toque e saiba onde emitir a guia oficial.',
-    rotaInicial: '/das?aba=obrigacoes&sub=guia',
-    iconName: 'CalendarCheck2',
-    totalPassos: 4,
-  },
-  {
-    id: 'preco-certo',
-    ordem: 2,
-    titulo: 'Calcular o Preço Certo',
-    categoria: 'Formação de preço',
-    tempo: '2,5 min',
-    resumo:
-      'Percorra os 4 passos da calculadora, fracionando pacotes e valorizando sua hora até o veredito completo e sua tabela salva.',
-    rotaInicial: '/preco-certo?aba=calcular',
-    iconName: 'Calculator',
-    totalPassos: 7,
-  },
-  {
-    id: 'entradas-limite',
-    ordem: 3,
-    titulo: 'Controlar Entradas e Limite Anual',
-    categoria: 'Caixa e limite MEI',
-    tempo: '1,5 min',
-    resumo:
-      'Entenda o termômetro anual, o que realmente sobrou no mês e onde lançar vendas ou extratos.',
-    rotaInicial: '/financeiro',
-    iconName: 'Wallet',
-    totalPassos: 4,
-  },
-  {
-    id: 'recibos-notas',
-    ordem: 4,
-    titulo: 'Emitir Recibo e Organizar Notas',
-    categoria: 'Comprovantes e notas',
-    tempo: '2 min',
-    resumo:
-      'Entenda a diferença entre recibo e NFS-e, onde gerar comprovantes e onde importar XML ou PDF.',
-    rotaInicial: '/notas',
-    iconName: 'FileText',
-    totalPassos: 4,
-  },
-  {
-    id: 'clientes-servicos',
-    ordem: 5,
-    titulo: 'Cadastrar Clientes e Serviços',
-    categoria: 'Rotina comercial',
-    tempo: '1,5 min',
-    resumo:
-      'Veja como cadastrar clientes para puxar dados em 1 toque nos recibos e organizar serviços.',
-    rotaInicial: '/clientes',
-    iconName: 'Users',
-    totalPassos: 3,
-  },
-  {
-    id: 'transicao-me',
-    ordem: 6,
-    titulo: 'Preparar a Transição para ME',
-    categoria: 'Crescimento seguro',
-    tempo: '2 min',
-    resumo:
-      'Abra o simulador da regra dos 20%, teste cenários futuros, veja o checklist passo a passo e quando chamar um contador.',
-    rotaInicial: '/financeiro',
-    iconName: 'TrendingUp',
-    totalPassos: 5,
-  },
-  {
-    id: 'dasn-saude',
-    ordem: 7,
-    titulo: 'Declaração Anual (DASN) e Saúde',
-    categoria: 'Regularidade e INSS',
-    tempo: '1,5 min',
-    resumo:
-      'Confira o resumo anual já somado até maio, o checklist de bons hábitos e seus direitos no INSS.',
-    rotaInicial: '/das?aba=obrigacoes&sub=declaracao',
-    iconName: 'HeartPulse',
-    totalPassos: 4,
-  },
-];
-
-/**
  * Monta os passos de spotlight em linguagem simples, lendo os dados reais já cadastrados
- * pelo usuário quando existirem ou usando valores fictícios identificados como exemplo.
+ * pelo usuário quando existirem ou usando valores ilustrativos calculados a partir de fiscalConfig.
  */
 export function buildMissionSteps(missionId, { data, derived } = {}) {
   const company = data?.company || {};
@@ -591,13 +500,10 @@ export function getMissionById(id) {
 }
 
 export function getSampleMissionsForLanding() {
-  return [
+  const configs = [
     {
       id: 'guia-das',
-      label: '1. Guia DAS',
-      titulo: 'Entender e Emitir a Guia DAS',
-      tempo: '1,5 min',
-      categoria: 'Obrigações mensais',
+      fallbackLabel: '1. Guia DAS',
       passos: [
         `Entenda por que o boleto vence todo dia ${fiscalConfig.diaVencimentoDAS} e protege seu INSS.`,
         'Copie seu CNPJ com 1 toque sem risco de digitar número errado.',
@@ -606,10 +512,7 @@ export function getSampleMissionsForLanding() {
     },
     {
       id: 'preco-certo',
-      label: '2. Preço Certo',
-      titulo: 'Calcular o Preço Certo',
-      tempo: '2,5 min',
-      categoria: 'Formação de preço',
+      fallbackLabel: '2. Preço Certo',
       passos: [
         'Carregue um exemplo pronto para testar sem medo de errar.',
         'Junte custos de material, sua hora de trabalho e taxas da venda.',
@@ -618,10 +521,7 @@ export function getSampleMissionsForLanding() {
     },
     {
       id: 'recibos-notas',
-      label: '4. Recibos e Notas',
-      titulo: 'Emitir Recibo e Organizar Notas',
-      tempo: '2 min',
-      categoria: 'Comprovantes e notas',
+      fallbackLabel: '4. Recibos e Notas',
       passos: [
         'Entenda quando basta Recibo (WhatsApp) e quando emitir NFS-e.',
         'Siga o passo a passo gratuito do Emissor Nacional para empresas.',
@@ -629,4 +529,18 @@ export function getSampleMissionsForLanding() {
       ],
     },
   ];
+
+  return configs.map((item) => {
+    const m = getMissionById(item.id);
+    const titlePrefix = m?.ordem ? `${m.ordem}. ` : '';
+    const shortName = item.fallbackLabel.replace(/^\d+\.\s*/, '');
+    return {
+      id: item.id,
+      label: `${titlePrefix}${shortName}` || item.fallbackLabel,
+      titulo: m?.titulo || shortName,
+      tempo: m?.tempo || '',
+      categoria: m?.categoria || '',
+      passos: item.passos,
+    };
+  });
 }
