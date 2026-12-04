@@ -102,7 +102,6 @@ export function NotasPage({ forceFlow = false }) {
   const [formSaldoRestanteStr, setFormSaldoRestanteStr] = useState('');
   const [formAssinaturaTipo, setFormAssinaturaTipo] = useState('nome'); // 'nome' | 'desenhada'
   const [formAssinaturaCanvas, setFormAssinaturaCanvas] = useState('');
-  const [formPronomeRecebimento, setFormPronomeRecebimento] = useState('recebi'); // 'recebi' | 'recebemos'
   const [formMaisDetalhesAberto, setFormMaisDetalhesAberto] = useState(false);
   const [formRegistrarReceita, setFormRegistrarReceita] = useState(true);
   const [formReceitaVinculadaId, setFormReceitaVinculadaId] = useState(null);
@@ -182,7 +181,6 @@ export function NotasPage({ forceFlow = false }) {
     setFormSaldoRestanteStr('');
     setFormAssinaturaTipo('nome');
     setFormAssinaturaCanvas('');
-    setFormPronomeRecebimento('recebi');
     setFormMaisDetalhesAberto(false);
     setFormSalvarNovoCliente(true);
 
@@ -200,7 +198,6 @@ export function NotasPage({ forceFlow = false }) {
       }
       setFormAssinaturaTipo(dadosIniciais.assinaturaTipo || (dadosIniciais.assinatura?.vetor ? 'desenhada' : 'nome'));
       setFormAssinaturaCanvas(dadosIniciais.assinaturaCanvas || dadosIniciais.assinatura?.vetor || '');
-      setFormPronomeRecebimento(dadosIniciais.pronomeRecebimento || 'recebi');
       setFormRegistrarReceita(false); // recibos duplicados não duplicam receita por padrão
       return;
     }
@@ -340,7 +337,7 @@ export function NotasPage({ forceFlow = false }) {
         saldoRestante: formTipoPagamento === 'parcial' ? formSaldoRestanteNum : 0,
         assinaturaTipo: formAssinaturaTipo,
         assinaturaCanvas: formAssinaturaTipo === 'desenhada' ? formAssinaturaCanvas : '',
-        pronomeRecebimento: formPronomeRecebimento,
+        pronomeRecebimento: 'RECEBI',
         registrarReceita: formRegistrarReceita,
         receitaVinculadaId: formReceitaVinculadaId,
         servicoId: formServicoVinculadoId,
@@ -803,40 +800,11 @@ export function NotasPage({ forceFlow = false }) {
             </div>
 
             <form onSubmit={handleGerarRecibo} className="space-y-5">
-              {/* Quem pagou (obrigatório) com marcador RECEBI / RECEBEMOS */}
+              {/* Quem pagou (obrigatório) */}
               <div className="space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label htmlFor="rec-cliente-nome" className="label font-medium text-ink">
-                    Quem pagou (cliente ou pagador) *
-                  </label>
-                  {/* Marcador Recebi / Recebemos */}
-                  <div className="inline-flex items-center rounded-ctl bg-sunken p-0.5 border border-line text-aux" role="group" aria-label="Pronome do recibo">
-                    <button
-                      type="button"
-                      aria-pressed={formPronomeRecebimento === 'recebi'}
-                      onClick={() => setFormPronomeRecebimento('recebi')}
-                      className={`px-2.5 py-1 rounded text-xs font-semibold transition-colors ${
-                        formPronomeRecebimento === 'recebi'
-                          ? 'bg-accent text-white shadow-sm'
-                          : 'text-ink3 hover:text-ink'
-                      }`}
-                    >
-                      RECEBI
-                    </button>
-                    <button
-                      type="button"
-                      aria-pressed={formPronomeRecebimento === 'recebemos'}
-                      onClick={() => setFormPronomeRecebimento('recebemos')}
-                      className={`px-2.5 py-1 rounded text-xs font-semibold transition-colors ${
-                        formPronomeRecebimento === 'recebemos'
-                          ? 'bg-accent text-white shadow-sm'
-                          : 'text-ink3 hover:text-ink'
-                      }`}
-                    >
-                      RECEBEMOS
-                    </button>
-                  </div>
-                </div>
+                <label htmlFor="rec-cliente-nome" className="label font-medium text-ink block">
+                  Quem pagou (cliente ou pagador) *
+                </label>
 
                 <div className="space-y-2">
                   <input
@@ -1192,7 +1160,6 @@ export function NotasPage({ forceFlow = false }) {
               saldoRestante={formSaldoRestanteNum}
               assinaturaTipo={formAssinaturaTipo}
               assinaturaCanvas={formAssinaturaCanvas}
-              pronomeRecebimento={formPronomeRecebimento}
               company={data?.company}
             />
 
@@ -2018,7 +1985,6 @@ export function NotasPage({ forceFlow = false }) {
               saldoRestante={reciboVisualizar.saldoRestante}
               assinaturaTipo={reciboVisualizar.assinaturaTipo}
               assinaturaCanvas={reciboVisualizar.assinaturaCanvas}
-              pronomeRecebimento={reciboVisualizar.pronomeRecebimento || 'recebi'}
               cancelado={reciboVisualizar.situacao === 'cancelado'}
               canceladoEm={reciboVisualizar.canceladoEm}
               motivoCancelamento={reciboVisualizar.motivoCancelamento}

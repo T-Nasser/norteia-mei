@@ -265,16 +265,20 @@ export function Drawer({
 
   useEffect(() => {
     if (!open) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') onClose?.(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
+  useEffect(() => {
+    if (!open) return undefined;
     previousFocusRef.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const focusTimer = window.setTimeout(() => {
       drawerCloseBtnRef.current?.focus({ preventScroll: true });
     }, 30);
-    const onKey = (e) => { if (e.key === 'Escape') onClose?.(); };
-    window.addEventListener('keydown', onKey);
     return () => {
       window.clearTimeout(focusTimer);
-      window.removeEventListener('keydown', onKey);
       const prev = previousFocusRef.current;
       if (prev && prev.isConnected && typeof prev.focus === 'function') {
         try {
@@ -282,7 +286,7 @@ export function Drawer({
         } catch {}
       }
     };
-  }, [open, onClose]);
+  }, [open]);
 
   return (
     <AnimatePresence>

@@ -17,7 +17,6 @@ export function ReceiptLivePreview({
   saldoRestante = 0,
   assinaturaTipo = 'nome',
   assinaturaCanvas = '',
-  pronomeRecebimento = 'recebi',
   cancelado = false,
   canceladoEm = '',
   motivoCancelamento = '',
@@ -76,7 +75,7 @@ export function ReceiptLivePreview({
         <div className="space-y-1">
           <p>
             <span className="font-bold text-slate-900 tracking-wide">
-              {pronomeRecebimento === 'recebemos' ? 'RECEBEMOS DE:' : 'RECEBI DE:'}
+              RECEBI DE:
             </span>{' '}
             {clienteNome ? (
               <>
@@ -131,9 +130,7 @@ export function ReceiptLivePreview({
 
         {/* Declaração de quitação */}
         <p className="text-xs text-slate-500 pt-1">
-          {pronomeRecebimento === 'recebemos'
-            ? 'Para maior clareza firmamos o presente recibo para que produza os seus devidos efeitos legais.'
-            : 'Para maior clareza firmo o presente recibo para que produza os seus devidos efeitos legais.'}
+          Para maior clareza firmo o presente recibo para que produza os seus devidos efeitos legais.
         </p>
       </div>
 

@@ -29,8 +29,8 @@ export function gerarTextoRecibo(recibo, empresa, opcoes = {}) {
     textoPagador = `CPF/CNPJ nº ${maskDoc(docPagador)}`;
   }
 
-  const pronome = recibo.pronomeRecebimento === 'recebemos' ? 'Recebemos' : 'Recebi';
-  const pronomeQuitacao = recibo.pronomeRecebimento === 'recebemos' ? 'dando plena e rasa quitação' : 'dando plena quitação';
+  const pronome = 'Recebi';
+  const pronomeQuitacao = 'dando plena quitação';
   const pagadorStr = textoPagador ? `de ${textoPagador}` : '';
 
   let corpo = '';
@@ -182,8 +182,8 @@ export function criarDocPdfRecibo(recibo, empresa, opcoes = {}) {
     textoPagador = `CPF/CNPJ nº ${maskDoc(docPagador)}`;
   }
 
-  const pronome = recibo.pronomeRecebimento === 'recebemos' ? 'Recebemos' : 'Recebi';
-  const pronomeQuitacao = recibo.pronomeRecebimento === 'recebemos' ? 'dando plena e rasa quitação' : 'dando plena quitação';
+  const pronome = 'Recebi';
+  const pronomeQuitacao = 'dando plena quitação';
   const pagadorStr = textoPagador ? `de ${textoPagador}` : '';
 
   let corpo = '';

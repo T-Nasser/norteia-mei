@@ -1005,20 +1005,18 @@ export function DasPage({ abaInicial = null }) {
         </button>
       </div>
 
-      {/* Painel da aba principal ativa */}
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div
-          key={abaAtiva}
-          id={`das-panel-${abaAtiva}`}
-          role="tabpanel"
-          aria-labelledby={`das-tab-${abaAtiva}`}
-          tabIndex={-1}
-          initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6 }}
-          transition={{ duration: prefersReducedMotion ? 0 : 0.2, ease }}
-          className="focus:outline-none"
-        >
+      {/* Painel da aba principal ativa (transição enter-only sem bloqueio de AnimatePresence mode="wait") */}
+      <motion.div
+        key={abaAtiva}
+        id={`das-panel-${abaAtiva}`}
+        role="tabpanel"
+        aria-labelledby={`das-tab-${abaAtiva}`}
+        tabIndex={-1}
+        initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: prefersReducedMotion ? 0 : 0.2, ease }}
+        className="focus:outline-none"
+      >
           {abaAtiva === "saude" && (
             <SaudeMeiPage
               embedded
@@ -1136,25 +1134,21 @@ export function DasPage({ abaInicial = null }) {
                 )}
               </div>
 
-              {/* Conteúdo da sub-aba de Obrigações */}
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.div
-                  key={subAbaObrigacoes}
-                  id={`das-subpanel-${subAbaObrigacoes}`}
-                  role="tabpanel"
-                  aria-labelledby={`das-subtab-${subAbaObrigacoes}`}
-                  initial={
-                    prefersReducedMotion ? false : { opacity: 0, y: 8 }
-                  }
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={
-                    prefersReducedMotion ? undefined : { opacity: 0, y: -6 }
-                  }
-                  transition={{
-                    duration: prefersReducedMotion ? 0 : 0.2,
-                    ease,
-                  }}
-                >
+              {/* Conteúdo da sub-aba de Obrigações (transição enter-only sem bloqueio de AnimatePresence mode="wait") */}
+              <motion.div
+                key={subAbaObrigacoes}
+                id={`das-subpanel-${subAbaObrigacoes}`}
+                role="tabpanel"
+                aria-labelledby={`das-subtab-${subAbaObrigacoes}`}
+                initial={
+                  prefersReducedMotion ? false : { opacity: 0, y: 8 }
+                }
+                animate={{ opacity: 1, y: 0 }}
+                transition={{
+                  duration: prefersReducedMotion ? 0 : 0.2,
+                  ease,
+                }}
+              >
                   {subAbaObrigacoes === "guia" ? (
                     <div className="space-y-6">
                       {/* Banner discreto para desfazer desmarque recente */}
@@ -2154,14 +2148,12 @@ export function DasPage({ abaInicial = null }) {
                   ) : (
                     <DeclaracaoPage embedded />
                   )}
-                </motion.div>
-              </AnimatePresence>
+              </motion.div>
             </div>
           )}
 
           {abaAtiva === "simulador" && <SimuladorPage embedded />}
-        </motion.div>
-      </AnimatePresence>
+      </motion.div>
 
       <FixedOrientationBlock />
 
