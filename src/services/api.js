@@ -205,6 +205,32 @@ export const authService = {
     });
   },
 
+  async loginWithGoogle({ credential, manterConectado = false }) {
+    const payload = await apiRequest('/auth/index.php?action=google', {
+      method: 'POST',
+      body: {
+        action: 'google',
+        credential: String(credential || '').trim(),
+        manterConectado: Boolean(manterConectado),
+      },
+      suppressUnauthorizedEvent: true,
+    });
+
+    const sessao = normalizarSessaoApi(payload, { logado: true });
+
+    if (sessao.empresa) {
+      sessao.empresa = await decifrarItem('empresa', sessao.empresa);
+      if (!sessao.nome && sessao.empresa?.nome) {
+        sessao.nome = sessao.empresa.nome;
+      }
+    }
+
+    return {
+      ...sessao,
+      manterConectado: Boolean(manterConectado),
+    };
+  },
+
   async logout() {
     try {
       await apiRequest('/auth/index.php?action=logout', {

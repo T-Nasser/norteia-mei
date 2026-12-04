@@ -14,7 +14,10 @@ function norteiaEnvSecurityGuard() {
     configResolved(resolvedConfig) {
       const env = resolvedConfig.env || {};
       for (const key of Object.keys(env)) {
-        const isPublicVar = key.startsWith('VITE_PUBLIC_') || key === 'VITE_API_URL';
+        const isPublicVar =
+          key.startsWith('VITE_PUBLIC_') ||
+          key === 'VITE_API_URL' ||
+          key === 'VITE_GOOGLE_CLIENT_ID';
         if (isPublicVar && SUSPICIOUS_KEY_RE.test(key)) {
           throw new Error(
             `[Segurança Norteia MEI] PROIBIDO: A variável "${key}" parece conter um segredo e usa exposição pública no front-end! Mova-a para o servidor PHP (Alwaysdata).`,
@@ -26,7 +29,7 @@ function norteiaEnvSecurityGuard() {
 }
 
 export default defineConfig(({ mode }) => ({
-  envPrefix: ['VITE_PUBLIC_', 'VITE_API_URL'],
+  envPrefix: ['VITE_PUBLIC_', 'VITE_API_URL', 'VITE_GOOGLE_CLIENT_ID'],
   plugins: [
     norteiaEnvSecurityGuard(),
     react(),

@@ -357,6 +357,15 @@ export function StoreProvider({ children }) {
         return sessaoApi;
       },
 
+      async entrarComGoogle(credential, options = {}) {
+        const sessaoApi = await authService.loginWithGoogle({
+          credential,
+          manterConectado: Boolean(options?.manterConectado),
+        });
+        setSessao(sessaoApi);
+        return sessaoApi;
+      },
+
       async criarConta(email, options = {}) {
         const sessaoApi = await authService.register({
           nome: options?.nome || '',
