@@ -17,6 +17,34 @@ import { useMissionsProgress } from './useMissionsProgress';
 
 const MissionsContext = createContext(null);
 
+function getMissionPopupDismissedKey(sessao) {
+  const userId = sessao?.id ?? sessao?.email;
+  if (userId === undefined || userId === null || String(userId).trim() === '') return null;
+  return `norteia_mission_popup_dismissed_${String(userId).trim()}`;
+}
+
+function isMissionPopupDismissed(sessao) {
+  if (typeof window === 'undefined') return false;
+  const key = getMissionPopupDismissedKey(sessao);
+  if (!key) return false;
+  try {
+    return window.localStorage.getItem(key) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function markMissionPopupDismissed(sessao) {
+  if (typeof window === 'undefined') return;
+  const key = getMissionPopupDismissedKey(sessao);
+  if (!key) return;
+  try {
+    window.localStorage.setItem(key, 'true');
+  } catch {
+    // Ignora em contextos com bloqueio de localStorage
+  }
+}
+
 export function MissionsProvider({ children }) {
   const { sessao, status, data, derived } = useStore();
   const navigate = useNavigate();
@@ -25,6 +53,7 @@ export function MissionsProvider({ children }) {
   const { toast } = useToast();
 
   const {
+    loaded,
     preferences,
     missionsMap,
     totalMissions,
@@ -80,6 +109,7 @@ export function MissionsProvider({ children }) {
     if (!autenticadoPronto) return;
     const params = new URLSearchParams(location.search);
     if (params.get('missoes') === '1') {
+      markMissionPopupDismissed(sessao);
       acceptWelcome();
       setShowWelcome(false);
       setDrawerOpen(true);
@@ -87,23 +117,27 @@ export function MissionsProvider({ children }) {
       const qs = params.toString();
       navigate(qs ? `${location.pathname}?${qs}` : location.pathname, { replace: true });
     }
-  }, [autenticadoPronto, location.pathname, location.search, acceptWelcome, navigate]);
+  }, [autenticadoPronto, location.pathname, location.search, acceptWelcome, navigate, sessao]);
 
   // Convite único pós-onboarding e painel carregado
   useEffect(() => {
     if (
       !autenticadoPronto ||
+      !loaded ||
       preferences.welcomeSeen ||
+      isMissionPopupDismissed(sessao) ||
       drawerOpen ||
       activeMissionId
     ) {
       return undefined;
     }
     const timer = window.setTimeout(() => {
-      setShowWelcome(true);
+      if (!isMissionPopupDismissed(sessao)) {
+        setShowWelcome(true);
+      }
     }, 650);
     return () => window.clearTimeout(timer);
-  }, [autenticadoPronto, preferences.welcomeSeen, drawerOpen, activeMissionId]);
+  }, [autenticadoPronto, loaded, preferences.welcomeSeen, drawerOpen, activeMissionId, sessao]);
 
   // Limpa tour em andamento caso saia da sessão autenticada
   useEffect(() => {
@@ -128,16 +162,18 @@ export function MissionsProvider({ children }) {
   }, []);
 
   const handleAcceptWelcome = useCallback(() => {
+    markMissionPopupDismissed(sessao);
     acceptWelcome();
     setShowWelcome(false);
     setDrawerOpen(true);
-  }, [acceptWelcome]);
+  }, [acceptWelcome, sessao]);
 
   const handleDeclineWelcome = useCallback(() => {
+    markMissionPopupDismissed(sessao);
     declineWelcome();
     setShowWelcome(false);
     setShowDiscoveryCallout(true);
-  }, [declineWelcome]);
+  }, [declineWelcome, sessao]);
 
   const dismissDiscoveryCallout = useCallback(() => {
     setShowDiscoveryCallout(false);

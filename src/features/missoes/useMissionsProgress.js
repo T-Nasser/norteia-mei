@@ -23,14 +23,17 @@ export function useMissionsProgress() {
   const autenticado = Boolean(sessao?.logado && sessao?.onboardingConcluido);
 
   const [estado, setEstado] = useState(ESTADO_INICIAL_MISSOES);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     if (!autenticado) {
       setEstado(ESTADO_INICIAL_MISSOES);
+      setLoaded(false);
       return;
     }
 
     let ativo = true;
+    setLoaded(false);
     missoesService
       .obter()
       .then((res) => {
@@ -38,6 +41,9 @@ export function useMissionsProgress() {
       })
       .catch(() => {
         // Mantém estado inicial até conseguir sincronizar
+      })
+      .finally(() => {
+        if (ativo) setLoaded(true);
       });
 
     return () => {
@@ -266,6 +272,7 @@ export function useMissionsProgress() {
 
   return {
     ...resumo,
+    loaded,
     acceptWelcome,
     declineWelcome,
     markDiscoveryCalloutSeen,
