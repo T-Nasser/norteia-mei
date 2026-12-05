@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
@@ -27,7 +27,7 @@ import { useUI } from "@/components/UIContext";
 import { useToast } from "@/components/Toast";
 import { repository } from "@/data/repository";
 import { ultimosMeses, resultadoMes, somaValores } from "@/data/calc";
-import { ORIGENS, fiscalConfig } from "@/data/fiscalConfig";
+import { ORIGENS, fiscalConfig } from "@/data/publicConfig";
 import { TransicaoMECard } from "@/features/transicaoME/TransicaoMECard";
 
 const TransicaoMEModal = lazy(() =>
@@ -54,7 +54,7 @@ const FILTROS_TIPO = [
 ];
 
 export function FinanceiroPage() {
-  const { data, derived, salvarReceita, salvarDespesa, remove } = useStore();
+  const { data, derived, salvarReceita, salvarDespesa, remove, buscarReceitas, buscarDespesas } = useStore();
   const { abrirRegistrar, setImportarExtratoAberto } = useUI();
   const { toast } = useToast();
   const location = useLocation();
@@ -152,6 +152,23 @@ export function FinanceiroPage() {
   const periodoAtivo = periodoSel || mk;
   const receitasRaw = data?.receitas;
   const despesasRaw = data?.despesas;
+
+  const filtroInicialRef = useRef(true);
+  useEffect(() => {
+    if (filtroInicialRef.current) {
+      filtroInicialRef.current = false;
+      return;
+    }
+    const mesParam = /^\d{4}-\d{2}$/.test(periodoAtivo) ? periodoAtivo : undefined;
+    const searchParam = busca.trim() || undefined;
+    const timer = setTimeout(() => {
+      Promise.all([
+        buscarReceitas({ mes: mesParam, search: searchParam }),
+        buscarDespesas({ mes: mesParam, search: searchParam }),
+      ]).catch(() => {});
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [periodoAtivo, busca, buscarReceitas, buscarDespesas]);
 
   const clienteById = useMemo(
     () => derived?.clienteById || {},
@@ -328,17 +345,21 @@ export function FinanceiroPage() {
     );
   };
 
-  const quitarLancamento = (item) => {
-    if (item._tipo === "entrada") {
-      salvarReceita({ ...item, situacao: "recebida" });
-      toast("Receita marcada como recebida.");
-    } else {
-      salvarDespesa({ ...item, situacao: "paga" });
-      toast("Despesa marcada como paga.");
+  const quitarLancamento = async (item) => {
+    try {
+      if (item._tipo === "entrada") {
+        await salvarReceita({ ...item, situacao: "recebida" });
+        toast("Receita marcada como recebida.");
+      } else {
+        await salvarDespesa({ ...item, situacao: "paga" });
+        toast("Despesa marcada como paga.");
+      }
+    } catch (err) {
+      toast(err?.message || "Não foi possível atualizar o lançamento.", "warn");
     }
   };
 
-  const removerLancamento = (item) => {
+  const removerLancamento = async (item) => {
     const {
       _tipo,
       _colecao,
@@ -348,24 +369,33 @@ export function FinanceiroPage() {
       _situacaoLabel,
       ...limpo
     } = item;
-    setUltimoRemovido({ colecao: _colecao, item: limpo });
-    remove(_colecao, item.id);
-    toast(
-      item._tipo === "entrada" ? "Receita removida." : "Despesa removida.",
-      "info",
-    );
+    try {
+      await remove(_colecao, item.id);
+      setUltimoRemovido({ colecao: _colecao, item: limpo });
+      toast(
+        item._tipo === "entrada" ? "Receita removida." : "Despesa removida.",
+        "info",
+      );
+    } catch (err) {
+      toast(err?.message || "Não foi possível remover o lançamento.", "warn");
+    }
   };
 
-  const desfazerRemocao = () => {
+  const desfazerRemocao = async () => {
     if (!ultimoRemovido) return;
-    if (ultimoRemovido.colecao === "receitas") {
-      salvarReceita(ultimoRemovido.item);
-      toast("Receita restaurada.");
-    } else {
-      salvarDespesa(ultimoRemovido.item);
-      toast("Despesa restaurada.");
+    const { id: _ignoredId, ...payloadSemId } = ultimoRemovido.item || {};
+    try {
+      if (ultimoRemovido.colecao === "receitas") {
+        await salvarReceita(payloadSemId);
+        toast("Receita restaurada.");
+      } else {
+        await salvarDespesa(payloadSemId);
+        toast("Despesa restaurada.");
+      }
+      setUltimoRemovido(null);
+    } catch (err) {
+      toast(err?.message || "Não foi possível restaurar o lançamento.", "warn");
     }
-    setUltimoRemovido(null);
   };
 
   const faturamentoAnual = derived?.acumulado ?? 0;

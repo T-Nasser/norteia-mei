@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Upload, ShieldCheck, CheckCircle2, FileSpreadsheet } from 'lucide-react';
+import { Upload, ShieldCheck, CheckCircle2 } from 'lucide-react';
 import { Modal, Field, StatusChip } from './ui';
 import { useUI } from './UIContext';
 import { useStore } from '@/data/store';
 import { useToast } from './Toast';
-import { CATEGORIAS_DESPESA, ORIGENS } from '@/data/fiscalConfig';
+import { CATEGORIAS_DESPESA, ORIGENS } from '@/data/publicConfig';
 import { repository } from '@/data/repository';
+import { preferenciasService } from '@/services/api';
 import {
   readFileText, parseOFX, parseCSVRaw, guessCSVMapping, applyCSVMapping, csvSignature,
 } from '@/lib/parsers';
-import { sampleOFX, sampleCSV } from '@/data/samples';
 import { money } from '@/lib/format';
 import { fmtDate } from '@/lib/dates';
 
@@ -106,29 +106,36 @@ export function ImportStatementModal() {
     const novo = { ...csvMap, [campo]: Number(colIdx) };
     setCsvMap(novo);
     if (csvRaw) {
-      repository.setCsvMapa(csvSignature(csvRaw.header), novo);
+      const mapasAtualizados = repository.setCsvMapa(csvSignature(csvRaw.header), novo);
+      preferenciasService.salvar({ mapasCsv: mapasAtualizados }).catch(() => {});
       prepararLinhas(applyCSVMapping(csvRaw, novo));
     }
   };
 
-  const confirmarImportacao = () => {
+  const confirmarImportacao = async () => {
     const escolhidas = linhas.filter((l) => l.selecionada);
     if (!escolhidas.length) {
       setErro('Selecione pelo menos uma linha para importar.');
       return;
     }
-    importarExtrato({ itens: escolhidas, conta, banco });
-    const entradas = escolhidas.filter((x) => x.valor > 0);
-    const saidas = escolhidas.filter((x) => x.valor < 0);
-    setResumo({
-      total: escolhidas.length,
-      entradasQtd: entradas.length,
-      entradasValor: entradas.reduce((a, b) => a + b.valor, 0),
-      saidasQtd: saidas.length,
-      saidasValor: Math.abs(saidas.reduce((a, b) => a + b.valor, 0)),
-    });
-    setPasso(3);
-    toast(`${escolhidas.length} movimentações importadas.`);
+    try {
+      await importarExtrato({ itens: escolhidas, conta, banco });
+      const entradas = escolhidas.filter((x) => x.valor > 0);
+      const saidas = escolhidas.filter((x) => x.valor < 0);
+      setResumo({
+        total: escolhidas.length,
+        entradasQtd: entradas.length,
+        entradasValor: entradas.reduce((a, b) => a + b.valor, 0),
+        saidasQtd: saidas.length,
+        saidasValor: Math.abs(saidas.reduce((a, b) => a + b.valor, 0)),
+      });
+      setPasso(3);
+      toast(`${escolhidas.length} movimentações importadas.`);
+    } catch (err) {
+      const msg = err?.message || 'Não foi possível importar o extrato.';
+      setErro(msg);
+      toast(msg, 'warn');
+    }
   };
 
   return (
@@ -172,26 +179,6 @@ export function ImportStatementModal() {
             <p className="text-aux text-ink3">Aceita arquivos com acentuação em UTF-8 ou ISO-8859-1</p>
             <input id="imp-file" type="file" accept=".ofx,.csv,.txt" onChange={handleFile} className="sr-only" />
           </label>
-
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line">
-            <span className="text-aux text-ink3">Quer apenas testar agora?</span>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => processarTexto(sampleOFX(), 'extrato-exemplo.ofx')}
-                className="btn btn-secondary btn-sm"
-              >
-                <FileSpreadsheet className="w-4 h-4" /> Testar com OFX de exemplo
-              </button>
-              <button
-                type="button"
-                onClick={() => processarTexto(sampleCSV(), 'extrato-exemplo.csv')}
-                className="btn btn-secondary btn-sm"
-              >
-                <FileSpreadsheet className="w-4 h-4" /> Testar com CSV de exemplo
-              </button>
-            </div>
-          </div>
 
           {erro && <p role="alert" className="text-aux text-risk">{erro}</p>}
         </div>

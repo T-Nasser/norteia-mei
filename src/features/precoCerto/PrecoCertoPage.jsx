@@ -85,7 +85,6 @@ const PASSOS_WIZARD = [
 ];
 
 const PC_MODO_TABS = ["calcular", "salvos"];
-const EXEMPLOS_LISTA = Object.entries(EXEMPLOS_PRECO_CERTO);
 
 function criarEstadoInicial() {
   return {
@@ -320,11 +319,11 @@ function formatarMinutos(min) {
 export function PrecoCertoPage() {
   const {
     data,
-    sessao,
+    derived,
     salvarPrecoCerto,
     duplicarPrecoCerto,
     removerPrecoCerto,
-    trocarModo,
+    limparDadosExemplo,
   } = useStore();
   const { setServicoModal } = useUI();
   const { toast } = useToast();
@@ -721,7 +720,7 @@ export function PrecoCertoPage() {
   }, []);
 
   // Ações do resultado
-  const handleSalvarPreco = useCallback(() => {
+  const handleSalvarPreco = useCallback(async () => {
     if (!resultado.valido || resultado.precoSugerido <= 0) {
       toast("Confira os campos em destaque antes de salvar.");
       return;
@@ -729,22 +728,26 @@ export function PrecoCertoPage() {
     const nomeFinal =
       (form.nome || "").trim() ||
       (form.tipo === "servico" ? "Serviço sem nome" : "Produto sem nome");
-    const primeiraVezNoDemo =
-      sessao?.modo === "demo" && !data?.preferencias?.jaSalvouPrecoCerto;
+    const primeiraVezComExemplo =
+      Boolean(derived?.temDadosExemplo) && !data?.preferencias?.jaSalvouPrecoCerto;
 
-    const salvo = salvarPrecoCerto({
-      ...form,
-      nome: nomeFinal,
-    });
+    try {
+      const salvo = await salvarPrecoCerto({
+        ...form,
+        nome: nomeFinal,
+      });
 
-    setForm((prev) => ({ ...prev, id: salvo.id, nome: nomeFinal }));
-    if (primeiraVezNoDemo) setAvisoDemoSalvo(true);
-    toast(`"${nomeFinal}" salvo em Meus preços.`);
+      setForm((prev) => ({ ...prev, id: salvo.id, nome: nomeFinal }));
+      if (primeiraVezComExemplo) setAvisoDemoSalvo(true);
+      toast(`"${nomeFinal}" salvo em Meus preços.`);
+    } catch (err) {
+      toast(err?.message || "Não foi possível salvar o preço agora.", "warn");
+    }
   }, [
     resultado.valido,
     resultado.precoSugerido,
     form,
-    sessao?.modo,
+    derived?.temDadosExemplo,
     data?.preferencias?.jaSalvouPrecoCerto,
     salvarPrecoCerto,
     toast,
@@ -793,9 +796,12 @@ export function PrecoCertoPage() {
     ],
   );
 
+  const exemplosLista = useMemo(() => Object.entries(EXEMPLOS_PRECO_CERTO), []);
+
   const carregarExemplo = useCallback(
     (chave = "A") => {
-      const ex = EXEMPLOS_PRECO_CERTO[chave] || EXEMPLOS_PRECO_CERTO.A;
+      const ex = EXEMPLOS_PRECO_CERTO[chave] || Object.values(EXEMPLOS_PRECO_CERTO)[0];
+      if (!ex) return;
       const novoEstado = {
         ...criarEstadoInicial(),
         ...ex,
@@ -865,9 +871,13 @@ export function PrecoCertoPage() {
   }, [ultimoRascunhoLimpo, toast]);
 
   const handleDuplicarSalvo = useCallback(
-    (item) => {
-      duplicarPrecoCerto(item.id);
-      toast(`Cópia de "${item.nome}" criada.`);
+    async (item) => {
+      try {
+        await duplicarPrecoCerto(item.id);
+        toast(`Cópia de "${item.nome}" criada.`);
+      } catch (err) {
+        toast(err?.message || "Não foi possível duplicar o preço.", "warn");
+      }
     },
     [duplicarPrecoCerto, toast],
   );
@@ -1018,7 +1028,8 @@ export function PrecoCertoPage() {
         }
 
         if (detail.previewExample && current && !current.temDadosReais) {
-          const ex = EXEMPLOS_PRECO_CERTO.A;
+          const ex = EXEMPLOS_PRECO_CERTO.A || Object.values(EXEMPLOS_PRECO_CERTO)[0];
+          if (!ex) return;
           tourPreviewActiveRef.current = true;
           setForm({
             ...criarEstadoInicial(),
@@ -1235,24 +1246,33 @@ export function PrecoCertoPage() {
         </div>
       )}
 
-      {/* Aviso de salvamento no modo de exemplo */}
-      {avisoDemoSalvo && sessao?.modo === "demo" && (
+      {/* Aviso quando ainda há dados de exemplo na conta */}
+      {avisoDemoSalvo && derived?.temDadosExemplo && (
         <Banner
           tone="info"
-          title="Salvo neste navegador"
+          title="Preço real salvo!"
           onDismiss={() => setAvisoDemoSalvo(false)}
           action={
             <button
               type="button"
-              onClick={() => trocarModo("real")}
+              onClick={async () => {
+                try {
+                  await limparDadosExemplo();
+                  setAvisoDemoSalvo(false);
+                  toast("Dados de exemplo removidos! Seu novo preço real foi mantido.");
+                } catch (err) {
+                  toast(err?.message || "Não foi possível remover os dados de exemplo.", "warn");
+                }
+              }}
               className="btn btn-primary auth-neu-btn btn-sm"
             >
-              Começar com meus dados
+              Limpar dados de exemplo
             </button>
           }
         >
-          Seus preços ficam salvos neste navegador. Para usar com os seus
-          próprios dados, escolha &ldquo;Começar com meus dados&rdquo;.
+          Seu novo preço foi salvo com segurança. Se quiser remover apenas os
+          registros fictícios de exemplo e ficar só com os seus dados, toque no
+          botão ao lado.
         </Banner>
       )}
 
@@ -1335,7 +1355,7 @@ export function PrecoCertoPage() {
                       className="overflow-hidden"
                     >
                       <div className="pt-1 pb-0.5 flex flex-wrap gap-2">
-                        {EXEMPLOS_LISTA.map(([chave, ex]) => (
+                        {exemplosLista.map(([chave, ex]) => (
                           <button
                             key={chave}
                             type="button"
@@ -4467,11 +4487,15 @@ export function PrecoCertoPage() {
             </button>
             <button
               type="button"
-              onClick={() => {
+              onClick={async () => {
                 if (itemParaExcluir) {
-                  removerPrecoCerto(itemParaExcluir.id);
-                  toast(`"${itemParaExcluir.nome}" foi excluído.`);
-                  setItemParaExcluir(null);
+                  try {
+                    await removerPrecoCerto(itemParaExcluir.id);
+                    toast(`"${itemParaExcluir.nome}" foi excluído.`);
+                    setItemParaExcluir(null);
+                  } catch (err) {
+                    toast(err?.message || "Não foi possível excluir este item.", "warn");
+                  }
                 }
               }}
               className="btn btn-danger auth-neu-btn"

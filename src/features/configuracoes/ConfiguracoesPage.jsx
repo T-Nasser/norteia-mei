@@ -10,8 +10,7 @@ import { useTheme } from '@/components/ThemeProvider';
 import { useStore } from '@/data/store';
 import { useUI } from '@/components/UIContext';
 import { useToast } from '@/components/Toast';
-import { repository } from '@/data/repository';
-import { ATIVIDADES } from '@/data/fiscalConfig';
+import { ATIVIDADES } from '@/data/publicConfig';
 import { maskCNPJ, isValidCNPJ } from '@/lib/cnpj';
 import { readFileText } from '@/lib/parsers';
 import { copyText, downloadBlob, toCSV } from '@/lib/download';
@@ -20,7 +19,7 @@ import { todayISO } from '@/lib/dates';
 import { stagger, rise } from '@/lib/motion';
 
 export function ConfiguracoesPage() {
-  const { data, derived, sessao, salvarEmpresa, salvarPreferencias, trocarModo, restaurarBackup, excluirConta } = useStore();
+  const { data, derived, sessao, usoStats, salvarEmpresa, salvarPreferencias, limparDadosExemplo, restaurarBackup, excluirConta } = useStore();
   const { tema, definir: definirTema } = useTheme();
   const { baixarCalendario } = useUI();
   const { toast } = useToast();
@@ -68,7 +67,7 @@ export function ConfiguracoesPage() {
   if (!data || !derived) return null;
 
   const avisos = data.preferencias?.avisos || { das: true, declaracao: true, limite: true, dicas: true };
-  const uso = repository.getUso();
+  const uso = usoStats || { dias: [], lancamentos: 0, importacoesXML: 0, importacoesExtrato: 0, dasPagos: 0 };
 
   const categoriasCnae = Array.from(new Set(ATIVIDADES.map((a) => a.categoria).filter(Boolean)));
   const cnaePrincipalObj = ATIVIDADES.find((a) => a.id === atividade);
@@ -103,24 +102,30 @@ export function ConfiguracoesPage() {
     setAtividadesSecundarias((prev) => prev.filter((id) => id !== novoId));
   };
 
-  const salvarPerfilForm = (e) => {
+  const salvarPerfilForm = async (e) => {
     e.preventDefault();
     if (!isValidCNPJ(cnpj)) {
       setErroPerfil('Informe um CNPJ válido.');
       return;
     }
     setErroPerfil('');
-    salvarEmpresa({
-      nome: nome.trim(),
-      email: email.trim(),
-      cnpj: onlyDigits(cnpj),
-      razaoSocial: razaoSocial.trim(),
-      nomeFantasia: nomeFantasia.trim(),
-      atividade,
-      atividadesSecundarias: atividadesSecundarias.slice(0, 16),
-      dataAbertura,
-    });
-    toast('Dados da empresa atualizados com sucesso.');
+    try {
+      await salvarEmpresa({
+        nome: nome.trim(),
+        email: email.trim(),
+        cnpj: onlyDigits(cnpj),
+        razaoSocial: razaoSocial.trim(),
+        nomeFantasia: nomeFantasia.trim(),
+        atividade,
+        atividadesSecundarias: atividadesSecundarias.slice(0, 16),
+        dataAbertura,
+      });
+      toast('Dados da empresa atualizados com sucesso.');
+    } catch (err) {
+      const msg = err?.message || 'Não foi possível atualizar os dados da empresa.';
+      setErroPerfil(msg);
+      toast(msg, 'warn');
+    }
   };
 
   const exportarPlanilha = () => {
@@ -188,7 +193,7 @@ export function ConfiguracoesPage() {
         </p>
       </motion.div>
 
-      {/* 1. Perfil e empresa + Modo de uso */}
+      {/* 1. Perfil e empresa + Limpeza rápida de dados de exemplo */}
       <motion.section id="sec-perfil" variants={rise} className="card p-6 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-line">
           <div>
@@ -196,32 +201,23 @@ export function ConfiguracoesPage() {
             <p className="text-aux text-ink3">Dados usados nos cálculos do limite e na preparação de guias e notas.</p>
           </div>
 
-          <div className="inline-flex p-1 rounded-ctl bg-sunken self-start sm:self-auto">
+          {derived?.temDadosExemplo && (
             <button
               type="button"
-              onClick={() => {
-                trocarModo('demo');
-                toast('Alternado para dados de exemplo.');
+              onClick={async () => {
+                try {
+                  await limparDadosExemplo();
+                  toast('Dados de exemplo removidos! Seus registros reais foram preservados.');
+                } catch (err) {
+                  toast(err?.message || 'Não foi possível remover os dados de exemplo.', 'warn');
+                }
               }}
-              className={`px-3 py-1.5 rounded-ctl text-aux font-medium ${
-                sessao?.modo === 'demo' ? 'bg-surface text-ink shadow-sm' : 'text-ink2'
-              }`}
+              className="btn btn-secondary btn-sm self-start sm:self-auto"
             >
-              Dados de exemplo
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Limpar dados de exemplo ({derived.totalItensExemplo})</span>
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                trocarModo('real');
-                toast('Alternado para seus dados.');
-              }}
-              className={`px-3 py-1.5 rounded-ctl text-aux font-medium ${
-                sessao?.modo === 'real' ? 'bg-surface text-ink shadow-sm' : 'text-ink2'
-              }`}
-            >
-              Meus dados
-            </button>
-          </div>
+          )}
         </div>
 
         <form onSubmit={salvarPerfilForm} className="space-y-4">
@@ -504,9 +500,13 @@ export function ConfiguracoesPage() {
                 <input
                   type="checkbox"
                   checked={avisos[item.id] !== false}
-                  onChange={(e) => {
-                    salvarPreferencias({ avisos: { [item.id]: e.target.checked } });
-                    toast('Preferência de aviso atualizada.');
+                  onChange={async (e) => {
+                    try {
+                      await salvarPreferencias({ avisos: { [item.id]: e.target.checked } });
+                      toast('Preferência de aviso atualizada.');
+                    } catch (err) {
+                      toast(err?.message || 'Não foi possível salvar a preferência.', 'warn');
+                    }
                   }}
                   className="w-4 h-4 accent-accent"
                 />

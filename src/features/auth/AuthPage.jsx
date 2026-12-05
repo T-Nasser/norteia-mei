@@ -6,13 +6,13 @@ import {
   ArrowRight, Sparkles, Lock, Mail, Check, Circle, ArrowLeft, AlertCircle,
 } from 'lucide-react';
 import { ThemeToggle, Field, Modal } from '@/components/ui';
+import { GoogleAuthButton, isGoogleAuthAvailable } from '@/components/GoogleAuthButton';
 import { useStore } from '@/data/store';
 import { useToast } from '@/components/Toast';
 import { maskCNPJ, isValidCNPJ } from '@/lib/cnpj';
 import { onlyDigits } from '@/lib/format';
 import { todayISO } from '@/lib/dates';
-import { ATIVIDADES } from '@/data/fiscalConfig';
-import { DEMO_COMPANY } from '@/data/mock';
+import { ATIVIDADES } from '@/data/publicConfig';
 import { ease, dur } from '@/lib/motion';
 import {
   consumePostLoginRedirect,
@@ -20,18 +20,6 @@ import {
   readPostLoginRedirect,
   savePostLoginRedirect,
 } from '@/lib/redirect';
-
-// Ative para `true` (ou defina VITE_ENABLE_GOOGLE_AUTH=true) quando a autenticação OAuth do backend for integrada.
-const ENABLE_GOOGLE_AUTH = import.meta.env.VITE_ENABLE_GOOGLE_AUTH === 'true';
-const STORAGE_KEY_MANTER_CONECTADO = 'norteia_manter_conectado';
-
-function lerPreferenciaManterConectado() {
-  try {
-    return window.localStorage.getItem(STORAGE_KEY_MANTER_CONECTADO) === 'true';
-  } catch {
-    return false;
-  }
-}
 
 /** Validação dos requisitos de senha do cadastro */
 function avaliarSenha(senha = '') {
@@ -43,35 +31,11 @@ function avaliarSenha(senha = '') {
   return { min8, temNumero, temEspecial, valida, pontos };
 }
 
-/** Ícone oficial do Google (4 cores originais dentro de viewBox 0 0 24 24) */
-function GoogleIcon({ className = 'w-4 h-4' }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
-      <path
-        fill="#4285F4"
-        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-      />
-      <path
-        fill="#34A853"
-        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-      />
-      <path
-        fill="#FBBC05"
-        d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-      />
-      <path
-        fill="#EA4335"
-        d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-      />
-    </svg>
-  );
-}
-
 /**
  * Login, cadastro (seção 8.1) e Onboarding de 3 passos (seção 8.2 + escolha do modo de uso na v2.0).
  */
 export function AuthPage() {
-  const { sessao, entrar, criarConta, verDemonstracao, concluirOnboarding, sair } = useStore();
+  const { sessao, entrar, entrarComGoogle, criarConta, concluirOnboarding, sair } = useStore();
   const { toast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
@@ -106,14 +70,13 @@ export function AuthPage() {
   const [confirmarSenha, setConfirmarSenha] = useState('');
   const [mostrarSenha, setMostrarSenha] = useState(false);
   const [mostrarConfirmarSenha, setMostrarConfirmarSenha] = useState(false);
-  const [manterConectado, setManterConectado] = useState(() => lerPreferenciaManterConectado());
+  const [manterConectado, setManterConectado] = useState(false);
   const [carregando, setCarregando] = useState(false);
   const [erros, setErros] = useState({});
   const [shakeKey, setShakeKey] = useState(0);
   const [esqueciAberto, setEsqueciAberto] = useState(false);
   const [emailRecuperacao, setEmailRecuperacao] = useState('');
   const [erroRecuperacao, setErroRecuperacao] = useState(null);
-  const [googleBreveAberto, setGoogleBreveAberto] = useState(false);
 
   // Onboarding (3 passos)
   const [passo, setPasso] = useState(1);
@@ -125,8 +88,16 @@ export function AuthPage() {
   const [nomeFantasia, setNomeFantasia] = useState('');
   const [atividade, setAtividade] = useState('servicos');
   const [dataAbertura, setDataAbertura] = useState('');
-  const [nome, setNome] = useState('');
+  const [nome, setNome] = useState(() => sessao?.nome || '');
   const [modoEscolhido, setModoEscolhido] = useState('real');
+
+  useEffect(() => {
+    if (emOnboarding && sessao?.nome) {
+      setNome((prev) => prev || sessao.nome);
+    }
+  }, [emOnboarding, sessao?.nome]);
+
+  const googleDisponivel = isGoogleAuthAvailable();
 
   const reqSenha = avaliarSenha(senha);
   const senhasCoincidem = confirmarSenha.length > 0 && senha === confirmarSenha;
@@ -178,29 +149,71 @@ export function AuthPage() {
 
     setErros({});
     setCarregando(true);
-    await new Promise((r) => setTimeout(r, 360));
-    setCarregando(false);
-
-    if (aba === 'entrar' && senha === 'errada123') {
-      setErros({ credenciais: 'Não foi possível entrar. Confira o e-mail e a senha e tente novamente.' });
-      setShakeKey((k) => k + 1);
-      return;
-    }
-
-    if (aba === 'criar') {
-      setPasso(1);
-      criarConta(email.trim());
-      toast('Conta criada! Agora informe os dados básicos do seu MEI.');
-    } else {
-      try {
-        window.localStorage.setItem(STORAGE_KEY_MANTER_CONECTADO, manterConectado ? 'true' : 'false');
-      } catch {
-        // Ignora falha de gravação em contexto restrito
+    try {
+      if (aba === 'criar') {
+        const novaSessao = await criarConta(emailLimpo, { senha });
+        if (novaSessao?.onboardingConcluido) {
+          const destino = consumePostLoginRedirect(location.search);
+          toast('Conta criada! Bem-vindo ao Norteia MEI.');
+          navigate(destino, { replace: true });
+        } else {
+          setPasso(1);
+          toast('Conta criada! Agora informe os dados básicos do seu MEI.');
+          navigate('/onboarding', { replace: true });
+        }
+      } else {
+        const sessaoLogada = await entrar(emailLimpo, { senha, manterConectado });
+        if (sessaoLogada && !sessaoLogada.onboardingConcluido) {
+          setNome((prev) => prev || sessaoLogada.nome || '');
+          setPasso(1);
+          toast('Complete os dados básicos do seu MEI para continuar.');
+          navigate('/onboarding', { replace: true });
+        } else {
+          const destino = consumePostLoginRedirect(location.search);
+          toast('Bem-vindo de volta ao Norteia MEI.');
+          navigate(destino, { replace: true });
+        }
       }
-      entrar(email.trim(), { manterConectado });
-      const destino = consumePostLoginRedirect(location.search);
-      toast('Bem-vindo de volta ao Norteia MEI.');
-      navigate(destino, { replace: true });
+    } catch (err) {
+      const apiErrors = err?.details?.errors || err?.details?.erros;
+      const errosApi = {};
+      if (apiErrors && typeof apiErrors === 'object' && !Array.isArray(apiErrors)) {
+        if (typeof apiErrors.email === 'string') errosApi.email = apiErrors.email;
+        if (typeof apiErrors.senha === 'string') errosApi.senha = apiErrors.senha;
+      }
+      errosApi.credenciais =
+        err?.message || 'Não foi possível concluir a solicitação. Confira seus dados e tente novamente.';
+      setErros(errosApi);
+      setShakeKey((k) => k + 1);
+    } finally {
+      setCarregando(false);
+    }
+  };
+
+  const handleGoogleCredential = async (credential) => {
+    if (carregando || !credential) return;
+    setErros({});
+    setCarregando(true);
+    try {
+      const sessaoLogada = await entrarComGoogle(credential, { manterConectado });
+      if (!sessaoLogada?.onboardingConcluido) {
+        setNome(sessaoLogada?.nome || '');
+        setPasso(1);
+        toast('Conta Google conectada! Agora informe os dados básicos do seu MEI.');
+        navigate('/onboarding', { replace: true });
+      } else {
+        const destino = consumePostLoginRedirect(location.search);
+        toast('Bem-vindo ao Norteia MEI.');
+        navigate(destino, { replace: true });
+      }
+    } catch (err) {
+      setErros({
+        credenciais:
+          err?.message || 'Não foi possível entrar com o Google. Tente novamente em instantes.',
+      });
+      setShakeKey((k) => k + 1);
+    } finally {
+      setCarregando(false);
     }
   };
 
@@ -218,7 +231,7 @@ export function AuthPage() {
     e.preventDefault();
     if (buscandoCnpj) return;
     if (!isValidCNPJ(cnpj)) {
-      setErros({ cnpj: 'CNPJ inválido. Confira os 14 números ou preencha um CNPJ de exemplo abaixo.' });
+      setErros({ cnpj: 'CNPJ inválido. Confira os 14 números informados.' });
       return;
     }
     setErros({});
@@ -227,32 +240,21 @@ export function AuthPage() {
     setBuscandoCnpj(false);
 
     const digits = onlyDigits(cnpj);
-    const isDemoCnpj = digits === onlyDigits(DEMO_COMPANY.cnpj);
 
     if (digits !== ultimoCnpjConsultado) {
-      if (isDemoCnpj) {
-        setAvisoManualCnpj(false);
-        setRazaoSocial(DEMO_COMPANY.razaoSocial);
-        setNomeFantasia(DEMO_COMPANY.nomeFantasia);
-        setAtividade(DEMO_COMPANY.atividade || 'servicos');
-        setDataAbertura(DEMO_COMPANY.dataAbertura);
-        setNome(DEMO_COMPANY.nome);
-        setModoEscolhido('demo');
-      } else {
-        setAvisoManualCnpj(true);
-        setRazaoSocial('');
-        setNomeFantasia('');
-        setDataAbertura('');
-        setNome('');
-        setModoEscolhido('real');
-      }
+      setAvisoManualCnpj(true);
+      setRazaoSocial('');
+      setNomeFantasia('');
+      setDataAbertura('');
+      setNome((prev) => prev || sessao?.nome || '');
+      setModoEscolhido('real');
       setUltimoCnpjConsultado(digits);
     }
     setPasso(2);
   };
 
-  const resetarOnboarding = () => {
-    sair();
+  const resetarOnboarding = async () => {
+    await sair();
     setErros({});
     setPasso(1);
     setCnpj('');
@@ -287,6 +289,7 @@ export function AuthPage() {
 
   const finalizarOnboarding = async () => {
     if (carregando) return;
+    setErros({});
     setCarregando(true);
     try {
       await concluirOnboarding(
@@ -304,16 +307,13 @@ export function AuthPage() {
       const destino = consumePostLoginRedirect(location.search);
       toast('Tudo pronto! Bem-vindo ao Norteia MEI.');
       navigate(destino, { replace: true });
+    } catch (err) {
+      const msg = err?.message || 'Não foi possível concluir o cadastro agora. Tente novamente.';
+      setErros({ onboarding: msg });
+      toast(msg, 'warn');
     } finally {
       setCarregando(false);
     }
-  };
-
-  const abrirDemoDireto = () => {
-    const destino = consumePostLoginRedirect(location.search);
-    verDemonstracao();
-    toast('Você está explorando com dados de exemplo.');
-    navigate(destino, { replace: true });
   };
 
   return (
@@ -454,23 +454,14 @@ export function AuthPage() {
                       </motion.div>
                     </AnimatePresence>
 
-                    {/* Botão Google via feature flag: oculto até a integração OAuth no backend */}
-                    {ENABLE_GOOGLE_AUTH && (
+                    {/* Botão oficial Google Identity Services */}
+                    {googleDisponivel && (
                       <div className="space-y-3">
-                        <button
-                          type="button"
-                          onClick={() => setGoogleBreveAberto(true)}
-                          title="Integração em desenvolvimento"
-                          className="btn btn-secondary auth-neu-btn w-full opacity-75 hover:opacity-100 cursor-pointer"
-                        >
-                          <GoogleIcon className="w-4 h-4 shrink-0" />
-                          <span>
-                            {aba === 'entrar' ? 'Continuar com Google' : 'Cadastrar com Google'}
-                          </span>
-                          <span className="text-aux font-semibold px-2 py-0.5 rounded-full bg-sunken text-ink3 ml-auto">
-                            Em breve
-                          </span>
-                        </button>
+                        <GoogleAuthButton
+                          mode={aba}
+                          disabled={carregando}
+                          onCredential={handleGoogleCredential}
+                        />
 
                         <div className="flex items-center gap-3 text-aux text-ink3">
                           <span className="h-px flex-1 bg-line" />
@@ -716,16 +707,7 @@ export function AuthPage() {
                                 type="checkbox"
                                 checked={manterConectado}
                                 onChange={(e) => {
-                                  const next = e.target.checked;
-                                  setManterConectado(next);
-                                  try {
-                                    window.localStorage.setItem(
-                                      STORAGE_KEY_MANTER_CONECTADO,
-                                      next ? 'true' : 'false',
-                                    );
-                                  } catch {
-                                    // Ignora falha de gravação em contexto restrito
-                                  }
+                                  setManterConectado(e.target.checked);
                                 }}
                                 className="sr-only peer"
                               />
@@ -777,32 +759,6 @@ export function AuthPage() {
                 </div>
               </motion.div>
 
-              {/* Atalho rápido para explorar a demonstração — agrupado logo abaixo do login/criar conta */}
-              <motion.div
-                layout="position"
-                whileHover={{ y: -2 }}
-                transition={{ duration: dur.base, ease }}
-                className="card card-hover auth-neu-card p-3.5 sm:p-4 bg-accent-soft/65 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-              >
-                <div className="space-y-0.5 min-w-0">
-                  <p className="text-body font-semibold text-ink flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-accent shrink-0" />
-                    <span>Quer testar o painel preenchido agora?</span>
-                  </p>
-                  <p className="text-aux text-ink2">
-                    Acesse imediatamente com dados de exemplo sem precisar digitar nada.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={abrirDemoDireto}
-                  className="btn btn-secondary auth-neu-btn btn-sm shrink-0 group self-start sm:self-auto"
-                >
-                  <Sparkles className="w-4 h-4" />
-                  <span>Explorar exemplo</span>
-                  <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
-                </button>
-              </motion.div>
             </div>
             </LayoutGroup>
           </motion.div>
@@ -872,20 +828,6 @@ export function AuthPage() {
                       aria-describedby="onb-cnpj-feedback"
                     />
                   </Field>
-
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-aux text-ink3">
-                    <span>Não está com o CNPJ em mãos?</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCnpj(maskCNPJ(DEMO_COMPANY.cnpj));
-                        setErros({});
-                      }}
-                      className="btn btn-link text-aux min-h-[36px] px-1 -mx-1 inline-flex items-center self-start sm:self-auto"
-                    >
-                      Preencher CNPJ de exemplo válido
-                    </button>
-                  </div>
 
                   <div className="flex justify-end pt-2">
                     <button type="submit" disabled={buscandoCnpj} className="btn btn-primary w-full sm:w-auto">
@@ -1058,32 +1000,10 @@ export function AuthPage() {
                     ))}
                   </div>
 
-                  {/* Escolha do modo de uso (v2.0 seção 4.1) */}
+                  {/* Escolha inicial exclusiva no fim do cadastro (IS_EXEMPLO = 0 ou 1) */}
                   <div className="space-y-2 pt-1">
                     <p className="text-body font-medium text-ink">Como prefere começar agora?</p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <button
-                        type="button"
-                        aria-pressed={modoEscolhido === 'demo'}
-                        onClick={() => setModoEscolhido('demo')}
-                        className={`text-left rounded-ctl p-3.5 border transition-colors ${
-                          modoEscolhido === 'demo'
-                            ? 'border-accent bg-accent-soft/50'
-                            : 'border-line bg-sunken/40 hover:bg-sunken/70'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <p className="text-body font-semibold text-ink">Explorar com dados de exemplo</p>
-                          {modoEscolhido === 'demo' ? (
-                            <CheckCircle2 className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
-                          ) : (
-                            <Circle className="w-4 h-4 text-ink3/50 shrink-0" aria-hidden="true" />
-                          )}
-                        </div>
-                        <p className="text-aux text-ink2 mt-0.5">
-                          Painel já preenchido para testar todas as funções.
-                        </p>
-                      </button>
                       <button
                         type="button"
                         aria-pressed={modoEscolhido === 'real'}
@@ -1095,7 +1015,7 @@ export function AuthPage() {
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <p className="text-body font-semibold text-ink">Começar com meus dados</p>
+                          <p className="text-body font-semibold text-ink">Usar os próprios dados</p>
                           {modoEscolhido === 'real' ? (
                             <CheckCircle2 className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
                           ) : (
@@ -1103,11 +1023,35 @@ export function AuthPage() {
                           )}
                         </div>
                         <p className="text-aux text-ink2 mt-0.5">
-                          Começa do zero e guarda tudo só no seu navegador.
+                          Conta zerada e pronta para registrar suas vendas, despesas e guias reais.
+                        </p>
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={modoEscolhido === 'exemplo'}
+                        onClick={() => setModoEscolhido('exemplo')}
+                        className={`text-left rounded-ctl p-3.5 border transition-colors ${
+                          modoEscolhido === 'exemplo'
+                            ? 'border-accent bg-accent-soft/50'
+                            : 'border-line bg-sunken/40 hover:bg-sunken/70'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-body font-semibold text-ink">Entrar com dados de exemplo</p>
+                          {modoEscolhido === 'exemplo' ? (
+                            <CheckCircle2 className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                          ) : (
+                            <Circle className="w-4 h-4 text-ink3/50 shrink-0" aria-hidden="true" />
+                          )}
+                        </div>
+                        <p className="text-aux text-ink2 mt-0.5">
+                          Popula registros fictícios identificados como exemplo para você explorar.
                         </p>
                       </button>
                     </div>
-                    <p className="text-aux text-ink3">Você pode alternar entre os dois modos a qualquer momento em Configurações.</p>
+                    <p className="text-aux text-ink3">
+                      Os dados de exemplo ficam marcados separadamente e podem ser limpos em 1 clique sem apagar nada do que você cadastrar de verdade.
+                    </p>
                   </div>
 
                   <div className="flex items-center justify-between gap-3 pt-2">
@@ -1209,46 +1153,6 @@ export function AuthPage() {
           </div>
         </form>
       </Modal>
-
-      {/* Modal de aviso: Conectar com Google em breve (renderizado apenas com a feature flag ativa) */}
-      {ENABLE_GOOGLE_AUTH && (
-        <Modal
-          open={googleBreveAberto}
-          onClose={() => setGoogleBreveAberto(false)}
-          title="Conexão com Google em breve"
-          maxWidth="max-w-md"
-        >
-          <div className="space-y-4">
-            <div className="flex items-center gap-3 p-3.5 rounded-ctl bg-sunken/60 border border-line">
-              <div className="w-10 h-10 rounded-full bg-surface border border-line flex items-center justify-center shrink-0">
-                <GoogleIcon className="w-5 h-5" />
-              </div>
-              <div>
-                <p className="text-body font-medium text-ink">Login com 1 clique</p>
-                <p className="text-aux text-ink3">Acesso rápido e seguro com sua conta Google</p>
-              </div>
-            </div>
-
-            <p className="text-body text-ink2 leading-relaxed">
-              Estamos concluindo a conexão com o Google para você entrar com apenas um toque, sem precisar decorar mais uma senha.
-            </p>
-
-            <p className="text-aux text-ink3">
-              Por enquanto, por favor utilize seu <strong>e-mail e senha</strong> para acessar ou criar sua conta no Norteia MEI.
-            </p>
-
-            <div className="flex justify-end pt-2">
-              <button
-                type="button"
-                onClick={() => setGoogleBreveAberto(false)}
-                className="btn btn-primary w-full sm:w-auto"
-              >
-                Entendi, vou usar e-mail e senha
-              </button>
-            </div>
-          </div>
-        </Modal>
-      )}
     </div>
   );
 }

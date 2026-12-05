@@ -34,7 +34,8 @@ import {
   resultadoMes,
   ultimosMeses,
 } from "@/data/calc";
-import { STATUS_SERVICO, fiscalConfig } from "@/data/fiscalConfig";
+import { fiscalConfig } from "@/data/publicConfig";
+import { STATUS_SERVICO } from "@/data/calc";
 import { money, pct, plural } from "@/lib/format";
 import {
   MESES,
@@ -186,7 +187,7 @@ export function InicioPage() {
   const precosSalvos = data.precosSalvos || [];
   const jaSalvouPreco = Boolean(
     data.preferencias?.jaSalvouPrecoCerto ||
-      (sessao?.modo === "real" && precosSalvos.length > 0),
+      precosSalvos.some((p) => !p?.isExemplo),
   );
 
   const {

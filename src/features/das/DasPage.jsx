@@ -46,7 +46,7 @@ import {
   DAS_STATUS,
   ZONAS,
 } from "@/data/calc";
-import { fiscalConfig as cfg } from "@/data/fiscalConfig";
+import { fiscalConfig as cfg } from "@/data/publicConfig";
 import { repository } from "@/data/repository";
 import { maskCNPJ } from "@/lib/cnpj";
 import { onlyDigits, money, pct, plural, uid } from "@/lib/format";
@@ -768,31 +768,50 @@ export function DasPage({ abaInicial = null }) {
       comprovanteId = uid("comp");
       await repository.salvarArquivo(comprovanteId, arquivo);
     }
-    marcarDasPago(modalGuia.key, { dataPagamento, comprovanteId });
-    setUltimoDesmarcado((prev) => (prev?.key === modalGuia.key ? null : prev));
-    toast(`DAS de ${fmtCompetencia(modalGuia.key)} marcado como pago.`);
-    setModalGuia(null);
+    try {
+      await marcarDasPago(modalGuia.key, {
+        dataPagamento,
+        comprovanteId,
+        comprovanteNome: arquivo?.name || null,
+        comprovanteTamanho: arquivo?.size || null,
+      });
+      setUltimoDesmarcado((prev) => (prev?.key === modalGuia.key ? null : prev));
+      toast(`DAS de ${fmtCompetencia(modalGuia.key)} marcado como pago.`);
+      setModalGuia(null);
+    } catch (err) {
+      const msg = err?.message || "Não foi possível registrar o pagamento do DAS.";
+      setErroModal(msg);
+      toast(msg, "warn");
+    }
   };
 
-  const handleDesmarcarGuia = (g) => {
+  const handleDesmarcarGuia = async (g) => {
     if (!g) return;
-    setUltimoDesmarcado({
-      key: g.key,
-      dataPagamento: g.dataPagamento || hoje,
-      comprovanteId: g.comprovanteId || null,
-    });
-    desmarcarDasPago(g.key);
-    toast(`DAS de ${fmtCompetencia(g.key)} desmarcado.`, "info");
+    try {
+      await desmarcarDasPago(g.key);
+      setUltimoDesmarcado({
+        key: g.key,
+        dataPagamento: g.dataPagamento || hoje,
+        comprovanteId: g.comprovanteId || null,
+      });
+      toast(`DAS de ${fmtCompetencia(g.key)} desmarcado.`, "info");
+    } catch (err) {
+      toast(err?.message || "Não foi possível desmarcar a guia.", "warn");
+    }
   };
 
-  const handleDesfazerDesmarque = () => {
+  const handleDesfazerDesmarque = async () => {
     if (!ultimoDesmarcado) return;
-    marcarDasPago(ultimoDesmarcado.key, {
-      dataPagamento: ultimoDesmarcado.dataPagamento,
-      comprovanteId: ultimoDesmarcado.comprovanteId,
-    });
-    toast(`Pagamento de ${fmtCompetencia(ultimoDesmarcado.key)} restaurado.`);
-    setUltimoDesmarcado(null);
+    try {
+      await marcarDasPago(ultimoDesmarcado.key, {
+        dataPagamento: ultimoDesmarcado.dataPagamento,
+        comprovanteId: ultimoDesmarcado.comprovanteId,
+      });
+      toast(`Pagamento de ${fmtCompetencia(ultimoDesmarcado.key)} restaurado.`);
+      setUltimoDesmarcado(null);
+    } catch (err) {
+      toast(err?.message || "Não foi possível restaurar o pagamento.", "warn");
+    }
   };
 
   const verComprovante = async (comprovanteId) => {
@@ -986,20 +1005,18 @@ export function DasPage({ abaInicial = null }) {
         </button>
       </div>
 
-      {/* Painel da aba principal ativa */}
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div
-          key={abaAtiva}
-          id={`das-panel-${abaAtiva}`}
-          role="tabpanel"
-          aria-labelledby={`das-tab-${abaAtiva}`}
-          tabIndex={-1}
-          initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6 }}
-          transition={{ duration: prefersReducedMotion ? 0 : 0.2, ease }}
-          className="focus:outline-none"
-        >
+      {/* Painel da aba principal ativa (transição enter-only sem bloqueio de AnimatePresence mode="wait") */}
+      <motion.div
+        key={abaAtiva}
+        id={`das-panel-${abaAtiva}`}
+        role="tabpanel"
+        aria-labelledby={`das-tab-${abaAtiva}`}
+        tabIndex={-1}
+        initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: prefersReducedMotion ? 0 : 0.2, ease }}
+        className="focus:outline-none"
+      >
           {abaAtiva === "saude" && (
             <SaudeMeiPage
               embedded
@@ -1117,25 +1134,21 @@ export function DasPage({ abaInicial = null }) {
                 )}
               </div>
 
-              {/* Conteúdo da sub-aba de Obrigações */}
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.div
-                  key={subAbaObrigacoes}
-                  id={`das-subpanel-${subAbaObrigacoes}`}
-                  role="tabpanel"
-                  aria-labelledby={`das-subtab-${subAbaObrigacoes}`}
-                  initial={
-                    prefersReducedMotion ? false : { opacity: 0, y: 8 }
-                  }
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={
-                    prefersReducedMotion ? undefined : { opacity: 0, y: -6 }
-                  }
-                  transition={{
-                    duration: prefersReducedMotion ? 0 : 0.2,
-                    ease,
-                  }}
-                >
+              {/* Conteúdo da sub-aba de Obrigações (transição enter-only sem bloqueio de AnimatePresence mode="wait") */}
+              <motion.div
+                key={subAbaObrigacoes}
+                id={`das-subpanel-${subAbaObrigacoes}`}
+                role="tabpanel"
+                aria-labelledby={`das-subtab-${subAbaObrigacoes}`}
+                initial={
+                  prefersReducedMotion ? false : { opacity: 0, y: 8 }
+                }
+                animate={{ opacity: 1, y: 0 }}
+                transition={{
+                  duration: prefersReducedMotion ? 0 : 0.2,
+                  ease,
+                }}
+              >
                   {subAbaObrigacoes === "guia" ? (
                     <div className="space-y-6">
                       {/* Banner discreto para desfazer desmarque recente */}
@@ -2135,14 +2148,12 @@ export function DasPage({ abaInicial = null }) {
                   ) : (
                     <DeclaracaoPage embedded />
                   )}
-                </motion.div>
-              </AnimatePresence>
+              </motion.div>
             </div>
           )}
 
           {abaAtiva === "simulador" && <SimuladorPage embedded />}
-        </motion.div>
-      </AnimatePresence>
+      </motion.div>
 
       <FixedOrientationBlock />
 

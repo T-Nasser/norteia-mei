@@ -4,6 +4,13 @@ services:
     runtime: static
     buildCommand: npm install && npm run build
     staticPublishPath: ./dist
+    envVars:
+      - key: VITE_API_URL
+        value: /api
+      - key: VITE_PUBLIC_BACKEND_ENABLED
+        value: "true"
+      - key: VITE_PUBLIC_ENABLE_GOOGLE_AUTH
+        value: "false"
     headers:
       - path: /*
         name: X-Frame-Options
@@ -14,7 +21,16 @@ services:
       - path: /*
         name: Referrer-Policy
         value: strict-origin-when-cross-origin
+      - path: /*
+        name: Permissions-Policy
+        value: camera=(), microphone=(), geolocation=(), payment=()
+      - path: /*
+        name: Content-Security-Policy
+        value: "default-src 'self'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' https://*.alwaysdata.net; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
     routes:
+      - type: rewrite
+        source: /api/*
+        destination: https://nasser.alwaysdata.net/api/*
       - type: rewrite
         source: /*
         destination: /index.html

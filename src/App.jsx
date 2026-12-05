@@ -81,7 +81,7 @@ function PageFrame({ children }) {
 function UnauthenticatedFallback({ emOnboarding }) {
   const location = useLocation();
   if (emOnboarding) {
-    return <Navigate to="/entrar" replace />;
+    return <Navigate to="/onboarding" replace />;
   }
   if (isProtectedAppPath(location.pathname)) {
     return <Navigate to={buildAuthUrl(`${location.pathname}${location.search}`)} replace />;
@@ -90,9 +90,30 @@ function UnauthenticatedFallback({ emOnboarding }) {
 }
 
 function AppRoutes() {
-  const { sessao, status, erro, recarregar } = useStore();
+  const {
+    sessao,
+    verificandoSessao,
+    publicConfigStatus,
+    publicConfigErro,
+    recarregarPublicConfig,
+    status,
+    erro,
+    recarregar,
+  } = useStore();
   const autenticado = sessao?.logado && sessao?.onboardingConcluido;
   const emOnboarding = sessao?.logado && !sessao?.onboardingConcluido;
+
+  if (publicConfigStatus === 'loading' || verificandoSessao) {
+    return <RouteFallback />;
+  }
+
+  if (publicConfigStatus === 'error') {
+    return (
+      <div className="min-h-screen bg-page flex items-center justify-center p-4">
+        <ScreenStatus error={publicConfigErro} onRetry={recarregarPublicConfig} />
+      </div>
+    );
+  }
 
   if (!autenticado) {
     return (
@@ -100,9 +121,16 @@ function AppRoutes() {
         <Routes>
           <Route
             path="/"
-            element={emOnboarding ? <Navigate to="/entrar" replace /> : <LandingPage />}
+            element={emOnboarding ? <Navigate to="/onboarding" replace /> : <LandingPage />}
           />
-          <Route path="/entrar" element={<AuthPage />} />
+          <Route
+            path="/entrar"
+            element={emOnboarding ? <Navigate to="/onboarding" replace /> : <AuthPage />}
+          />
+          <Route
+            path="/onboarding"
+            element={emOnboarding ? <AuthPage /> : <Navigate to="/entrar" replace />}
+          />
           <Route path="/apresentacao" element={<LandingPage />} />
           <Route path="*" element={<UnauthenticatedFallback emOnboarding={emOnboarding} />} />
         </Routes>
@@ -138,6 +166,7 @@ function AppRoutes() {
                           <Route path="/contadores" element={<ContadoresPage />} />
                           <Route path="/configuracoes" element={<ConfiguracoesPage />} />
                           <Route path="/entrar" element={<Navigate to="/" replace />} />
+                          <Route path="/onboarding" element={<Navigate to="/" replace />} />
                           <Route path="*" element={<Navigate to="/" replace />} />
                         </Routes>
                       </Suspense>

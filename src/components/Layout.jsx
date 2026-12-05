@@ -15,12 +15,12 @@ import { useToast } from './Toast';
 import { maskCNPJ } from '@/lib/cnpj';
 import { onlyDigits, initials } from '@/lib/format';
 import { copyText, downloadBlob, toCSV } from '@/lib/download';
-import { fiscalConfig as cfg } from '@/data/fiscalConfig';
+import { fiscalConfig as cfg } from '@/data/publicConfig';
 import { guiasDoAno } from '@/data/calc';
 import { yearOf, todayISO } from '@/lib/dates';
 
 export function Layout({ children }) {
-  const { data, derived, sessao, sair, trocarModo, marcarNotificacoesLidas } = useStore();
+  const { data, derived, sessao, sair, limparDadosExemplo, marcarNotificacoesLidas } = useStore();
   const { setBuscaAberta, abrirRegistrar, abrirAssistente } = useUI();
   const {
     openDrawer: abrirMissoes,
@@ -302,14 +302,21 @@ export function Layout({ children }) {
                     className="w-2 h-2 ml-1 rounded-full bg-pos shrink-0"
                     title="Dados sincronizados no navegador"
                   />
-                  {sessao?.modo === 'demo' && (
+                  {derived?.temDadosExemplo && (
                     <button
                       type="button"
-                      onClick={() => trocarModo('real')}
-                      title="Alternar para seus dados"
-                      className="inline-flex items-center rounded-full bg-accent-soft text-accent px-2 py-0.5 text-[10px] font-medium"
+                      onClick={async () => {
+                        try {
+                          await limparDadosExemplo();
+                          toast('Dados de exemplo removidos! Seus registros reais foram preservados.');
+                        } catch (err) {
+                          toast(err?.message || 'Não foi possível remover os dados de exemplo.', 'warn');
+                        }
+                      }}
+                      title="Remover registros fictícios de exemplo em 1 clique"
+                      className="inline-flex items-center rounded-full bg-accent-soft text-accent px-2 py-0.5 text-[10px] font-medium hover:opacity-90 transition-opacity"
                     >
-                      Exemplo
+                      Exemplo · Limpar
                     </button>
                   )}
                 </div>
@@ -658,7 +665,7 @@ export function Layout({ children }) {
                     <div className="pt-1 border-t border-line">
                       <button
                         type="button"
-                        onClick={() => { setAvatarAberto(false); sair(); navigate('/'); }}
+                        onClick={async () => { setAvatarAberto(false); await sair(); navigate('/'); }}
                         className="w-full text-left px-3 py-2 rounded-ctl text-body text-risk hover:bg-risk-soft/60 flex items-center gap-2.5"
                       >
                         <LogOut className="w-4 h-4" /> Sair
@@ -1217,9 +1224,9 @@ export function Layout({ children }) {
             <motion.button
               type="button"
               whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
-              onClick={() => {
+              onClick={async () => {
                 setMaisAberto(false);
-                sair();
+                await sair();
                 navigate('/');
               }}
               className="w-full min-h-[48px] px-4 py-3 rounded-card flex items-center justify-center gap-2.5 text-body font-medium text-risk hover:bg-risk-soft/45 transition-colors"

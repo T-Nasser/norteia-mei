@@ -13,11 +13,10 @@ import { SignatureCanvas } from '@/components/SignatureCanvas';
 import { ReceiptLivePreview } from '@/components/ReceiptLivePreview';
 import { useStore } from '@/data/store';
 import { useToast } from '@/components/Toast';
-import { fiscalConfig as cfg } from '@/data/fiscalConfig';
-import { GUIA_NFSE_CONTENT } from '@/data/guiaNfseContent';
+import { fiscalConfig as cfg, GUIA_NFSE_CONTENT } from '@/data/publicConfig';
 import { readFileText, parseNFSeXML, parseNFSePDF } from '@/lib/parsers';
-import { sampleNFSeXML } from '@/data/samples';
 import { copyText } from '@/lib/download';
+import { isImageFile } from '@/lib/security';
 import { maskDoc, maskCNPJ } from '@/lib/cnpj';
 import {
   maskMoneyInput, moneyInputFromNumber, parseBRNumber, money, onlyDigits, normalize,
@@ -103,7 +102,6 @@ export function NotasPage({ forceFlow = false }) {
   const [formSaldoRestanteStr, setFormSaldoRestanteStr] = useState('');
   const [formAssinaturaTipo, setFormAssinaturaTipo] = useState('nome'); // 'nome' | 'desenhada'
   const [formAssinaturaCanvas, setFormAssinaturaCanvas] = useState('');
-  const [formPronomeRecebimento, setFormPronomeRecebimento] = useState('recebi'); // 'recebi' | 'recebemos'
   const [formMaisDetalhesAberto, setFormMaisDetalhesAberto] = useState(false);
   const [formRegistrarReceita, setFormRegistrarReceita] = useState(true);
   const [formReceitaVinculadaId, setFormReceitaVinculadaId] = useState(null);
@@ -183,7 +181,6 @@ export function NotasPage({ forceFlow = false }) {
     setFormSaldoRestanteStr('');
     setFormAssinaturaTipo('nome');
     setFormAssinaturaCanvas('');
-    setFormPronomeRecebimento('recebi');
     setFormMaisDetalhesAberto(false);
     setFormSalvarNovoCliente(true);
 
@@ -199,9 +196,8 @@ export function NotasPage({ forceFlow = false }) {
       if (dadosIniciais.saldoRestante) {
         setFormSaldoRestanteStr(moneyInputFromNumber(dadosIniciais.saldoRestante));
       }
-      setFormAssinaturaTipo(dadosIniciais.assinaturaTipo || 'nome');
-      setFormAssinaturaCanvas(dadosIniciais.assinaturaCanvas || '');
-      setFormPronomeRecebimento(dadosIniciais.pronomeRecebimento || 'recebi');
+      setFormAssinaturaTipo(dadosIniciais.assinaturaTipo || (dadosIniciais.assinatura?.vetor ? 'desenhada' : 'nome'));
+      setFormAssinaturaCanvas(dadosIniciais.assinaturaCanvas || dadosIniciais.assinatura?.vetor || '');
       setFormRegistrarReceita(false); // recibos duplicados não duplicam receita por padrão
       return;
     }
@@ -291,7 +287,7 @@ export function NotasPage({ forceFlow = false }) {
   const formValorExtenso = useMemo(() => valorPorExtenso(formValorNum), [formValorNum]);
 
   // Submissão do formulário de novo recibo
-  const handleGerarRecibo = (e) => {
+  const handleGerarRecibo = async (e) => {
     e.preventDefault();
     setErroForm('');
 
@@ -308,52 +304,58 @@ export function NotasPage({ forceFlow = false }) {
       return;
     }
 
-    // Se cliente é novo e marcou para salvar
-    let finalClienteId = formClienteId;
-    if (!finalClienteId && formSalvarNovoCliente && formClienteNome.trim()) {
-      const limpoDoc = onlyDigits(formClienteDoc);
-      const novoCli = salvarCliente({
-        nome: formClienteNome.trim(),
-        doc: limpoDoc,
-        tipo: limpoDoc.length > 11 ? 'empresa' : 'pessoa',
-        telefone: formClienteTelefone.trim(),
-        email: formClienteEmail.trim(),
+    try {
+      // Se cliente é novo e marcou para salvar
+      let finalClienteId = formClienteId;
+      if (!finalClienteId && formSalvarNovoCliente && formClienteNome.trim()) {
+        const limpoDoc = onlyDigits(formClienteDoc);
+        const novoCli = await salvarCliente({
+          nome: formClienteNome.trim(),
+          doc: limpoDoc,
+          tipo: limpoDoc.length > 11 ? 'empresa' : 'pessoa',
+          telefone: formClienteTelefone.trim(),
+          email: formClienteEmail.trim(),
+          cidade: data?.company?.cidade || 'São Paulo',
+        });
+        finalClienteId = novoCli.id;
+      }
+
+      const numeroReciboFinal = formNumero.trim() || formatarNumeroRecibo(proximoNumeroSugerido);
+
+      const novoRecibo = await salvarRecibo({
+        numero: numeroReciboFinal,
+        data: formData || todayISO(),
+        clienteId: finalClienteId || null,
+        clienteNome: formClienteNome.trim(),
+        clienteDoc: onlyDigits(formClienteDoc),
+        clienteTelefone: formClienteTelefone.trim(),
+        clienteEmail: formClienteEmail.trim(),
+        descricao: formDescricao.trim(),
+        valor: formValorNum,
+        formaPagamento: formFormaPagamento,
+        tipo: formTipoPagamento,
+        saldoRestante: formTipoPagamento === 'parcial' ? formSaldoRestanteNum : 0,
+        assinaturaTipo: formAssinaturaTipo,
+        assinaturaCanvas: formAssinaturaTipo === 'desenhada' ? formAssinaturaCanvas : '',
+        pronomeRecebimento: 'RECEBI',
+        registrarReceita: formRegistrarReceita,
+        receitaVinculadaId: formReceitaVinculadaId,
+        servicoId: formServicoVinculadoId,
         cidade: data?.company?.cidade || 'São Paulo',
       });
-      finalClienteId = novoCli.id;
+
+      toast(`Recibo #${numeroReciboFinal} gerado com sucesso!`);
+      setEmNovoRecibo(false);
+      setReciboVisualizar(novoRecibo);
+      navigate('/notas', {
+        replace: true,
+        state: { reciboVisualizarId: novoRecibo?.id },
+      });
+    } catch (err) {
+      const msg = err?.message || 'Não foi possível gerar o recibo.';
+      setErroForm(msg);
+      toast(msg, 'warn');
     }
-
-    const numeroReciboFinal = formNumero.trim() || formatarNumeroRecibo(proximoNumeroSugerido);
-
-    const novoRecibo = salvarRecibo({
-      numero: numeroReciboFinal,
-      data: formData || todayISO(),
-      clienteId: finalClienteId || null,
-      clienteNome: formClienteNome.trim(),
-      clienteDoc: onlyDigits(formClienteDoc),
-      clienteTelefone: formClienteTelefone.trim(),
-      clienteEmail: formClienteEmail.trim(),
-      descricao: formDescricao.trim(),
-      valor: formValorNum,
-      formaPagamento: formFormaPagamento,
-      tipo: formTipoPagamento,
-      saldoRestante: formTipoPagamento === 'parcial' ? formSaldoRestanteNum : 0,
-      assinaturaTipo: formAssinaturaTipo,
-      assinaturaCanvas: formAssinaturaCanvas,
-      pronomeRecebimento: formPronomeRecebimento,
-      registrarReceita: formRegistrarReceita,
-      receitaVinculadaId: formReceitaVinculadaId,
-      servicoId: formServicoVinculadoId,
-      cidade: data?.company?.cidade || 'São Paulo',
-    });
-
-    toast(`Recibo #${numeroReciboFinal} gerado com sucesso!`);
-    setEmNovoRecibo(false);
-    setReciboVisualizar(novoRecibo);
-    navigate('/notas', {
-      replace: true,
-      state: { reciboVisualizarId: novoRecibo?.id },
-    });
   };
 
   /* =========================================================================
@@ -448,6 +450,10 @@ export function NotasPage({ forceFlow = false }) {
 
     for (let i = 0; i < files.length; i++) {
       const f = files[i];
+      if (isImageFile(f)) {
+        toast('Imagens não são permitidas. Envie apenas o arquivo XML ou PDF da nota.', 'warn');
+        continue;
+      }
       const isXml = f.name.toLowerCase().endsWith('.xml') || f.type.includes('xml');
       const isPdf = f.name.toLowerCase().endsWith('.pdf') || f.type.includes('pdf');
 
@@ -534,7 +540,7 @@ export function NotasPage({ forceFlow = false }) {
     setModalImportarNotaAberto(true);
   };
 
-  const confirmarSalvarNota = () => {
+  const confirmarSalvarNota = async () => {
     if (!notaEmRevisao) return;
     const valor = parseBRNumber(notaEmRevisao.valorStr) || 0;
     if (!notaEmRevisao.numero.trim()) {
@@ -546,59 +552,65 @@ export function NotasPage({ forceFlow = false }) {
       return;
     }
 
-    // Procura ou cadastra cliente
-    let finalClienteId = null;
-    if (notaEmRevisao.clienteNome.trim()) {
-      const cliExistente = (data?.clientes || []).find(
-        (c) =>
-          (notaEmRevisao.clienteDoc && onlyDigits(c.doc) === onlyDigits(notaEmRevisao.clienteDoc)) ||
-          c.nome.toLowerCase() === notaEmRevisao.clienteNome.trim().toLowerCase(),
-      );
-      if (cliExistente) {
-        finalClienteId = cliExistente.id;
-      } else {
-        const limpoDoc = onlyDigits(notaEmRevisao.clienteDoc);
-        const novoCli = salvarCliente({
-          nome: notaEmRevisao.clienteNome.trim(),
-          doc: limpoDoc,
-          tipo: limpoDoc.length > 11 ? 'empresa' : 'pessoa',
-          cidade: data?.company?.cidade || 'São Paulo',
-        });
-        finalClienteId = novoCli.id;
+    try {
+      // Procura ou cadastra cliente
+      let finalClienteId = null;
+      if (notaEmRevisao.clienteNome.trim()) {
+        const cliExistente = (data?.clientes || []).find(
+          (c) =>
+            (notaEmRevisao.clienteDoc && onlyDigits(c.doc) === onlyDigits(notaEmRevisao.clienteDoc)) ||
+            c.nome.toLowerCase() === notaEmRevisao.clienteNome.trim().toLowerCase(),
+        );
+        if (cliExistente) {
+          finalClienteId = cliExistente.id;
+        } else {
+          const limpoDoc = onlyDigits(notaEmRevisao.clienteDoc);
+          const novoCli = await salvarCliente({
+            nome: notaEmRevisao.clienteNome.trim(),
+            doc: limpoDoc,
+            tipo: limpoDoc.length > 11 ? 'empresa' : 'pessoa',
+            cidade: data?.company?.cidade || 'São Paulo',
+          });
+          finalClienteId = novoCli.id;
+        }
       }
-    }
 
-    salvarNotaImportada({
-      nota: {
-        id: avisoDuplicidade ? avisoDuplicidade.notaExistente.id : undefined,
-        numero: notaEmRevisao.numero.trim(),
-        data: notaEmRevisao.data || todayISO(),
-        valor,
-        descricao: notaEmRevisao.descricao.trim() || `Nota fiscal #${notaEmRevisao.numero.trim()}`,
-        clienteId: finalClienteId,
-        origemRegistro: notaEmRevisao.tipoArquivo === 'pdf' ? 'pdf' : 'xml',
-        arquivoNome: notaEmRevisao.arquivoNome,
-      },
-      registrarReceita: notaEmRevisao.registrarReceita,
-    });
+      await salvarNotaImportada({
+        nota: {
+          id: avisoDuplicidade ? avisoDuplicidade.notaExistente.id : undefined,
+          numero: notaEmRevisao.numero.trim(),
+          data: notaEmRevisao.data || todayISO(),
+          valor,
+          descricao: notaEmRevisao.descricao.trim() || `Nota fiscal #${notaEmRevisao.numero.trim()}`,
+          clienteId: finalClienteId,
+          clienteNome: notaEmRevisao.clienteNome.trim(),
+          clienteDoc: onlyDigits(notaEmRevisao.clienteDoc),
+          origemRegistro: notaEmRevisao.tipoArquivo === 'pdf' ? 'pdf' : 'xml',
+          arquivoNome: notaEmRevisao.arquivoNome,
+        },
+        registrarReceita: notaEmRevisao.registrarReceita,
+      });
 
-    toast(
-      avisoDuplicidade
-        ? `Nota #${notaEmRevisao.numero} atualizada com sucesso.`
-        : `Nota #${notaEmRevisao.numero} importada com sucesso!`,
-    );
+      toast(
+        avisoDuplicidade
+          ? `Nota #${notaEmRevisao.numero} atualizada com sucesso.`
+          : `Nota #${notaEmRevisao.numero} importada com sucesso!`,
+      );
 
-    // Próximo arquivo da fila ou fecha
-    const proxIndice = indiceFila + 1;
-    if (proxIndice < filaImportacao.length) {
-      setIndiceFila(proxIndice);
-      prepararRevisaoNota(filaImportacao[proxIndice]);
-    } else {
-      setFilaImportacao([]);
-      setNotaEmRevisao(null);
-      setAvisoDuplicidade(null);
-      setModalImportarNotaAberto(false);
-      setAbaAtiva('notas');
+      // Próximo arquivo da fila ou fecha
+      const proxIndice = indiceFila + 1;
+      if (proxIndice < filaImportacao.length) {
+        setIndiceFila(proxIndice);
+        prepararRevisaoNota(filaImportacao[proxIndice]);
+      } else {
+        setFilaImportacao([]);
+        setNotaEmRevisao(null);
+        setAvisoDuplicidade(null);
+        setModalImportarNotaAberto(false);
+        setAbaAtiva('notas');
+      }
+    } catch (err) {
+      toast(err?.message || 'Não foi possível salvar a nota fiscal.', 'warn');
     }
   };
 
@@ -620,7 +632,7 @@ export function NotasPage({ forceFlow = false }) {
           title: `Recibo #${formatarNumeroRecibo(recibo.numero)}`,
           text: msg,
         });
-        registrarEnvioRecibo(recibo.id, 'whatsapp');
+        await registrarEnvioRecibo(recibo.id, 'whatsapp').catch(() => {});
         toast('Recibo compartilhado por WhatsApp.');
         if (reciboVisualizar?.id === recibo.id) {
           setReciboVisualizar((r) => ({
@@ -638,7 +650,7 @@ export function NotasPage({ forceFlow = false }) {
 
     // Fluxo assistido: baixa PDF e abre conversa
     baixarPdfRecibo(recibo, perfil);
-    registrarEnvioRecibo(recibo.id, 'whatsapp');
+    registrarEnvioRecibo(recibo.id, 'whatsapp').catch(() => {});
 
     const urlWa = telefone
       ? `https://wa.me/55${telefone}?text=${encodeURIComponent(msg)}`
@@ -662,7 +674,7 @@ export function NotasPage({ forceFlow = false }) {
     const corpo = gerarTextoRecibo(recibo, perfil);
 
     baixarPdfRecibo(recibo, perfil);
-    registrarEnvioRecibo(recibo.id, 'email');
+    registrarEnvioRecibo(recibo.id, 'email').catch(() => {});
 
     const mailto = `mailto:${encodeURIComponent(recibo.clienteEmail || '')}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}`;
     window.location.href = mailto;
@@ -788,40 +800,11 @@ export function NotasPage({ forceFlow = false }) {
             </div>
 
             <form onSubmit={handleGerarRecibo} className="space-y-5">
-              {/* Quem pagou (obrigatório) com marcador RECEBI / RECEBEMOS */}
+              {/* Quem pagou (obrigatório) */}
               <div className="space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label htmlFor="rec-cliente-nome" className="label font-medium text-ink">
-                    Quem pagou (cliente ou pagador) *
-                  </label>
-                  {/* Marcador Recebi / Recebemos */}
-                  <div className="inline-flex items-center rounded-ctl bg-sunken p-0.5 border border-line text-aux" role="group" aria-label="Pronome do recibo">
-                    <button
-                      type="button"
-                      aria-pressed={formPronomeRecebimento === 'recebi'}
-                      onClick={() => setFormPronomeRecebimento('recebi')}
-                      className={`px-2.5 py-1 rounded text-xs font-semibold transition-colors ${
-                        formPronomeRecebimento === 'recebi'
-                          ? 'bg-accent text-white shadow-sm'
-                          : 'text-ink3 hover:text-ink'
-                      }`}
-                    >
-                      RECEBI
-                    </button>
-                    <button
-                      type="button"
-                      aria-pressed={formPronomeRecebimento === 'recebemos'}
-                      onClick={() => setFormPronomeRecebimento('recebemos')}
-                      className={`px-2.5 py-1 rounded text-xs font-semibold transition-colors ${
-                        formPronomeRecebimento === 'recebemos'
-                          ? 'bg-accent text-white shadow-sm'
-                          : 'text-ink3 hover:text-ink'
-                      }`}
-                    >
-                      RECEBEMOS
-                    </button>
-                  </div>
-                </div>
+                <label htmlFor="rec-cliente-nome" className="label font-medium text-ink block">
+                  Quem pagou (cliente ou pagador) *
+                </label>
 
                 <div className="space-y-2">
                   <input
@@ -1058,7 +1041,7 @@ export function NotasPage({ forceFlow = false }) {
                       </Field>
                     </div>
 
-                    {/* Assinatura do Emissor */}
+                    {/* Assinatura do Emissor (Nome impresso ou Rubrica vetorial leve sem imagem) */}
                     <div className="space-y-3 pt-3 border-t border-line">
                       <div className="flex items-center justify-between">
                         <span className="text-body font-medium text-ink">Assinatura no recibo</span>
@@ -1177,7 +1160,6 @@ export function NotasPage({ forceFlow = false }) {
               saldoRestante={formSaldoRestanteNum}
               assinaturaTipo={formAssinaturaTipo}
               assinaturaCanvas={formAssinaturaCanvas}
-              pronomeRecebimento={formPronomeRecebimento}
               company={data?.company}
             />
 
@@ -1871,24 +1853,28 @@ export function NotasPage({ forceFlow = false }) {
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
-              <a
-                href={GUIA_NFSE_CONTENT.linksOficiais.emissorNacional.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn btn-primary"
-              >
-                <span>{GUIA_NFSE_CONTENT.linksOficiais.emissorNacional.label}</span>
-                <ExternalLink className="w-4 h-4" />
-              </a>
-              <a
-                href={GUIA_NFSE_CONTENT.linksOficiais.passoAPassoMei.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn btn-secondary"
-              >
-                <span>{GUIA_NFSE_CONTENT.linksOficiais.passoAPassoMei.label}</span>
-                <ExternalLink className="w-4 h-4" />
-              </a>
+              {GUIA_NFSE_CONTENT.linksOficiais.emissorNacional?.url && (
+                <a
+                  href={GUIA_NFSE_CONTENT.linksOficiais.emissorNacional.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn-primary"
+                >
+                  <span>{GUIA_NFSE_CONTENT.linksOficiais.emissorNacional.label}</span>
+                  <ExternalLink className="w-4 h-4" />
+                </a>
+              )}
+              {GUIA_NFSE_CONTENT.linksOficiais.passoAPassoMei?.url && (
+                <a
+                  href={GUIA_NFSE_CONTENT.linksOficiais.passoAPassoMei.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn-secondary"
+                >
+                  <span>{GUIA_NFSE_CONTENT.linksOficiais.passoAPassoMei.label}</span>
+                  <ExternalLink className="w-4 h-4" />
+                </a>
+              )}
             </div>
           </div>
 
@@ -1999,7 +1985,6 @@ export function NotasPage({ forceFlow = false }) {
               saldoRestante={reciboVisualizar.saldoRestante}
               assinaturaTipo={reciboVisualizar.assinaturaTipo}
               assinaturaCanvas={reciboVisualizar.assinaturaCanvas}
-              pronomeRecebimento={reciboVisualizar.pronomeRecebimento || 'recebi'}
               cancelado={reciboVisualizar.situacao === 'cancelado'}
               canceladoEm={reciboVisualizar.canceladoEm}
               motivoCancelamento={reciboVisualizar.motivoCancelamento}
@@ -2087,13 +2072,17 @@ export function NotasPage({ forceFlow = false }) {
           maxWidth="max-w-md"
         >
           <form
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
               const motivo = e.target.motivo.value;
               const estornar = e.target.estornarReceita?.checked;
-              cancelarRecibo(reciboParaCancelar.id, motivo, { estornarReceita: estornar });
-              toast(`Recibo #${formatarNumeroRecibo(reciboParaCancelar.numero)} cancelado.`);
-              setReciboParaCancelar(null);
+              try {
+                await cancelarRecibo(reciboParaCancelar.id, motivo, { estornarReceita: estornar });
+                toast(`Recibo #${formatarNumeroRecibo(reciboParaCancelar.numero)} cancelado.`);
+                setReciboParaCancelar(null);
+              } catch (err) {
+                toast(err?.message || 'Não foi possível cancelar o recibo.', 'warn');
+              }
             }}
             className="space-y-4"
           >
@@ -2186,36 +2175,6 @@ export function NotasPage({ forceFlow = false }) {
                   className="sr-only"
                 />
               </label>
-
-              <button
-                type="button"
-                onClick={() => {
-                  const text = sampleNFSeXML();
-                  const parsed = parseNFSeXML(text);
-                  setFilaImportacao([
-                    {
-                      arquivoNome: 'exemplo-nfse-450.xml',
-                      tipoArquivo: 'xml',
-                      ...parsed,
-                      registrarReceita: true,
-                    },
-                  ]);
-                  setIndiceFila(0);
-                  prepararRevisaoNota({
-                    arquivoNome: 'exemplo-nfse-450.xml',
-                    tipoArquivo: 'xml',
-                    ...parsed,
-                    registrarReceita: true,
-                  });
-                }}
-                className="w-full card p-3.5 flex items-center justify-between text-left hover:bg-sunken transition-colors"
-              >
-                <div>
-                  <p className="text-body font-semibold text-ink">Testar com XML de exemplo</p>
-                  <p className="text-aux text-ink3">Simula uma NFS-e de R$ 450,00</p>
-                </div>
-                <span className="text-aux text-accent font-medium">Testar →</span>
-              </button>
             </div>
           ) : (
             /* Etapa de Revisão Obrigatória */
@@ -2500,10 +2459,14 @@ export function NotasPage({ forceFlow = false }) {
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  removerNota(notaParaExcluir.id, { excluirReceita: excluirReceitaVinculada });
-                  toast(`Nota #${notaParaExcluir.numero} removida.`);
-                  setNotaParaExcluir(null);
+                onClick={async () => {
+                  try {
+                    await removerNota(notaParaExcluir.id, { excluirReceita: excluirReceitaVinculada });
+                    toast(`Nota #${notaParaExcluir.numero} removida.`);
+                    setNotaParaExcluir(null);
+                  } catch (err) {
+                    toast(err?.message || 'Não foi possível excluir a nota.', 'warn');
+                  }
                 }}
                 className="btn btn-danger"
               >

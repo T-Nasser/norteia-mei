@@ -2,6 +2,7 @@
 node_modules/
 dist/
 dist-ssr/
+api
 *.local
 
 # Logs e cache
@@ -17,10 +18,22 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 
-# Variáveis de ambiente
+# Variáveis de ambiente e segredos
 .env
 .env.*
+.env*
 !.env.example
+*.pem
+*.key
+*.crt
+*.sql
+*.sqlite
+*.sqlite3
+
+# Artefatos locais de PWA e futuros diretórios de apoio
+dev-dist/
+vendor/
+storage/uploads/
 
 # impeccable-ignore-start
 # Ephemeral output, runtime state, and per-dev overrides.
@@ -49,3 +62,4 @@ Thumbs.db
 .impeccable
 .gemini
 .agent
+.vscode

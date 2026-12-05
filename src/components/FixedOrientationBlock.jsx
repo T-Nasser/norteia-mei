@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ShieldCheck, MessageCircle, ArrowRight } from 'lucide-react';
-import { CONTADORES } from '@/data/contadores';
+import { CONTADORES } from '@/data/publicConfig';
 
 /**
  * Bloco fixo de orientação e contadores (seções 6.5 e 8.11).

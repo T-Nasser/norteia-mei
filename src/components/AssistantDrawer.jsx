@@ -4,7 +4,7 @@ import { Search, ArrowRight, MessageSquare, ChevronLeft, Compass } from 'lucide-
 import { Drawer, ProvisionalNote } from './ui';
 import { useUI } from './UIContext';
 import { useStore } from '@/data/store';
-import { PERGUNTAS } from '@/data/assistente';
+import { PERGUNTAS } from '@/data/publicConfig';
 import { normalize } from '@/lib/format';
 import { useMissions } from '@/features/missoes/MissionsContext';
 

@@ -1,108 +1,29 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { fiscalConfig } from "@/data/fiscalConfig";
-import { money, number, round2 } from "@/lib/format";
+import {
+  fiscalConfig,
+  MOTIVOS_MIGRACAO_ME,
+  CHECKLIST_PASSOS_ME,
+  CHECKLIST_FASES_ME,
+} from "@/data/publicConfig";
+import { repository } from "@/data/repository";
+import { missoesService, preferenciasService } from "@/services/api";
+import { money, round2 } from "@/lib/format";
 
-export const STORAGE_KEY_MANUAL_UNLOCK = "norteia_transicao_me_manual_unlock";
-export const STORAGE_KEY_CHECKLIST = "norteia_transicao_me_checklist";
+export { MOTIVOS_MIGRACAO_ME, CHECKLIST_PASSOS_ME, CHECKLIST_FASES_ME };
+
 const SYNC_EVENT = "norteia:transicao-me-sync";
-
-export const LIMITE_ANUAL_MEI = fiscalConfig.limiteAnual;
-export const LIMIAR_DESBLOQUEIO_70 = round2(LIMITE_ANUAL_MEI * 0.7);
-export const LIMITE_REGRA_20 = round2(LIMITE_ANUAL_MEI * 1.2);
-
-export const MOTIVOS_MIGRACAO_ME = [
-  {
-    id: "faturamento",
-    titulo: "Faturamento acima do teto",
-    descricao: `Passar de R$ ${number(LIMITE_ANUAL_MEI)} em vendas no ano.`,
-  },
-  {
-    id: "funcionarios",
-    titulo: "Mais de 1 funcionário",
-    descricao: "Contratar um 2º funcionário com carteira assinada.",
-  },
-  {
-    id: "socio",
-    titulo: "Entrada de sócio",
-    descricao: "Incluir um sócio ou participar de outra empresa.",
-  },
-  {
-    id: "atividade",
-    titulo: "Atividade fora do MEI",
-    descricao:
-      "Exercer ocupação (CNAE, o código da atividade) que não é permitida no MEI.",
-  },
-];
-
-export const CHECKLIST_PASSOS_ME = [
-  {
-    id: "conferir-faturamento",
-    fase: "preparacao",
-    titulo: "Conferir o faturamento acumulado no ano",
-    descricao:
-      "Some todas as vendas e notas emitidas para confirmar em qual faixa você está.",
-  },
-  {
-    id: "contratar-contador",
-    fase: "preparacao",
-    titulo: "Contratar um contador de confiança",
-    descricao:
-      "Por lei, toda Microempresa (ME) precisa de acompanhamento contábil.",
-  },
-  {
-    id: "solicitar-desenquadramento",
-    fase: "formalizacao",
-    titulo: "Pedir a saída do MEI no Simples Nacional",
-    descricao:
-      "Faça o pedido de desenquadramento no Portal do Simples Nacional com orientação do contador.",
-  },
-  {
-    id: "atualizar-junta",
-    fase: "formalizacao",
-    titulo: "Atualizar os dados na Junta Comercial",
-    descricao:
-      "Registre a mudança do porte para ME no órgão estadual de registro de empresas.",
-  },
-  {
-    id: "ajustar-notas",
-    fase: "formalizacao",
-    titulo: "Ajustar a emissão de notas fiscais",
-    descricao:
-      "Atualize o emissor de notas (NFS-e para serviços ou NF-e para produtos) no novo porte.",
-  },
-  {
-    id: "organizar-rotina",
-    fase: "formalizacao",
-    titulo: "Alinhar a nova rotina de guias e impostos",
-    descricao:
-      "Defina com o contador as novas alíquotas do Simples e datas de pagamento.",
-  },
-];
-
-export const CHECKLIST_FASES_ME = [
-  { id: "preparacao", titulo: "1. Preparação" },
-  { id: "formalizacao", titulo: "2. Formalização" },
-].map((fase) => ({
-  ...fase,
-  itens: CHECKLIST_PASSOS_ME.map((passo, index) => ({
-    ...passo,
-    numero: index + 1,
-  })).filter((passo) => passo.fase === fase.id),
-}));
 
 /**
  * Classifica um valor anual simulado nas 3 faixas oficiais de transição MEI -> ME.
- * @param {number} valorAnual
- * @param {number} [limiteAnualParam]
  */
 export function diagnosticarLimiteME(
   valorAnual,
-  limiteAnualParam = LIMITE_ANUAL_MEI,
+  limiteAnualParam = fiscalConfig.limiteAnual,
 ) {
   const limiteBase =
     Number.isFinite(limiteAnualParam) && limiteAnualParam > 0
       ? round2(limiteAnualParam)
-      : LIMITE_ANUAL_MEI;
+      : fiscalConfig.limiteAnual;
   const limiteRegra20Base = round2(limiteBase * 1.2);
   const valor = Math.max(0, Number.isFinite(valorAnual) ? round2(valorAnual) : 0);
   const excedente = round2(Math.max(0, valor - limiteBase));
@@ -161,22 +82,14 @@ function defaultChecklistEntries() {
   }));
 }
 
-// Estado em memória: sempre inicia desmarcado quando a página é recarregada.
-let manualUnlockInMemory = false;
-let checklistInMemory = defaultChecklistEntries();
-try {
-  window.localStorage.removeItem(STORAGE_KEY_MANUAL_UNLOCK);
-  window.localStorage.removeItem(STORAGE_KEY_CHECKLIST);
-} catch {
-  // Ambiente sem localStorage disponível
-}
-
 function readManualUnlock() {
-  return manualUnlockInMemory;
+  return Boolean(repository.getTransicaoME()?.manualUnlock);
 }
 
 function writeManualUnlock(value) {
-  manualUnlockInMemory = Boolean(value);
+  const boolVal = Boolean(value);
+  repository.salvarTransicaoME({ manualUnlock: boolVal });
+  preferenciasService.salvar({ transicaoMeDesbloqueioManual: boolVal }).catch(() => {});
   try {
     window.dispatchEvent(new CustomEvent(SYNC_EVENT));
   } catch {
@@ -185,11 +98,12 @@ function writeManualUnlock(value) {
 }
 
 function readChecklist() {
-  return checklistInMemory;
+  const saved = repository.getTransicaoME()?.checklist;
+  return Array.isArray(saved) && saved.length ? saved : defaultChecklistEntries();
 }
 
 function writeChecklist(entries) {
-  checklistInMemory = entries;
+  repository.salvarTransicaoME({ checklist: entries });
   try {
     window.dispatchEvent(new CustomEvent(SYNC_EVENT));
   } catch {
@@ -198,38 +112,24 @@ function writeChecklist(entries) {
 }
 
 /**
- * Hook isolado para estado e persistência da orientação de transição MEI -> ME.
- * Preparado para futura migração do adaptador localStorage para API/banco.
+ * Hook de transição MEI -> ME sincronizado com `/preferencias/index.php` (sem localStorage).
  */
 export function useTransicaoME(
   faturamentoAnual = 0,
-  limiteAnualParam = LIMITE_ANUAL_MEI,
+  limiteAnualParam = fiscalConfig.limiteAnual,
 ) {
-  const [manualUnlock, setManualUnlockState] = useState(() =>
-    readManualUnlock(),
-  );
+  const [manualUnlock, setManualUnlockState] = useState(() => readManualUnlock());
   const [checklist, setChecklistState] = useState(() => readChecklist());
 
   useEffect(() => {
-    const syncFromStorage = () => {
+    const syncState = () => {
       setManualUnlockState(readManualUnlock());
       setChecklistState(readChecklist());
     };
-    const onStorage = (e) => {
-      if (
-        !e.key ||
-        e.key === STORAGE_KEY_MANUAL_UNLOCK ||
-        e.key === STORAGE_KEY_CHECKLIST
-      ) {
-        syncFromStorage();
-      }
-    };
 
-    window.addEventListener(SYNC_EVENT, syncFromStorage);
-    window.addEventListener("storage", onStorage);
+    window.addEventListener(SYNC_EVENT, syncState);
     return () => {
-      window.removeEventListener(SYNC_EVENT, syncFromStorage);
-      window.removeEventListener("storage", onStorage);
+      window.removeEventListener(SYNC_EVENT, syncState);
     };
   }, []);
 
@@ -242,13 +142,16 @@ export function useTransicaoME(
   const togglePasso = useCallback((id) => {
     const now = new Date().toISOString();
     const current = readChecklist();
+    const alvo = current.find((item) => item.id === id);
+    const nextCompleted = !(alvo?.completed);
     const updated = current.map((item) =>
       item.id === id
-        ? { ...item, completed: !item.completed, updatedAt: now }
+        ? { ...item, completed: nextCompleted, updatedAt: now }
         : item,
     );
     setChecklistState(updated);
     writeChecklist(updated);
+    missoesService.salvar({ tipo: "passo_me", codigo: id, concluido: nextCompleted }).catch(() => {});
   }, []);
 
   const checklistById = useMemo(
@@ -264,7 +167,7 @@ export function useTransicaoME(
   const limiteEfetivo =
     Number.isFinite(limiteAnualParam) && limiteAnualParam > 0
       ? round2(limiteAnualParam)
-      : LIMITE_ANUAL_MEI;
+      : fiscalConfig.limiteAnual;
   const limiar70Efetivo = round2(limiteEfetivo * 0.7);
   const limiteRegra20Efetivo = round2(limiteEfetivo * 1.2);
 

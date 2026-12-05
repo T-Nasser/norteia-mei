@@ -30,7 +30,7 @@ import { FixedOrientationBlock } from '@/components/FixedOrientationBlock';
 import { useStore } from '@/data/store';
 import { useUI } from '@/components/UIContext';
 import { useToast } from '@/components/Toast';
-import { STATUS_SERVICO } from '@/data/fiscalConfig';
+import { STATUS_SERVICO } from '@/data/calc';
 import { maskDoc } from '@/lib/cnpj';
 import { money, normalize, onlyDigits } from '@/lib/format';
 import { fmtDate, todayISO } from '@/lib/dates';
@@ -91,7 +91,7 @@ function buildWhatsAppUrl(telefone) {
 }
 
 export function ClientesPage() {
-  const { data, derived, salvarCliente, salvarServico, remove } = useStore();
+  const { data, derived, salvarCliente, salvarServico, remove, buscarClientes } = useStore();
   const { setServicoModal } = useUI();
   const { toast } = useToast();
   const location = useLocation();
@@ -142,6 +142,15 @@ export function ClientesPage() {
       setAba('clientes');
     }
   }, [location.search]);
+
+  useEffect(() => {
+    const termo = busca.trim();
+    if (!termo) return;
+    const timer = setTimeout(() => {
+      buscarClientes({ search: termo }).catch(() => {});
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [busca, buscarClientes]);
 
   useEffect(() => {
     setConfirmarExclusaoCliente(false);
@@ -262,7 +271,7 @@ export function ClientesPage() {
     });
   };
 
-  const salvarFormulario = (e) => {
+  const salvarFormulario = async (e) => {
     e.preventDefault();
     const digits = onlyDigits(doc);
     const novosErros = {};
@@ -282,47 +291,64 @@ export function ClientesPage() {
     const tipoFinal =
       digits.length === 14 ? 'empresa' : digits.length === 11 ? 'pessoa' : tipo;
 
-    const salvo = salvarCliente({
-      ...(editando || {}),
-      nome: nome.trim(),
-      tipo: tipoFinal,
-      doc: digits,
-      email: email.trim(),
-      telefone: telefone.trim(),
-      cidade: cidade.trim(),
-    });
-    setSelecionadoId(salvo.id);
-    setPainelAberto(false);
-    toast(editando ? 'Cliente atualizado.' : 'Cliente cadastrado.');
+    try {
+      const salvo = await salvarCliente({
+        ...(editando || {}),
+        nome: nome.trim(),
+        tipo: tipoFinal,
+        doc: digits,
+        email: email.trim(),
+        telefone: telefone.trim(),
+        cidade: cidade.trim(),
+      });
+      setSelecionadoId(salvo.id);
+      setPainelAberto(false);
+      toast(editando ? 'Cliente atualizado.' : 'Cliente cadastrado.');
+    } catch (err) {
+      toast(err?.message || 'Não foi possível salvar o cliente.', 'warn');
+    }
   };
 
-  const removerClienteAtivo = () => {
+  const removerClienteAtivo = async () => {
     if (!clienteAtivo) return;
-    setUltimoClienteRemovido({ ...clienteAtivo });
-    remove('clientes', clienteAtivo.id);
-    setConfirmarExclusaoCliente(false);
-    setSelecionadoId(null);
-    setDetalheMobileAberto(false);
-    toast('Cliente removido.');
+    try {
+      await remove('clientes', clienteAtivo.id);
+      setUltimoClienteRemovido({ ...clienteAtivo });
+      setConfirmarExclusaoCliente(false);
+      setSelecionadoId(null);
+      setDetalheMobileAberto(false);
+      toast('Cliente removido.');
+    } catch (err) {
+      toast(err?.message || 'Não foi possível remover o cliente.', 'warn');
+    }
   };
 
-  const desfazerRemocaoCliente = () => {
+  const desfazerRemocaoCliente = async () => {
     if (!ultimoClienteRemovido) return;
-    const restaurado = salvarCliente(ultimoClienteRemovido);
-    setSelecionadoId(restaurado.id);
-    setUltimoClienteRemovido(null);
-    toast('Cliente restaurado.');
+    const { id: _ignoredId, ...semId } = ultimoClienteRemovido;
+    try {
+      const restaurado = await salvarCliente(semId);
+      setSelecionadoId(restaurado.id);
+      setUltimoClienteRemovido(null);
+      toast('Cliente restaurado.');
+    } catch (err) {
+      toast(err?.message || 'Não foi possível restaurar o cliente.', 'warn');
+    }
   };
 
-  const avancarEtapaServico = (servico, destino) => {
+  const avancarEtapaServico = async (servico, destino) => {
     if (!destino) return;
-    salvarServico({
-      ...servico,
-      situacao: destino.situacao,
-      dataConclusao:
-        destino.situacao === 'concluido' ? todayISO() : servico.dataConclusao || null,
-    });
-    toast(`Movido para ${STATUS_SERVICO[destino.situacao]?.label || destino.situacao}.`);
+    try {
+      await salvarServico({
+        ...servico,
+        situacao: destino.situacao,
+        dataConclusao:
+          destino.situacao === 'concluido' ? todayISO() : servico.dataConclusao || null,
+      });
+      toast(`Movido para ${STATUS_SERVICO[destino.situacao]?.label || destino.situacao}.`);
+    } catch (err) {
+      toast(err?.message || 'Não foi possível atualizar o serviço.', 'warn');
+    }
   };
 
   const focarColunaMobile = (colId) => {

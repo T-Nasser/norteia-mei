@@ -7,7 +7,7 @@ import {
 import { Banner, Modal, Field, ProvisionalNote } from '@/components/ui';
 import { useUI } from '@/components/UIContext';
 import { useToast } from '@/components/Toast';
-import { CONTADORES } from '@/data/contadores';
+import { CONTADORES } from '@/data/publicConfig';
 import { stagger, rise } from '@/lib/motion';
 
 export function ContadoresPage() {

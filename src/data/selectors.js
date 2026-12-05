@@ -1,13 +1,15 @@
 /**
  * Seletores derivados: tudo que as telas mostram é calculado a partir dos dados + configuração.
  */
-import { fiscalConfig as cfg } from './fiscalConfig';
+import { fiscalConfig as cfg, CHECKLIST_ITENS } from './publicConfig';
 import {
   guiaAtual, guiasDoAno, limiteDoAno, receitasDoAno, somaValores, zonaDoLimite, projecaoDoAno,
   resultadoMes, doMes, projecaoMes, declaracaoEmFoco, diasAte,
 } from './calc';
 import { todayISO, yearOf, monthKeyOf, MESES, fmtDayMonth, fromISO } from '@/lib/dates';
 import { money, pct } from '@/lib/format';
+
+export { CHECKLIST_ITENS };
 
 export function derive(data, hoje = todayISO()) {
   const { company, receitas, despesas, clientes, servicos, notas, dasPagamentos, declaracoes, preferencias } = data;
@@ -45,7 +47,28 @@ export function derive(data, hoje = todayISO()) {
   const diasDeclaracao = diasAte(dec.prazo, hoje);
   const declaracaoDestaque = dec.periodoAberto && !decEnviada && diasDeclaracao <= cfg.declaracao.diasDestaqueInicio + 90;
 
-  const base = { hoje, ano, mk, limite, acumulado, usado, zona, projecao, mes, receitasMes, aReceber, servicosConcluidosMes, servicosAtivos, guia, guiasAbertas, guiasAtrasadas, diasParaVencer, dec, decEnviada, diasDeclaracao, declaracaoDestaque, clienteById };
+  const colecoesExemplo = [
+    clientes,
+    receitas,
+    despesas,
+    notas,
+    data.recibos || [],
+    servicos,
+    declaracoes,
+    data.precosSalvos || [],
+  ];
+  const totalItensExemplo =
+    colecoesExemplo.reduce(
+      (acc, lista) => acc + (Array.isArray(lista) ? lista.filter((item) => item?.isExemplo === true).length : 0),
+      0,
+    ) + Object.values(dasPagamentos || {}).filter((item) => item?.isExemplo === true).length;
+
+  const base = {
+    hoje, ano, mk, limite, acumulado, usado, zona, projecao, mes, receitasMes, aReceber,
+    servicosConcluidosMes, servicosAtivos, guia, guiasAbertas, guiasAtrasadas, diasParaVencer,
+    dec, decEnviada, diasDeclaracao, declaracaoDestaque, clienteById,
+    totalItensExemplo, temDadosExemplo: totalItensExemplo > 0,
+  };
 
   const orientacoes = orientacoesAtivas(data, base);
   return {
@@ -154,14 +177,6 @@ function notificacoes(data, d, orientacoes) {
 }
 
 /* ---------------------------- Checklist do mês ---------------------------- */
-export const CHECKLIST_ITENS = [
-  { id: 'das', label: 'DAS pago' },
-  { id: 'receitas', label: 'Receitas registradas' },
-  { id: 'despesas', label: 'Despesas registradas' },
-  { id: 'comprovantes', label: 'Comprovantes guardados' },
-  { id: 'notas', label: 'Notas em dia' },
-];
-
 function checklistMes(data, d) {
   const recMes = doMes(data.receitas, d.mk);
   const despMes = doMes(data.despesas, d.mk);

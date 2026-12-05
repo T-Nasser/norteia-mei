@@ -4,7 +4,7 @@ import { Search, FileText, Users, ArrowUpRight, ArrowDownLeft, HelpCircle, Recei
 import { Modal } from './ui';
 import { useUI } from './UIContext';
 import { useStore } from '@/data/store';
-import { PERGUNTAS } from '@/data/assistente';
+import { PERGUNTAS } from '@/data/publicConfig';
 import { normalize, money } from '@/lib/format';
 import { fmtDate } from '@/lib/dates';
 
