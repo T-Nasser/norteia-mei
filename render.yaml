@@ -10,7 +10,7 @@ services:
       - key: VITE_PUBLIC_BACKEND_ENABLED
         value: "true"
       - key: VITE_PUBLIC_ENABLE_GOOGLE_AUTH
-        value: "false"
+        value: "true"
     headers:
       - path: /*
         name: X-Frame-Options
@@ -24,6 +24,9 @@ services:
       - path: /*
         name: Permissions-Policy
         value: camera=(), microphone=(), geolocation=(), payment=()
+      - path: /*
+        name: Cross-Origin-Opener-Policy
+        value: same-origin-allow-popups
       - path: /*
         name: Content-Security-Policy
         value: "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' https://*.alwaysdata.net https://nasser.alwaysdata.net https://accounts.google.com/gsi/; frame-src 'self' https://accounts.google.com/gsi/; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
