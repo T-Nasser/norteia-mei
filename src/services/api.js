@@ -205,14 +205,21 @@ export const authService = {
     });
   },
 
-  async loginWithGoogle({ credential, manterConectado = false }) {
+  async loginWithGoogle({ accessToken, credential, manterConectado = false }) {
+    const body = {
+      action: 'google',
+      manterConectado: Boolean(manterConectado),
+    };
+    if (accessToken) {
+      body.access_token = String(accessToken).trim();
+    }
+    if (credential) {
+      body.credential = String(credential).trim();
+    }
+
     const payload = await apiRequest('/auth/index.php?action=google', {
       method: 'POST',
-      body: {
-        action: 'google',
-        credential: String(credential || '').trim(),
-        manterConectado: Boolean(manterConectado),
-      },
+      body,
       suppressUnauthorizedEvent: true,
     });
 

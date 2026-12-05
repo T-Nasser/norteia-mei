@@ -190,12 +190,12 @@ export function AuthPage() {
     }
   };
 
-  const handleGoogleCredential = async (credential) => {
-    if (carregando || !credential) return;
+  const handleGoogleCredential = async (tokenPayload) => {
+    if (carregando || !tokenPayload) return;
     setErros({});
     setCarregando(true);
     try {
-      const sessaoLogada = await entrarComGoogle(credential, { manterConectado });
+      const sessaoLogada = await entrarComGoogle(tokenPayload, { manterConectado });
       if (!sessaoLogada?.onboardingConcluido) {
         setNome(sessaoLogada?.nome || '');
         setPasso(1);

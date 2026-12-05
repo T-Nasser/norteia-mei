@@ -357,9 +357,13 @@ export function StoreProvider({ children }) {
         return sessaoApi;
       },
 
-      async entrarComGoogle(credential, options = {}) {
+      async entrarComGoogle(tokenPayload, options = {}) {
+        const params =
+          typeof tokenPayload === 'string'
+            ? { credential: tokenPayload }
+            : { ...(tokenPayload || {}) };
         const sessaoApi = await authService.loginWithGoogle({
-          credential,
+          ...params,
           manterConectado: Boolean(options?.manterConectado),
         });
         setSessao(sessaoApi);
