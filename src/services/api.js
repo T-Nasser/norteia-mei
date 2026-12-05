@@ -238,6 +238,19 @@ export const authService = {
         body: { action: 'logout' },
         suppressUnauthorizedEvent: true,
       });
+    } catch (err) {
+      // Se o token CSRF em RAM estiver ausente ou expirado, renova via /auth/me e tenta revogar novamente no servidor
+      if (err instanceof ApiError && err.status === 403) {
+        await apiRequest('/auth/me/index.php', {
+          method: 'GET',
+          suppressUnauthorizedEvent: true,
+        }).catch(() => null);
+        await apiRequest('/auth/index.php?action=logout', {
+          method: 'POST',
+          body: { action: 'logout' },
+          suppressUnauthorizedEvent: true,
+        }).catch(() => null);
+      }
     } finally {
       clearCsrfToken();
       clearAuthToken();
