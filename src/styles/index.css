@@ -8,6 +8,7 @@
    Valores em RGB para permitir opacidade nas classes do Tailwind.
    ========================================================================= */
 :root {
+  color-scheme: light;
   --page: 243 245 248;          /* #F3F5F8 */
   --surface: 255 255 255;       /* #FFFFFF */
   --sunken: 232 236 241;        /* #E8ECF1 fundo suave de apoio */
@@ -43,6 +44,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --page: 14 23 38;             /* #0E1726 azul-marinho */
   --surface: 20 32 51;          /* #142033 */
   --sunken: 26 40 64;           /* #1A2840 */
