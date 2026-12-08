@@ -1034,22 +1034,9 @@ export function Layout({ children }) {
       >
         <div className="min-h-full flex flex-col justify-between gap-6">
           <div className="space-y-6">
-            {/* 1. Ação principal + Destaque Modo de Missões */}
-            <div className="space-y-2.5">
-              <motion.button
-                type="button"
-                whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
-                onClick={() => {
-                  setMaisAberto(false);
-                  abrirRegistrar('receita');
-                }}
-                className="btn btn-primary auth-neu-btn w-full justify-center min-h-[44px] py-3"
-              >
-                <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Registrar nova venda</span>
-              </motion.button>
-
-              {abrirMissoes && (
+            {/* 1. Destaque Modo de Missões */}
+            {abrirMissoes && (
+              <div className="space-y-2.5">
                 <motion.button
                   type="button"
                   whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
@@ -1089,8 +1076,8 @@ export function Layout({ children }) {
                   </div>
                   <ChevronRight className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
                 </motion.button>
-              )}
-            </div>
+              </div>
+            )}
 
             {/* 2. Ferramentas comerciais */}
             <div className="space-y-2.5">
