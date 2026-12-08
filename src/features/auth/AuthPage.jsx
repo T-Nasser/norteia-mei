@@ -373,7 +373,7 @@ export function AuthPage() {
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: dur.base, ease }}
-            className="w-full max-w-[500px] mx-auto flex flex-col gap-3"
+            className="w-full max-w-[580px] mx-auto flex flex-col gap-3"
           >
             {/* CARTÃO DE LOGIN/CADASTRO + EXPLORAR EXEMPLO */}
             <LayoutGroup>
@@ -535,7 +535,7 @@ export function AuthPage() {
                                   setSenha(e.target.value);
                                   setErros((p) => ({ ...p, senha: null, credenciais: null }));
                                 }}
-                                placeholder="••••••••"
+                                placeholder={aba === 'entrar' ? 'Digite sua senha' : 'Mínimo de 6 caracteres'}
                                 className="input auth-neu-inset pl-10 pr-12"
                                 aria-invalid={!!erros.senha}
                                 aria-describedby={erros.senha ? 'auth-senha-feedback' : undefined}
@@ -579,7 +579,7 @@ export function AuthPage() {
                                       setConfirmarSenha(e.target.value);
                                       setErros((p) => ({ ...p, confirmarSenha: null }));
                                     }}
-                                    placeholder="Repita a senha"
+                                    placeholder="Repita sua senha"
                                     className="input auth-neu-inset pl-10 pr-12"
                                     aria-invalid={!!erros.confirmarSenha}
                                     aria-describedby={erros.confirmarSenha ? 'auth-confirmar-senha-feedback' : undefined}

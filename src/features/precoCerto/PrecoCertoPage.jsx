@@ -23,6 +23,7 @@ import {
   Info,
   CopyPlus,
   RotateCcw,
+  Eye,
 } from "lucide-react";
 import { StatusChip, Modal, EmptyState, Banner } from "@/components/ui";
 import { AnimatedNumber } from "@/components/AnimatedNumber";
@@ -31,6 +32,8 @@ import { composicaoDAS } from "@/data/calc";
 import { repository } from "@/data/repository";
 import { useUI } from "@/components/UIContext";
 import { useToast } from "@/components/Toast";
+import { SavedPriceDetailsModal } from "./SavedPriceDetailsModal";
+import { resolverDetalhamentoPreco } from "@/lib/pdfPrecoCerto";
 import {
   PROFISSOES_PRECO_CERTO,
   OPCOES_ESFORCO,
@@ -179,21 +182,26 @@ const HelpNote = memo(function HelpNote({
 const SavedPriceCard = memo(function SavedPriceCard({
   item,
   copiado,
+  destacado = false,
   prefersReducedMotion,
+  onVerDetalhes,
   onEditar,
   onOrcamento,
   onCopiar,
   onDuplicar,
   onExcluir,
 }) {
-  const res = item.resultados || calcularPrecoCerto(item);
-  const precoSug = res.precoSugerido || 0;
-  const precoVit = res.precoVitrine || precoSug;
-  const precoMin = res.precoMinimo || 0;
-  const ganhoHora = res.ganhoPorHora || res.ganhoPorHoraSugerido || 0;
+  const det = resolverDetalhamentoPreco(item);
+  const precoSug = det.precoSugerido;
+  const precoVit = det.precoVitrine;
+  const precoMin = det.precoMinimo;
+  const ganhoHora = det.ganhoPorHoraVitrine;
+
+  const abrirDetalhesCard = () => onVerDetalhes?.(item);
 
   return (
     <motion.div
+      data-saved-price-id={String(item.id)}
       layout={!prefersReducedMotion}
       initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.97, y: 6 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -202,24 +210,45 @@ const SavedPriceCard = memo(function SavedPriceCard({
       }
       transition={{ duration: prefersReducedMotion ? 0 : dur.fast, ease }}
       style={{ contentVisibility: "auto", containIntrinsicSize: "auto 220px" }}
-      className="card auth-neu-card card-hover p-5 flex flex-col justify-between gap-4 min-w-0"
+      className={`card auth-neu-card card-hover p-5 flex flex-col justify-between gap-4 min-w-0 transition-all duration-300 ${
+        destacado ? "border-pos ring-2 ring-pos/45 shadow-lg" : ""
+      }`}
     >
-      <div className="space-y-3">
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={abrirDetalhesCard}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            abrirDetalhesCard();
+          }
+        }}
+        aria-label={`Ver detalhes de ${det.nome}`}
+        className="space-y-3 cursor-pointer rounded-ctl focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+      >
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <h3 className="text-card font-semibold text-ink truncate">
-              {item.nome}
+              {det.nome}
             </h3>
             <p className="text-aux text-ink3 mt-0.5 num">
-              Atualizado em {fmtDate(item.atualizadoEm || item.criadoEm)}
+              Atualizado em {fmtDate(det.dataIso)}
             </p>
           </div>
-          <StatusChip
-            tone={item.tipo === "servico" ? "info" : "pos"}
-            className="shrink-0"
-          >
-            {item.tipo === "servico" ? "Serviço" : "Produto"}
-          </StatusChip>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {destacado && (
+              <span className="inline-flex items-center rounded-full bg-pos text-white px-2 py-0.5 text-[11px] font-semibold leading-none shadow-sm">
+                Novo
+              </span>
+            )}
+            <StatusChip
+              tone={det.tipo === "servico" ? "info" : "pos"}
+              className="shrink-0"
+            >
+              {det.tipoLabel}
+            </StatusChip>
+          </div>
         </div>
 
         <div className="rounded-ctl bg-sunken/50 p-3.5 grid grid-cols-2 gap-3 border border-line/70 num">
@@ -228,76 +257,90 @@ const SavedPriceCard = memo(function SavedPriceCard({
             <p className="text-[20px] font-semibold text-ink mt-0.5">
               {money(precoVit)}
             </p>
-            {precoVit !== precoSug && (
+            {precoVit !== precoSug && precoSug > 0 && (
               <p className="text-[11px] text-ink3">Exato: {money(precoSug)}</p>
             )}
           </div>
           <div>
             <p className="text-aux text-ink3">Preço mínimo</p>
             <p className="text-[18px] font-semibold text-warn mt-0.5">
-              {money(precoMin)}
+              {precoMin > 0 ? money(precoMin) : "—"}
             </p>
             <p className="text-[11px] text-ink3">
-              Lucro {item.lucro ?? 20}%
-              {ganhoHora > 0 ? ` · ${money(ganhoHora)}/h` : ""}
+              {det.temDetalhamento
+                ? `Lucro ${det.lucroPctInput}%${ganhoHora > 0 ? ` · ${money(ganhoHora)}/h` : ""}`
+                : "Resumo salvo"}
             </p>
           </div>
         </div>
       </div>
 
-      <div className="pt-3 border-t border-line flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 flex-wrap">
+      <div className="pt-3 border-t border-line space-y-2">
+        {/* Linha 1: 2 botões principais dividindo 50/50 de ponta a ponta */}
+        <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
-            onClick={() => onEditar(item)}
-            className="btn btn-secondary auth-neu-btn btn-sm"
+            onClick={abrirDetalhesCard}
+            className="btn btn-primary auth-neu-btn btn-sm w-full justify-center min-h-[40px]"
           >
-            <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Editar</span>
+            <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Ver detalhes</span>
           </button>
           <button
             type="button"
             onClick={() => onOrcamento(item)}
             title="Criar orçamento com este preço"
-            className="btn btn-secondary auth-neu-btn btn-sm"
+            className="btn btn-secondary auth-neu-btn btn-sm w-full justify-center min-h-[40px]"
           >
             <FilePlus2 className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Orçamento</span>
           </button>
         </div>
 
-        <div className="flex items-center gap-1">
+        {/* Linha 2: Editar discreto à esquerda e ações de ícone à direita */}
+        <div className="flex items-center justify-between pt-2">
           <button
             type="button"
-            onClick={() => onCopiar(precoVit, item.id)}
-            aria-label={`Copiar preço de ${item.nome}`}
-            title="Copiar preço"
-            className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-ctl text-ink3 hover:text-ink hover:bg-sunken/70 transition-colors active:scale-90"
+            onClick={() => onEditar(item)}
+            className="btn btn-ghost btn-sm min-h-[40px] px-2.5 inline-flex items-center gap-1.5"
           >
-            {copiado ? (
-              <Check className="w-4 h-4 text-pos" aria-hidden="true" />
-            ) : (
-              <Copy className="w-4 h-4" aria-hidden="true" />
-            )}
+            <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Editar</span>
           </button>
-          <button
-            type="button"
-            onClick={() => onDuplicar(item)}
-            aria-label={`Duplicar ${item.nome}`}
-            title="Duplicar"
-            className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-ctl text-ink3 hover:text-ink hover:bg-sunken/70 transition-colors active:scale-90"
-          >
-            <CopyPlus className="w-4 h-4" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            onClick={() => onExcluir(item)}
-            aria-label={`Excluir ${item.nome}`}
-            title="Excluir"
-            className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-ctl text-ink3 hover:text-risk hover:bg-risk-soft/60 transition-colors active:scale-90"
-          >
-            <Trash2 className="w-4 h-4" aria-hidden="true" />
-          </button>
+
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => onCopiar(precoVit, item.id)}
+              aria-label={`Copiar preço de ${item.nome}`}
+              title="Copiar preço"
+              className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-ctl text-ink3 hover:text-ink hover:bg-sunken/70 transition-colors active:scale-90"
+            >
+              {copiado ? (
+                <Check className="w-4 h-4 text-pos" aria-hidden="true" />
+              ) : (
+                <Copy className="w-4 h-4" aria-hidden="true" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => onDuplicar(item)}
+              aria-label={`Duplicar ${item.nome}`}
+              title="Duplicar"
+              className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-ctl text-ink3 hover:text-ink hover:bg-sunken/70 transition-colors active:scale-90"
+            >
+              <CopyPlus className="w-4 h-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onExcluir(item)}
+              aria-label={`Excluir ${item.nome}`}
+              title="Excluir"
+              className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-ctl text-ink3 hover:text-risk hover:bg-risk-soft/60 transition-colors active:scale-90"
+            >
+              <Trash2 className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
         </div>
       </div>
     </motion.div>
@@ -358,11 +401,13 @@ export function PrecoCertoPage() {
 
   const copiadoTimerRef = useRef(null);
   const destacarTimerRef = useRef(null);
+  const recemSalvoTimerRef = useRef(null);
 
   useEffect(() => {
     return () => {
       if (copiadoTimerRef.current) clearTimeout(copiadoTimerRef.current);
       if (destacarTimerRef.current) clearTimeout(destacarTimerRef.current);
+      if (recemSalvoTimerRef.current) clearTimeout(recemSalvoTimerRef.current);
     };
   }, []);
 
@@ -374,10 +419,12 @@ export function PrecoCertoPage() {
   const [horasDiaHora, setHorasDiaHora] = useState(6);
   const [horasMesCustom, setHorasMesCustom] = useState("");
 
-  // Aba "Meus preços": busca, filtro por tipo e modal de exclusão
+  // Aba "Meus preços": busca, filtro por tipo, destaque pós-salvamento e modais
   const [buscaSalvos, setBuscaSalvos] = useState("");
   const [filtroTipoSalvos, setFiltroTipoSalvos] = useState("todos"); // todos | produto | servico
   const [itemParaExcluir, setItemParaExcluir] = useState(null);
+  const [itemDetalhes, setItemDetalhes] = useState(null);
+  const [recemSalvoId, setRecemSalvoId] = useState(null);
 
   const matInputRefs = useRef({});
 
@@ -576,6 +623,25 @@ export function PrecoCertoPage() {
     [setSearchParams],
   );
 
+  // Rola suavemente até o card recém-salvo ao entrar na aba "Meus preços"
+  useEffect(() => {
+    if (abaAtiva !== "salvos" || !recemSalvoId) return undefined;
+    const timer = window.setTimeout(() => {
+      const safeSelectorId =
+        typeof CSS !== "undefined" && typeof CSS.escape === "function"
+          ? CSS.escape(recemSalvoId)
+          : recemSalvoId;
+      const el = document.querySelector(`[data-saved-price-id="${safeSelectorId}"]`);
+      if (el && typeof el.scrollIntoView === "function") {
+        el.scrollIntoView({
+          behavior: prefersReducedMotion ? "auto" : "smooth",
+          block: "center",
+        });
+      }
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [abaAtiva, recemSalvoId, prefersReducedMotion]);
+
   // Navegação entre os 4 passos + resultado (Passo 5) com foco no campo inválido
   const avancarPasso = useCallback(
     (e) => {
@@ -737,8 +803,21 @@ export function PrecoCertoPage() {
         nome: nomeFinal,
       });
 
-      setForm((prev) => ({ ...prev, id: salvo.id, nome: nomeFinal }));
+      setForm((prev) => ({ ...prev, id: salvo?.id || prev.id, nome: nomeFinal }));
       if (primeiraVezComExemplo) setAvisoDemoSalvo(true);
+      setBuscaSalvos("");
+      setFiltroTipoSalvos((prev) =>
+        prev !== "todos" && prev !== form.tipo ? "todos" : prev,
+      );
+      if (salvo?.id) {
+        const idSalvoStr = String(salvo.id);
+        setRecemSalvoId(idSalvoStr);
+        if (recemSalvoTimerRef.current) clearTimeout(recemSalvoTimerRef.current);
+        recemSalvoTimerRef.current = setTimeout(() => {
+          setRecemSalvoId((atual) => (atual === idSalvoStr ? null : atual));
+        }, 5500);
+      }
+      trocarAbaModo("salvos");
       toast(`"${nomeFinal}" salvo em Meus preços.`);
     } catch (err) {
       toast(err?.message || "Não foi possível salvar o preço agora.", "warn");
@@ -750,6 +829,7 @@ export function PrecoCertoPage() {
     derived?.temDadosExemplo,
     data?.preferencias?.jaSalvouPrecoCerto,
     salvarPrecoCerto,
+    trocarAbaModo,
     toast,
   ]);
 
@@ -4445,7 +4525,9 @@ export function PrecoCertoPage() {
                           key={item.id}
                           item={item}
                           copiado={copiadoId === item.id}
+                          destacado={Boolean(recemSalvoId) && String(item.id) === String(recemSalvoId)}
                           prefersReducedMotion={prefersReducedMotion}
+                          onVerDetalhes={setItemDetalhes}
                           onEditar={editarPrecoSalvo}
                           onOrcamento={handleUsarNoOrcamento}
                           onCopiar={handleCopiarValor}
@@ -4505,6 +4587,16 @@ export function PrecoCertoPage() {
           </div>
         </div>
       </Modal>
+
+      {/* Modal de detalhes do preço salvo + compartilhamento (Cliente ou Interno) */}
+      <SavedPriceDetailsModal
+        item={itemDetalhes}
+        open={Boolean(itemDetalhes)}
+        onClose={() => setItemDetalhes(null)}
+        empresa={data?.company}
+        onEditar={editarPrecoSalvo}
+        onOrcamento={handleUsarNoOrcamento}
+      />
     </div>
   );
 }
